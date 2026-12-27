@@ -3,19 +3,15 @@
 <head>
 <meta charset="utf-8">
 <title>Шапка побажань</title>
-<meta name="claude:search" content="A New Year party game in Ukrainian, like drawing paper slips from a hat. Watercolor cats, one for each friend, sit around a table with a hat. Players write a wish on a yellow note and throw it into the hat; at a set time the notes are dealt out at random and read one by one while the cats react.">
+<meta name="claude:search" content="A New Year party game in Ukrainian, like drawing paper slips from a hat. Funny doodle cats, one for each friend, sit around a table with a hat. Players write a wish on a yellow note and throw it into the hat; at a set time the notes are dealt out at random and read one by one while the cats react.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Напиши друзям побажання. О 00:00 вони випадково розлетяться між усіма.">
+<meta name="description" content="Напишіть друзям побажання, а о 00:00 шапка роздасть їх навмання.">
 <meta name="robots" content="noindex">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <canvas id="scene" role="img" aria-label="Друзі-котики сидять за столом, посередині шапка з листочками"></canvas>
-<header><h1 id="title">Шапка побажань</h1><p id="clock" role="timer"></p></header>
-<nav id="left" aria-label="Гра"></nav>
-<nav id="right" aria-label="Стіл"></nav>
+<header><div><h1 id="title">Шапка побажань</h1><p id="clock" role="timer"></p></div><nav id="nav" aria-label="Стіл"></nav></header>
 <p id="big" aria-live="assertive"></p>
 <main id="note" hidden></main>
 <section id="panel" hidden role="dialog" aria-modal="true" aria-labelledby="ptitle">

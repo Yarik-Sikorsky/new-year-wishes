@@ -5,7 +5,7 @@ import { readFile, mkdir } from "node:fs/promises";
 import { extname } from "node:path";
 import assert from "node:assert/strict";
 
-const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript" };
+const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2" };
 const server = createServer(async (q, r) => {
   try {
     const p = new URL(q.url, "http://x").pathname.replace(/\/$/, "/index.html");
@@ -30,21 +30,21 @@ try {
     const panelHas = (t) => page.waitForFunction((t) => document.getElementById("pbody").innerText.includes(t), { timeout: 5000 }, t);
     await page.goto("http://localhost:8099/", { waitUntil: "domcontentloaded" });
     await has("Новорічна гра для друзів"); await look("1-home"); await click("Почати гру");
-    await has("Як вас звати?"); await has("Стіл накрито!"); await has("1 січня о 00:00"); assert.equal(await page.$("input[type=datetime-local]"), null); await look("2-join");
+    await has("Ваше ім'я"); await has("Стіл накрито!"); await has("1 січня о 00:00"); assert.equal(await page.$("input[type=datetime-local]"), null); await look("2-join");
     await page.type("#name", "Оля"); await click("Сісти за стіл"); await has("Таке ім'я вже є");
-    await page.$eval("#name", (e) => (e.value = "")); await page.type("#name", "Ярик"); await click("Сісти за стіл"); await has("За столом: 7");
+    await page.$eval("#name", (e) => (e.value = "")); await page.type("#name", "Ярик"); await click("Сісти за стіл"); await has("Друзі: 6"); await has("Ваше побажання");
     const evil = "<img src=x onerror=alert(1)> моє власне";
-    await page.type("#text", evil); await page.click("#sign"); await look("3-write"); await click("Кинути в шапку"); await has("Мої: 1"); await has("Листочок у шапці!");
-    await click("Мої: 1"); await panelHas("Підпис: Ярик"); await click("Змінити"); await page.type("#text", " змінене"); await click("Зберегти"); await has("Зміни збережено.");
-    await page.type("#text", "зайве"); await click("Кинути в шапку"); await has("Мої: 2"); await has("Листочок у шапці!");
+    await page.type("#text", evil); await page.click("#sign"); await look("3-write"); await click("Кинути в шапку"); await has("Мої: 1"); await has("Побажання в шапці!");
+    await click("Мої: 1"); await panelHas("Від: Ярик"); await click("Змінити"); await page.type("#text", " змінене"); await click("Зберегти"); await has("Зміни збережено.");
+    await page.type("#text", "зайве"); await click("Кинути в шапку"); await has("Мої: 2"); await has("Побажання в шапці!");
     await click("Мої: 2"); await panelHas("змінене");
     await page.evaluate(() => [...document.querySelectorAll(".slip")].find((s) => s.innerText.includes("зайве")).querySelectorAll("button")[1].click());
     await has("Мої: 1"); await click("Закрити");
-    await click("За столом: 7"); await panelHas("Ярик (ви)"); await click("Закрити");
-    await click("Демо: до 00:00"); await page.waitForFunction(() => document.getElementById("note").innerText.includes("1 із 13"), { timeout: 15000 });
+    await click("Друзі: 6"); await panelHas("Ярик (ви)"); await click("Закрити");
+    await click("Демо:"); await page.waitForFunction(() => document.getElementById("note").innerText.includes("1 із 13"), { timeout: 15000 });
     await new Promise((r) => setTimeout(r, 700)); await look("4-reveal");
     await click("Пауза"); await has("Продовжити"); await click("Далі"); await page.waitForFunction(() => document.getElementById("note").innerText.includes("2 із 13"), { timeout: 9000 });
-    await click("Показати все"); await has("Кому що дісталося"); await look("5-board");
+    await click("Усі результати"); await has("Кому що дісталося"); await look("5-board");
     assert.equal(await page.$$eval(".slip", (e) => e.length), 13);
     assert.ok(!(await page.$eval(".me", (e) => e.innerText)).includes("моє власне"), "отримав власну картку");
     assert.equal(await page.$$eval("img", (e) => e.length), 0, "HTML у картці виконався");

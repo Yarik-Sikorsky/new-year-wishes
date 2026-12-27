@@ -29,8 +29,8 @@ try {
     };
     const panelHas = (t) => page.waitForFunction((t) => document.getElementById("pbody").innerText.includes(t), { timeout: 5000 }, t);
     await page.goto("http://localhost:8099/", { waitUntil: "domcontentloaded" });
-    await has("Новорічна гра для друзів"); await look("1-home"); await click("Почати гру"); await click("Назад"); await click("Почати гру"); await has("Що святкуємо"); await look("1b-create");
-    await click("Накрити стіл"); await has("Як вас звати?"); await has("Вас чекають за столом!"); await look("2-join");
+    await has("Новорічна гра для друзів"); await look("1-home"); await click("Почати гру");
+    await has("Як вас звати?"); await has("Стіл накрито!"); await has("1 січня о 00:00"); assert.equal(await page.$("input[type=datetime-local]"), null); await look("2-join");
     await page.type("#name", "Оля"); await click("Сісти за стіл"); await has("Таке ім'я вже є");
     await page.$eval("#name", (e) => (e.value = "")); await page.type("#name", "Ярик"); await click("Сісти за стіл"); await has("За столом: 7");
     const evil = "<img src=x onerror=alert(1)> моє власне";
@@ -50,6 +50,8 @@ try {
     assert.equal(await page.$$eval("img", (e) => e.length), 0, "HTML у картці виконався");
     await click("Закрити"); await click("Подивитися ще раз"); await page.waitForFunction(() => document.getElementById("note").innerText.includes("1 із 13"), { timeout: 9000 });
     await page.goto("http://localhost:8099/#nema", { waitUntil: "domcontentloaded" }); await page.reload(); await has("Такого столу немає");
+    await page.goto("http://localhost:8099/?at=2020-01-01T00:00", { waitUntil: "domcontentloaded" }); await click("Почати гру"); await has("Час репетиції");
+    await page.goto(`http://localhost:8099/?at=${new Date().getFullYear() + 1}-03-05T20:30`, { waitUntil: "domcontentloaded" }); await click("Почати гру"); await has("Репетиція"); await has("5 березня о 20:30");
     assert.deepEqual(errors, []);
     console.log(`ширина ${width}: усе пройшло`);
   }

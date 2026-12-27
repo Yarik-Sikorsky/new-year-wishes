@@ -64,21 +64,18 @@ const intro = (title, lead) => [
 ];
 function showHome() {
   welcome(true);
-  note(h("div", { className: "stack" }, ...intro("Шапка побажань", "Новорічна гра для друзів у різних містах. Хто витягне «Купиш машину», а хто «Полисієш\u00a0:)»?"), button("Почати гру", showCreate, "main")));
+  note(h("div", { className: "stack" }, ...intro("Шапка побажань", "Новорічна гра для друзів у різних містах. Хто витягне «Купиш машину», а хто «Полисієш\u00a0:)»?"), button("Почати гру", startGame, "main")));
 }
-function showCreate() {
-  const y = new Date().getFullYear() + 1;
-  const title = h("input", { id: "title-in", required: true, maxLength: 60, value: `Новий рік ${y}` });
-  const date = h("input", { id: "date", type: "datetime-local", required: true, value: `${y}-01-01T00:00` });
-  const form = h("form", {}, h("label", {}, "Що святкуємо", title), h("label", {}, "Коли тягнемо (змінити не можна)", date),
-    h("div", { className: "row" }, button("Назад", showHome), h("button", { type: "submit", className: "main", textContent: "Накрити стіл" })));
-  submit(form, async () => {
-    const drawAt = new Date(date.value).getTime();
-    if (!title.value.trim()) return toast("Напишіть назву свята.");
-    if (!(drawAt > store.now())) return toast("Оберіть час у майбутньому.");
-    location.hash = await store.createRoom({ title: title.value.trim(), drawAt });
-  });
-  note(form);
+/** Стіл накривається одразу, без форми: найближчий Новий рік о 00:00 за часом організатора.
+ *  Для репетиції час задають в адресі: ?at=2026-12-29T20:00 */
+async function startGame(e) {
+  const b = e.currentTarget, year = new Date().getFullYear() + 1;
+  b.disabled = true; // подвійний дотик не має створити два столи
+  const at = new URLSearchParams(location.search).get("at"), rehearsal = at ? new Date(at).getTime() : NaN;
+  try {
+    if (at && !(rehearsal > store.now())) return toast("Час репетиції в адресі вже минув або записаний з помилкою.");
+    location.hash = await store.createRoom(at ? { title: "Репетиція", drawAt: rehearsal } : { title: `Новий рік ${year}`, drawAt: new Date(year, 0, 1).getTime() });
+  } catch (err) { explain(err); } finally { b.disabled = false; }
 }
 
 /* ---------- 2. За столом до розподілу ---------- */
@@ -96,7 +93,9 @@ function showRoom(room) {
 
   // Сісти за стіл
   const name = h("input", { id: "name", required: true, maxLength: 30, autocomplete: "given-name", placeholder: "Наприклад, Оля К." });
-  const joinForm = h("form", {}, ...intro(room.title, `Вас чекають за столом! Листочки тягнемо ${when(room.drawAt)}.`), h("label", {}, "Як вас звати?", name),
+  const joinForm = h("form", {}, ...(room.ownerId === me
+    ? [h("h1", { textContent: room.title }), h("p", { className: "lead", textContent: `Стіл накрито! Листочки тягнемо ${when(room.drawAt)}. Сідайте, а далі покличемо друзів.` })]
+    : intro(room.title, `Вас чекають за столом! Листочки тягнемо ${when(room.drawAt)}.`)), h("label", {}, "Як вас звати?", name),
     h("div", { className: "row" }, h("span", { className: "hint", textContent: "Заходьте завжди з цього браузера", style: "flex:1" }), h("button", { type: "submit", className: "main", textContent: "Сісти за стіл" })));
   submit(joinForm, async () => {
     const n = name.value.trim();
@@ -143,7 +142,7 @@ function showRoom(room) {
       h("ul", { className: "people" }, people.map((p) => h("li", {}, p.id === me ? `${p.name} (ви)` : p.name, room.ownerId === me && p.id !== me ? removeButton(p) : null))));
   }
   const invite = () => button("Скопіювати посилання для друзів", async () => {
-    try { await navigator.clipboard.writeText(location.href); toast("Посилання скопійовано."); } catch { toast("Скопіюйте адресу з рядка браузера."); }
+    try { await navigator.clipboard.writeText(location.origin + location.pathname + location.hash); toast("Посилання скопійовано."); } catch { toast("Скопіюйте адресу з рядка браузера."); }
   }, "main");
   function removeButton(p) {
     const b = button("Прибрати", () => {

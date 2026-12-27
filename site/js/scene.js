@@ -1,5 +1,5 @@
 // Жива сцена: хто де сидить, куди дивиться, як летить листочок. Не знає правил гри і не чіпає базу.
-import { on, CATS, drawCat, drawFace, drawHat, drawRoom, drawSlip, drawTable, tableEdge } from "./paint.js";
+import { on, ARMS, CATS, drawArm, drawBoard, drawCat, drawFace, drawHat, drawHatTop, drawRoom, drawSlip, drawTable, tableEdge } from "./paint.js";
 
 const H = 844; // висота сцени в умовних одиницях, ширина залежить від екрана
 const HAT = 574;
@@ -35,6 +35,7 @@ export function createScene(canvas) {
   const view = canvas.getContext("2d");
   let W = 390, k = 1, room, table, hat, count = 0, seats = [], people = [], key = "", focus = null, shake = 0, dark = 0, wantDark = 0;
   const flying = new Set();
+  let welcome = null, isWelcome = false; // перша сторінка з лапками, малюється лише коли потрібна
   const layer = (w, h, seed, draw) => { const c = document.createElement("canvas"); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); const g = c.getContext("2d"); g.scale(k, k); on(g, seed, draw); return c; };
 
   function resize() {
@@ -44,6 +45,7 @@ export function createScene(canvas) {
     canvas.width = Math.round(W * k); canvas.height = Math.round(H * k);
     document.documentElement.style.setProperty("--u", `${scale}px`);
     room = layer(W, H, 29, () => drawRoom(W, H));
+    welcome = null;
     key = ""; setPeople(people); setCount(count, true);
   }
   function setPeople(list) {
@@ -70,12 +72,29 @@ export function createScene(canvas) {
     const y = s.t - s.s * 0.215 - 7 - s.hop, on = s.id === focus;
     view.textAlign = "center"; view.lineJoin = "round"; view.lineWidth = on ? 9 : 6; view.strokeStyle = on ? "#ffd95e" : "#fdf4df"; view.strokeText(text, s.x, y); view.fillStyle = "#17130f"; view.fillText(text, s.x, y);
   }
+  // Лапки з усіх боків тягнуться до шапки, дехто вже тримає листочок
+  function buildWelcome() {
+    const length = Math.hypot(W / 2, 620) + 60;
+    return { board: layer(W, H, 53, () => { drawBoard(W, H); drawHatTop(W / 2, 235, 84); }), length, arms: ARMS.map((a, i) => layer(110, length + 12, 300 + i, (g) => { g.translate(0, 12); drawArm(a, 55, length); })) };
+  }
+  function drawWelcome(sec) {
+    welcome ??= buildWelcome();
+    view.drawImage(welcome.board, 0, 0, W, H);
+    ARMS.forEach((a, i) => {
+      const grab = Math.max(0, Math.sin(sec * 0.9 + i * 2.4)) ** 6 * 20, away = calm ? 0 : Math.sin(sec * 1.7 + i * 1.9) * 5 - grab;
+      view.save(); view.translate(W / 2, 235); view.rotate((a.angle * Math.PI) / 180 + Math.PI + (calm ? 0 : Math.sin(sec * 1.1 + i) * 0.025)); view.translate(0, a.reach + away);
+      if (a.slip) on(view, null, () => drawSlip(4, -3, 17, 0.35 + i, 1));
+      view.drawImage(welcome.arms[i], -55, -12, 110, welcome.length + 12);
+      view.restore();
+    });
+  }
   let last = 0;
   function frame(now) {
     requestAnimationFrame(frame);
     if (now - last < 30 || document.hidden) return; // близько 30 кадрів: плавно й не гріє телефон
     last = now;
     view.setTransform(k, 0, 0, k, 0, 0);
+    if (isWelcome) return drawWelcome(now / 1000);
     view.drawImage(room, 0, 0, W, H);
     const target = seats.find((s) => s.id === focus), sec = now / 1000;
     for (const s of [...seats].sort((a, b) => b.row - a.row || Math.abs(b.x - W / 2) - Math.abs(a.x - W / 2))) {
@@ -110,6 +129,7 @@ export function createScene(canvas) {
 
   return {
     setPeople, setCount: (n) => setCount(n),
+    welcome: (yes) => { isWelcome = yes; },
     night: (yes) => { wantDark = yes ? 0.72 : 0; },
     rattle: () => tween(1300, (t) => { shake = 1 - t; }),
     throwIn: () => fly([W / 2, 720], [W / 2, HAT - 6], 800, 60, 11),

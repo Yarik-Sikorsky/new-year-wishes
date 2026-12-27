@@ -171,3 +171,41 @@ export function drawTable(W, H, front) {
   mug(W / 2 - 125, 582, 30, "#1c8a86"); mug(W / 2 + 123, 578, 30, "#f4ead4"); mandarin(W / 2 - 89, 614, 13); mandarin(W / 2 + 91, 614, 13);
   if (W > 700) { mug(W / 2 - 280, 640, 32, "#e8635c"); mandarin(W / 2 + 270, 640, 15); mandarin(W / 2 + 298, 652, 14); }
 }
+
+/* ---------- Перша сторінка: лапки тягнуться до шапки ---------- */
+/** Лапка, що дивиться вгору: кінчики пальців біля (x, 0), рука тягнеться вниз на length. */
+export function drawArm(c, x, length) {
+  const M = (q) => q.map(([a, b]) => [x + a, b]), side = [[-31, 26], [-30, 48], [-24, 70], [-26, 110], [-34, 240], [-44, length]];
+  const toes = [[-27, 13], [-19, 8], [-14.5, 14], [-11, 3], [-4, 0], [0, 9], [4, 0], [11, 3], [14.5, 14], [19, 8], [27, 13]];
+  const arm = spl(M([...side.slice().reverse(), ...toes, ...side.map(([a, b]) => [-a, b])]), true, 8);
+  water(arm, c.col, { n: 110, shade: "55", inside() {
+    if (c.spot) for (const [a, b, r] of [[-24, 150, 24], [26, 215, 28], [-18, 300, 30], [22, 390, 30], [-24, 480, 34], [20, 580, 34]]) if (b < length) dab(x + a, b, r, r * 1.35, 0.3, c.spot, 0.95);
+    if (c.stripe) for (let b = 120; b < length; b += 52) { flat(spl(M([[-60, b - 11], [-8, b - 3], [2, b + 3], [-8, b + 8], [-60, b + 13]])), c.stripe); flat(spl(M([[60, b + 15], [10, b + 23], [0, b + 28], [10, b + 33], [60, b + 39]])), c.stripe); }
+    if (c.sock) { const q = spl(M([[-60, -20], [60, -20], [60, 92], [24, 84], [6, 98], [-14, 86], [-60, 96]])); flat(q, c.sock); water(q, c.sock, { n: 30, shade: "" }); }
+    for (let i = 0; i < 26; i++) { const k = R() < 0.5 ? -1 : 1, b = 90 + R() * (length - 90); curve(M([[k * 34, b], [k * (27 + R() * 5), b - 12 - R() * 10]]), 0.8); }
+  } });
+  ink(arm, 2.6);
+  if (c.palm) {
+    shape(spl(M([[-15, 40], [-7, 32], [0, 35], [7, 32], [15, 40], [13, 52], [0, 49], [-13, 52]])), "#ef9d95", { n: 8, shade: "" });
+    for (const [a, b] of [[-20, 23], [-7.5, 17], [7.5, 17], [20, 23]]) shape(spl(el(x + a, b, 4.8, 6, 9)), "#ef9d95", { n: 3, shade: "" });
+  } else for (const a of [-14.5, 0, 14.5]) curve(M([[a, a ? 14 : 9], [a * 0.94, a ? 24 : 21]]), 2.2);
+}
+export function drawHatTop(x, y, r) {
+  shadow(x + 5, y + 10, r * 1.06, r * 1.04);
+  shape(spl(el(x, y, r, r * 0.95, 16).map(([a, b]) => [a + J(1.6), b + J(1.6)])), "#6b5a52", { n: 60, shade: "33" });
+  shape(el(x, y, r * 0.69, r * 0.65, 50), "#d8453e", { n: 14, shade: "33" });
+  const hole = el(x, y, r * 0.6, r * 0.56, 50);
+  shape(hole, "#2b1d18", { n: 10, shade: "" });
+  g.save(); trace(hole); g.clip();
+  for (let i = 0; i < 13; i++) drawSlip(x + J(0.38) * r, y + J(0.34) * r, r * 0.15, R() * 3, 0.95);
+  g.restore();
+}
+export function drawBoard(W, H) {
+  water([[-5, -5], [W + 5, -5], [W + 5, H + 5], [-5, H + 5]], "#e3c187", { n: 240, shade: "" });
+  for (let x = W / 2 % 74; x < W; x += 74) ink(spl(Array.from({ length: 10 }, (_, i) => [x + J(1.6), (i * H) / 9]), false), 1.2, false, "#7a5228", 0.45);
+  const v = g.createRadialGradient(W / 2, 235, 80, W / 2, 235, Math.max(420, W * 0.6)); v.addColorStop(0, "rgba(255,246,215,.6)"); v.addColorStop(1, "rgba(110,60,25,.3)"); g.fillStyle = v; g.fillRect(0, 0, W, H);
+}
+export const ARMS = [
+  { angle: 2, reach: 72, col: "#f7efdf", spot: "#e07a2f" }, { angle: 53, reach: 88, col: "#137f7c", palm: 1, slip: 1 }, { angle: 103, reach: 74, col: "#4a4643", sock: "#f7efdf" }, { angle: 152, reach: 90, col: "#f0a31f", stripe: "#c97612" },
+  { angle: 207, reach: 74, col: "#e8635c", slip: 1 }, { angle: 258, reach: 90, col: "#8d8175", palm: 1, spot: "#5f554c" }, { angle: 309, reach: 76, col: "#1f4b61", sock: "#5b9bb0", slip: 1 },
+];

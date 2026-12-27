@@ -53,18 +53,25 @@ const slip = (card, ...extra) => h("article", { className: "slip" }, h("p", { te
 const scene = createScene($("scene"));
 let store, me;
 let cleanup = []; // таймери та підписки поточного екрана
-const leave = () => { cleanup.forEach((f) => f()); cleanup = []; $("panel").hidden = true; $("clock").textContent = ""; note(); nav(); scene.calmDown(); scene.night(false); };
+const leave = () => { cleanup.forEach((f) => f()); cleanup = []; $("panel").hidden = true; $("clock").textContent = ""; note(); nav(); welcome(false); scene.calmDown(); scene.night(false); };
 
-/* ---------- 1. Створення столу ---------- */
+/* ---------- 1. Перша сторінка ---------- */
+function welcome(yes) { scene.welcome(yes); document.body.classList.toggle("welcome", yes); }
+/** Вітання з поясненням гри. Його бачить і організатор, і друг, який відкрив посилання. */
+const intro = (title, lead) => [
+  h("h1", { textContent: title }), h("p", { className: "lead", textContent: lead }),
+  h("ol", {}, h("li", {}, "Кожен пише побажання й кидає в шапку"), h("li", {}, "Шапка перемішує всі листочки"), h("li", {}, "Читаємо по черзі, кому що дісталося")),
+];
 function showHome() {
-  $("title").textContent = "Шапка побажань";
-  scene.setPeople(["Рудик", "Мурчик", "Сніжок", "Хмарка", "Перчик"].map((name) => ({ id: name, name })));
-  scene.setCount(8);
+  welcome(true);
+  note(h("div", { className: "stack" }, ...intro("Шапка побажань", "Новорічна гра для друзів у різних містах. Хто витягне «Купиш машину», а хто «Полисієш\u00a0:)»?"), button("Почати гру", showCreate, "main")));
+}
+function showCreate() {
   const y = new Date().getFullYear() + 1;
   const title = h("input", { id: "title-in", required: true, maxLength: 60, value: `Новий рік ${y}` });
   const date = h("input", { id: "date", type: "datetime-local", required: true, value: `${y}-01-01T00:00` });
   const form = h("form", {}, h("label", {}, "Що святкуємо", title), h("label", {}, "Коли тягнемо (змінити не можна)", date),
-    h("button", { type: "submit", className: "main", textContent: "Накрити стіл" }));
+    h("div", { className: "row" }, button("Назад", showHome), h("button", { type: "submit", className: "main", textContent: "Накрити стіл" })));
   submit(form, async () => {
     const drawAt = new Date(date.value).getTime();
     if (!title.value.trim()) return toast("Напишіть назву свята.");
@@ -88,8 +95,8 @@ function showRoom(room) {
   };
 
   // Сісти за стіл
-  const name = h("input", { id: "name", required: true, maxLength: 30, autocomplete: "given-name", ariaLabel: "Ваше ім'я", placeholder: "Наприклад, Оля К." });
-  const joinForm = h("form", {}, h("h2", { textContent: "Як вас звати?" }), name,
+  const name = h("input", { id: "name", required: true, maxLength: 30, autocomplete: "given-name", placeholder: "Наприклад, Оля К." });
+  const joinForm = h("form", {}, ...intro(room.title, `Вас чекають за столом! Листочки тягнемо ${when(room.drawAt)}.`), h("label", {}, "Як вас звати?", name),
     h("div", { className: "row" }, h("span", { className: "hint", textContent: "Заходьте завжди з цього браузера", style: "flex:1" }), h("button", { type: "submit", className: "main", textContent: "Сісти за стіл" })));
   submit(joinForm, async () => {
     const n = name.value.trim();
@@ -151,9 +158,9 @@ function showRoom(room) {
     scene.setPeople(people.filter((p) => p.id !== me));
     // Чужих листочків не видно, тому в шапці показуємо по одному за кожного друга і свої.
     scene.setCount(people.filter((p) => p.id !== me).length + cards.length);
-    if (isIn !== wasIn) { note((wasIn = isIn) ? cardForm : joinForm); }
+    if (isIn !== wasIn) { welcome(!isIn); note((wasIn = isIn) ? cardForm : joinForm); }
     nav(isIn ? [button(`Мої: ${cards.length}`, showMine)] : [],
-      [button(`За столом: ${people.length}`, showPeople), store.demo ? button("Демо: до 00:00", () => store.fastForward(room.drawAt)) : null].filter(Boolean));
+      !isIn ? [] : [button(`За столом: ${people.length}`, showPeople), store.demo ? button("Демо: до 00:00", () => store.fastForward(room.drawAt)) : null].filter(Boolean));
     if (!$("panel").hidden) open?.();
   }
   edit(null);

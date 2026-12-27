@@ -22,6 +22,9 @@ textarea{border:0;resize:none;height:calc(84*var(--u));min-height:64px;font-size
 .row{display:flex;flex-wrap:wrap;gap:8px 10px;justify-content:space-between;align-items:center}
 .check{display:flex;align-items:center;gap:8px;min-height:44px;font-size:21px}.check input{width:21px;height:21px;margin:0;accent-color:var(--teal)}
 .hint{font-size:18px}.who{font-size:22px}.wish{font-size:clamp(26px,calc(37*var(--u)),44px);line-height:1.04;max-height:calc(150*var(--u));overflow:auto}.from{font-size:19px}
+/* Перша сторінка */
+.welcome header{display:none}.welcome h1{font-size:clamp(32px,calc(42*var(--u)),50px);line-height:1;-webkit-line-clamp:3}.lead{font-size:22px;line-height:1.12}
+ol{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:5px;font-size:20px;line-height:1.1}li{overflow-wrap:anywhere}ol li{counter-increment:n;display:grid;grid-template-columns:27px 1fr;align-items:start}ol li::before{content:counter(n)".";color:var(--teal);font-size:24px;line-height:.95;font-weight:700}
 /* Списки */
 #panel{position:fixed;inset:0;overflow:auto;background:#dcb98af5;padding:18px max(18px,calc(50vw - 480px)) 40px}
 .head{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:18px}h2{font-size:32px;outline:none}h3{font-size:26px;margin-bottom:10px}

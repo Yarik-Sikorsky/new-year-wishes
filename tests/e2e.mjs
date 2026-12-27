@@ -29,8 +29,8 @@ try {
     };
     const panelHas = (t) => page.waitForFunction((t) => document.getElementById("pbody").innerText.includes(t), { timeout: 5000 }, t);
     await page.goto("http://localhost:8099/", { waitUntil: "domcontentloaded" });
-    await has("Накрити стіл"); await look("1-home");
-    await click("Накрити стіл"); await has("Як вас звати?"); await look("2-join");
+    await has("Новорічна гра для друзів"); await look("1-home"); await click("Почати гру"); await click("Назад"); await click("Почати гру"); await has("Що святкуємо"); await look("1b-create");
+    await click("Накрити стіл"); await has("Як вас звати?"); await has("Вас чекають за столом!"); await look("2-join");
     await page.type("#name", "Оля"); await click("Сісти за стіл"); await has("Таке ім'я вже є");
     await page.$eval("#name", (e) => (e.value = "")); await page.type("#name", "Ярик"); await click("Сісти за стіл"); await has("За столом: 7");
     const evil = "<img src=x onerror=alert(1)> моє власне";

@@ -2,7 +2,7 @@
 import test, { before, after, beforeEach } from "node:test";
 import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
-import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, query, where, Timestamp } from "firebase/firestore";
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, collectionGroup, getCountFromServer, query, where, Timestamp } from "firebase/firestore";
 
 let env;
 const at = (min) => Timestamp.fromMillis(Date.now() + min * 60000);
@@ -32,12 +32,12 @@ test("власні картки видно до 00:00", () =>
   assertSucceeds(getDocs(query(collection(db("olia"), "rooms/open/cards"), where("authorId", "==", "olia")))));
 test("після 00:00 картки бачать усі", () => assertSucceeds(getDocs(collection(db("taras"), "rooms/done/cards"))));
 test("картку може додати учасник, але не сторонній і не від чужого імені", async () => {
-  await assertSucceeds(setDoc(doc(db("taras"), "rooms/open/cards/n1"), card("taras")));
-  await assertFails(setDoc(doc(db("stranger"), "rooms/open/cards/n2"), card("stranger")));
-  await assertFails(setDoc(doc(db("taras"), "rooms/open/cards/n3"), card("olia")));
+  await assertSucceeds(setDoc(doc(db("taras"), "rooms/open/cards/taras_0"), card("taras")));
+  await assertFails(setDoc(doc(db("stranger"), "rooms/open/cards/stranger_0"), card("stranger")));
+  await assertFails(setDoc(doc(db("taras"), "rooms/open/cards/taras_1"), card("olia")));
 });
 test("після 00:00 нічого не змінити", async () => {
-  await assertFails(setDoc(doc(db("taras"), "rooms/done/cards/late"), card("taras")));
+  await assertFails(setDoc(doc(db("taras"), "rooms/done/cards/taras_0"), card("taras")));
   await assertFails(deleteDoc(doc(db("olia"), "rooms/done/cards/c1")));
   await assertFails(setDoc(doc(db("late"), "rooms/done/participants/late"), { name: "Пізній" }));
 });
@@ -56,3 +56,45 @@ test("учасника прибирає лише організатор або �
   await assertSucceeds(deleteDoc(doc(db("host"), "rooms/open/participants/olia")));
 });
 test("список усіх кімнат закритий", () => assertFails(getDocs(collection(db("host"), "rooms"))));
+
+/* ---------- Атаки: що спробує зробити обізнана людина в обхід сайту ---------- */
+test("шапку не засипати: лише 20 карток на людину, інші номери не приймаються", async () => {
+  for (let i = 0; i < 20; i++) await assertSucceeds(setDoc(doc(db("taras"), `rooms/open/cards/taras_${i}`), card("taras")));
+  for (const id of ["taras_20", "taras_99", "taras_00", "taras_1x", "xtaras_1", "olia_3", "spam"]) await assertFails(setDoc(doc(db("taras"), "rooms/open/cards", id), card("taras")));
+});
+test("картку зі старим номером автор може змінити й видалити", async () => {
+  await assertSucceeds(updateDoc(doc(db("olia"), "rooms/open/cards/c1"), { text: "інше" }));
+  await assertSucceeds(deleteDoc(doc(db("olia"), "rooms/open/cards/c1")));
+});
+test("чужу картку не перезаписати, не видалити й не присвоїти", async () => {
+  await assertFails(setDoc(doc(db("taras"), "rooms/open/cards/c1"), card("taras")));
+  await assertFails(deleteDoc(doc(db("host"), "rooms/open/cards/c1")));
+  await assertFails(updateDoc(doc(db("olia"), "rooms/open/cards/c1"), { authorId: "taras" }));
+});
+test("до 00:00 чужі картки не дістати обхідними запитами", async () => {
+  await assertFails(getDocs(query(collection(db("taras"), "rooms/open/cards"), where("authorId", "==", "olia"))));
+  await assertFails(getDocs(query(collection(db("taras"), "rooms/open/cards"), where("text", ">=", ""))));
+  await assertFails(getDocs(collectionGroup(db("taras"), "cards")));
+  await assertFails(getCountFromServer(collection(db("taras"), "rooms/open/cards")));
+});
+test("без входу не доступно нічого", async () => {
+  const anon = env.unauthenticatedContext().firestore();
+  for (const p of ["rooms/open", "rooms/open/participants/olia", "rooms/done/cards/c1"]) await assertFails(getDoc(doc(anon, p)));
+  await assertFails(setDoc(doc(anon, "rooms/new"), { title: "x", drawAt: at(5), ownerId: "x" }));
+});
+test("зайві поля, завеликі й порожні тексти не проходять", async () => {
+  const mine = doc(db("taras"), "rooms/open/cards/taras_0"), me = doc(db("taras"), "rooms/open/participants/taras");
+  for (const bad of [{ text: "а".repeat(201) }, { text: "  \n " }, { text: 5 }, { extra: 1 }, { signature: "а".repeat(31) }]) await assertFails(setDoc(mine, { ...card("taras"), ...bad }));
+  for (const bad of [{ name: "   " }, { name: "а".repeat(31) }, { name: "Т", admin: true }]) await assertFails(setDoc(me, bad));
+});
+test("стіл не видалити, не присвоїти й не створити від чужого імені чи з минулим часом", async () => {
+  await assertFails(deleteDoc(doc(db("host"), "rooms/open")));
+  await assertFails(updateDoc(doc(db("taras"), "rooms/open"), { ownerId: "taras" }));
+  await assertFails(setDoc(doc(db("taras"), "rooms/n1"), { title: "x", drawAt: at(5), ownerId: "host" }));
+  await assertFails(setDoc(doc(db("taras"), "rooms/n2"), { title: "x", drawAt: at(-5), ownerId: "taras" }));
+  await assertSucceeds(setDoc(doc(db("taras"), "rooms/n3"), { title: "x", drawAt: at(5), ownerId: "taras" }));
+});
+test("інших місць у базі не існує", async () => {
+  await assertFails(setDoc(doc(db("taras"), "junk/1"), { a: 1 }));
+  await assertFails(setDoc(doc(db("taras"), "rooms/open/junk/1"), { a: 1 }));
+});

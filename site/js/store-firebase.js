@@ -1,4 +1,5 @@
 // Справжнє сховище: Firebase Authentication (анонімний вхід) + Cloud Firestore.
+import { freeSlot } from "./fair.js";
 const SDK = "https://www.gstatic.com/firebasejs/13.5.1";
 
 export async function createStore(config) {
@@ -11,6 +12,8 @@ export async function createStore(config) {
   const roomRef = (id) => fs.doc(db, "rooms", id);
   const people = (id) => fs.collection(db, "rooms", id, "participants");
   const cards = (id) => fs.collection(db, "rooms", id, "cards");
+  const myCards = (id) => fs.query(cards(id), fs.where("authorId", "==", me));
+  const used = new Map(); // стіл → номери моїх карток, щоб нова не затерла наявну
   const rows = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 
   return {
@@ -33,12 +36,13 @@ export async function createStore(config) {
     },
     watchParticipants: (id, cb, fail) => fs.onSnapshot(people(id), (s) => cb(rows(s)), fail),
     watchMyCards: (id, cb, fail) =>
-      fs.onSnapshot(fs.query(cards(id), fs.where("authorId", "==", me)), (s) => cb(rows(s)), fail),
+      fs.onSnapshot(myCards(id), (s) => { used.set(id, s.docs.map((d) => d.id)); cb(rows(s)); }, fail),
     join: (id, name, cat) => fs.setDoc(fs.doc(people(id), me), { name, cat }),
     removeParticipant: (id, who) => fs.deleteDoc(fs.doc(people(id), who)),
-    saveCard(id, { id: cardId, text, signature }) {
-      const ref = cardId ? fs.doc(cards(id), cardId) : fs.doc(cards(id));
-      return fs.setDoc(ref, { text, signature, authorId: me });
+    async saveCard(id, { id: cardId, text, signature }) {
+      const slot = cardId ?? freeSlot(me, used.get(id) ?? (await fs.getDocsFromServer(myCards(id))).docs.map((d) => d.id));
+      if (!slot) throw new Error("Усі місця для побажань зайняті");
+      return fs.setDoc(fs.doc(cards(id), slot), { text, signature, authorId: me });
     },
     deleteCard: (id, cardId) => fs.deleteDoc(fs.doc(cards(id), cardId)),
     // Саме з сервера, щоб у всіх був однаковий повний набір карток.

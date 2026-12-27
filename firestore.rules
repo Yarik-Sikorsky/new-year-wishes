@@ -15,7 +15,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['title', 'drawAt', 'ownerId'])
         && request.resource.data.ownerId == me()
         && request.resource.data.title is string
-        && request.resource.data.title.size() > 0
+        && request.resource.data.title.trim().size() > 0
         && request.resource.data.title.size() <= 60
         && request.resource.data.drawAt is timestamp
         && request.resource.data.drawAt > request.time;
@@ -26,7 +26,7 @@ service cloud.firestore {
         allow create, update: if signedIn() && uid == me() && isOpen()
           && request.resource.data.keys().hasOnly(['name', 'cat'])
           && request.resource.data.name is string
-          && request.resource.data.name.size() > 0
+          && request.resource.data.name.trim().size() > 0
           && request.resource.data.name.size() <= 30
           // котик: шість цифр, по одній на рису (site/js/cats.js)
           && (!('cat' in request.resource.data)
@@ -39,12 +39,14 @@ service cloud.firestore {
           let d = request.resource.data;
           return d.keys().hasOnly(['text', 'signature', 'authorId'])
             && d.authorId == me()
-            && d.text is string && d.text.size() > 0 && d.text.size() <= 200
+            && d.text is string && d.text.trim().size() > 0 && d.text.size() <= 200
             && (d.signature == null
                 || (d.signature is string && d.signature.size() <= 30));
         }
         allow read: if signedIn() && (resource.data.authorId == me() || !isOpen());
+        // Номер картки: «я_0» … «я_19» (site/js/fair.js). Тому одна людина не засипле шапку
         allow create: if signedIn() && isOpen() && validCard()
+          && cardId.matches(me() + '_([0-9]|1[0-9])')
           && exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(me()));
         allow update: if signedIn() && isOpen() && resource.data.authorId == me() && validCard();
         allow delete: if signedIn() && isOpen() && resource.data.authorId == me();

@@ -1,6 +1,7 @@
 // Хід гри: створити стіл, сісти, написати, опівночі тягнути по черзі.
 import { firebaseConfig } from "./config.js";
 import { distribute, revealOrder } from "./distribute.js";
+import { MAX_CARDS, honestCards } from "./fair.js";
 import { fromCode, hash, lookOf, pickCats, randomCat, toCode } from "./cats.js";
 import { createMaker } from "./maker.js";
 import { createTables } from "./tables.js";
@@ -186,6 +187,7 @@ function showRoom(room) {
   submit(cardForm, async () => {
     if (!text.value.trim()) return toast("Спершу напишіть побажання.");
     const was = editing;
+    if (!was && cards.length >= MAX_CARDS) return toast(`У шапці вже ${MAX_CARDS} ваших побажань. Щоб додати нове, змініть або видаліть старе.`);
     await store.saveCard(room.id, { id: was?.id, text: text.value.trim(), signature: sign.checked ? mine().name : null });
     edit(null);
     text.blur();
@@ -270,7 +272,7 @@ async function showDraw(room) {
   }
   await pause;
   if (!alive) return;
-  const hands = distribute(data.participants, data.cards, room.id), steps = revealOrder(hands);
+  const hands = distribute(data.participants, honestCards(data.participants, data.cards), room.id), steps = revealOrder(hands);
   seatFriends(data.participants);
   if (steps.length) play(room, hands, steps); else showBoard(room, hands, steps);
 }

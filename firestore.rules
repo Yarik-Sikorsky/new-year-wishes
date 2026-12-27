@@ -1,0 +1,51 @@
+rules_version = '2';
+// Головний захист гри: до моменту розподілу база фізично не віддає чужі картки,
+// а після нього не дає нічого змінити. Час перевіряє сервер, а не телефон.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /rooms/{roomId} {
+      function me() { return request.auth.uid; }
+      function signedIn() { return request.auth != null; }
+      function room() { return get(/databases/$(database)/documents/rooms/$(roomId)).data; }
+      function isOpen() { return request.time < room().drawAt; }
+
+      allow get: if signedIn();
+      allow list: if false; // список кімнат закритий: потрібне посилання
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['title', 'drawAt', 'ownerId'])
+        && request.resource.data.ownerId == me()
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 60
+        && request.resource.data.drawAt is timestamp
+        && request.resource.data.drawAt > request.time;
+      allow update, delete: if false; // дату вже не зсунути, щоб підглянути
+
+      match /participants/{uid} {
+        allow read: if signedIn();
+        allow create, update: if signedIn() && uid == me() && isOpen()
+          && request.resource.data.keys().hasOnly(['name'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 30;
+        allow delete: if signedIn() && isOpen() && (uid == me() || room().ownerId == me());
+      }
+
+      match /cards/{cardId} {
+        function validCard() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['text', 'signature', 'authorId'])
+            && d.authorId == me()
+            && d.text is string && d.text.size() > 0 && d.text.size() <= 200
+            && (d.signature == null
+                || (d.signature is string && d.signature.size() <= 30));
+        }
+        allow read: if signedIn() && (resource.data.authorId == me() || !isOpen());
+        allow create: if signedIn() && isOpen() && validCard()
+          && exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(me()));
+        allow update: if signedIn() && isOpen() && resource.data.authorId == me() && validCard();
+        allow delete: if signedIn() && isOpen() && resource.data.authorId == me();
+      }
+    }
+  }
+}

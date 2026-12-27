@@ -7,7 +7,7 @@
 1. Відкрийте https://console.firebase.google.com і створіть проєкт, наприклад `new-year-wishes`. Google Analytics не потрібна.
 2. **Security → Authentication → Sign-in method**: увімкніть **Anonymous**. Так друзі заходять без паролів.
 3. **Databases & Storage → Firestore → Create database**: видання **Standard**, розташування в Європі (потім його не змінити), режим **Production**.
-4. Вкладка **Rules** у Firestore: замініть увесь текст вмістом файлу `firestore.rules` і натисніть **Publish**. Без цього гра не працюватиме.
+4. Вкладка **Rules** у Firestore: замініть увесь текст вмістом файлу `firestore.rules` і натисніть **Publish**. Без цього гра не працюватиме. Якщо `firestore.rules` згодом зміниться, опублікуйте його так само ще раз: сам він не оновлюється.
 5. **Project settings → Your apps → Web (`</>`)**: зареєструйте застосунок і скопіюйте об'єкт `firebaseConfig`.
 6. У `site/js/config.js` замініть `null` цим об'єктом:
 

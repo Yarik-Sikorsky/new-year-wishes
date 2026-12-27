@@ -24,10 +24,13 @@ service cloud.firestore {
       match /participants/{uid} {
         allow read: if signedIn();
         allow create, update: if signedIn() && uid == me() && isOpen()
-          && request.resource.data.keys().hasOnly(['name'])
+          && request.resource.data.keys().hasOnly(['name', 'cat'])
           && request.resource.data.name is string
           && request.resource.data.name.size() > 0
-          && request.resource.data.name.size() <= 30;
+          && request.resource.data.name.size() <= 30
+          // котик: шість цифр, по одній на рису (site/js/cats.js)
+          && (!('cat' in request.resource.data)
+              || (request.resource.data.cat is string && request.resource.data.cat.matches('^[0-9]{6}$')));
         allow delete: if signedIn() && isOpen() && (uid == me() || room().ownerId == me());
       }
 

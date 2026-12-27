@@ -34,7 +34,7 @@ export async function createStore(config) {
     watchParticipants: (id, cb, fail) => fs.onSnapshot(people(id), (s) => cb(rows(s)), fail),
     watchMyCards: (id, cb, fail) =>
       fs.onSnapshot(fs.query(cards(id), fs.where("authorId", "==", me)), (s) => cb(rows(s)), fail),
-    join: (id, name) => fs.setDoc(fs.doc(people(id), me), { name }),
+    join: (id, name, cat) => fs.setDoc(fs.doc(people(id), me), { name, cat }),
     removeParticipant: (id, who) => fs.deleteDoc(fs.doc(people(id), who)),
     saveCard(id, { id: cardId, text, signature }) {
       const ref = cardId ? fs.doc(cards(id), cardId) : fs.doc(cards(id));

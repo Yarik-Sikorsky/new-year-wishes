@@ -40,16 +40,19 @@ try {
     await click("Мої: 2"); await panelHas("змінене");
     await page.evaluate(() => [...document.querySelectorAll(".slip")].find((s) => s.innerText.includes("зайве")).querySelectorAll("button")[1].click());
     await has("Мої: 1"); await click("Закрити");
-    await click("Друзі: 6"); await panelHas("Ярик (ви)"); await click("Закрити");
+    await click("Друзі: 6"); await panelHas("Ярик (ви)"); assert.equal(await page.$$eval(".face", (e) => e.length), 7); await click("Закрити");
     await click("Демо:"); await page.waitForFunction(() => document.getElementById("note").innerText.includes("1 із 13"), { timeout: 15000 });
     await new Promise((r) => setTimeout(r, 700)); await look("4-reveal");
     await click("Пауза"); await has("Продовжити"); await click("Далі"); await page.waitForFunction(() => document.getElementById("note").innerText.includes("2 із 13"), { timeout: 9000 });
     await click("Усі результати"); await has("Кому що дісталося"); await look("5-board");
     assert.equal(await page.$$eval(".slip", (e) => e.length), 13);
-    assert.ok(!(await page.$eval(".me", (e) => e.innerText)).includes("моє власне"), "отримав власну картку");
     assert.equal(await page.$$eval("img", (e) => e.length), 0, "HTML у картці виконався");
     await click("Закрити"); await click("Подивитися ще раз"); await page.waitForFunction(() => document.getElementById("note").innerText.includes("1 із 13"), { timeout: 9000 });
     await page.goto("http://localhost:8099/#nema", { waitUntil: "domcontentloaded" }); await page.reload(); await has("Такого столу немає");
+    // Друзів немає: на столі велика кнопка «Запросити друзів»
+    await page.goto("http://localhost:8099/", { waitUntil: "domcontentloaded" }); await page.reload(); await click("Почати гру"); await page.waitForSelector("#name"); await page.type("#name", "Ярик"); await click("Сісти за стіл"); await click("Друзі: 6");
+    for (let i = 0; i < 6; i++) { await click("Прибрати"); await click("Точно прибрати?"); }
+    await click("Закрити"); await has("За столом поки тільки ви"); await look("6-alone"); assert.ok(await page.$eval("#alone button", (b) => b.textContent === "Запросити друзів"));
     await page.goto("http://localhost:8099/?at=2020-01-01T00:00", { waitUntil: "domcontentloaded" }); await click("Почати гру"); await has("Час репетиції");
     await page.goto(`http://localhost:8099/?at=${new Date().getFullYear() + 1}-03-05T20:30`, { waitUntil: "domcontentloaded" }); await click("Почати гру"); await has("Репетиція"); await has("5 березня о 20:30");
     assert.deepEqual(errors, []);

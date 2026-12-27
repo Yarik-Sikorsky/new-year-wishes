@@ -1,7 +1,7 @@
 // Хід гри: створити стіл, сісти, написати, опівночі тягнути по черзі.
 import { firebaseConfig } from "./config.js";
 import { distribute, revealOrder } from "./distribute.js";
-import { createScene } from "./scene.js";
+import { createScene, pickCats, portrait } from "./scene.js";
 
 const $ = (id) => document.getElementById(id);
 const SLIDE_MS = 5500;
@@ -52,9 +52,10 @@ const when = (ms) => new Date(ms).toLocaleString("uk-UA", { day: "numeric", mont
 const slip = (card, ...extra) => h("article", { className: "slip" }, h("p", { textContent: card.text }), card.signature ? h("small", { textContent: "Від: " + card.signature }) : null, ...extra);
 
 const scene = createScene($("scene"));
-let store, me;
+let store, me, cats = new Map(); // який у кого кіт
+function seatFriends(people) { cats = pickCats(people.map((p) => p.id)); scene.setPeople(people.filter((p) => p.id !== me), cats); }
 let cleanup = []; // таймери та підписки поточного екрана
-const leave = () => { cleanup.forEach((f) => f()); cleanup = []; $("panel").hidden = true; $("clock").textContent = ""; note(); nav(); welcome(false); scene.calmDown(); night(false); };
+const leave = () => { cleanup.forEach((f) => f()); cleanup = []; $("panel").hidden = $("alone").hidden = true; $("clock").textContent = ""; note(); nav(); welcome(false); scene.calmDown(); night(false); };
 function night(yes) { scene.night(yes); document.body.classList.toggle("night", yes); }
 
 /* ---------- 1. Перша сторінка ---------- */
@@ -137,13 +138,13 @@ function showRoom(room) {
     panel("Мої побажання", cards.length ? h("div", { className: "slips" }, cards.map((c) => slip(c, h("div", { className: "row" },
       button("Змінити", () => { edit(c); closePanel(); text.focus(); }),
       button("Видалити", async () => { try { await store.deleteCard(room.id, c.id); if (editing?.id === c.id) edit(null); toast("Побажання видалено."); } catch (e) { explain(e); } })))))
-      : h("p", { textContent: "Тут поки порожньо. Напишіть перше побажання." }));
+      : h("p", { textContent: "Тут поки порожньо. Напишіть перше побажання." }), portrait(cats.get(me), true));
   }
   function showPeople() {
     open = showPeople;
     panel(`За столом: ${people.length}`,
-      h("div", { className: "stack" }, invite(), h("p", { textContent: `Шапку відкриємо ${when(room.drawAt)} за вашим часом. До того чужих побажань не бачить ніхто, навіть організатор. Власне побажання вам не дістанеться.` })),
-      h("ul", { className: "people" }, people.map((p) => h("li", {}, p.id === me ? `${p.name} (ви)` : p.name, room.ownerId === me && p.id !== me ? removeButton(p) : null))));
+      h("div", { className: "stack" }, invite(), h("p", { textContent: `Шапку відкриємо ${when(room.drawAt)} за вашим часом. До того чужих побажань не бачить ніхто, навіть організатор. Може випасти й ваше власне.` })),
+      h("ul", { className: "people" }, people.map((p) => h("li", {}, portrait(cats.get(p.id)), h("span", { textContent: p.id === me ? `${p.name} (ви)` : p.name }), room.ownerId === me && p.id !== me ? removeButton(p) : null))));
   }
   const invite = () => button("Запросити друзів", async () => {
     const url = location.origin + location.pathname + location.hash;
@@ -163,15 +164,17 @@ function showRoom(room) {
 
   function update() {
     const isIn = Boolean(mine());
-    scene.setPeople(people.filter((p) => p.id !== me));
+    seatFriends(people);
     // Чужих листочків не видно, тому в шапці показуємо по одному за кожного друга і свої.
     scene.setCount(people.filter((p) => p.id !== me).length + cards.length);
     if (isIn !== wasIn) { welcome(!isIn); note((wasIn = isIn) ? cardForm : joinForm); }
     const friends = people.filter((p) => p.id !== me).length;
-    nav(...(isIn ? [button(friends ? `Друзі: ${friends}` : "Запросити друзів", showPeople, friends ? "" : "main")] : []));
+    nav(...(isIn && friends ? [button(`Друзі: ${friends}`, showPeople)] : []));
+    $("alone").hidden = !isIn || friends > 0;
     mineLink.textContent = `Мої: ${cards.length}`; mineLink.hidden = !cards.length;
     if (!$("panel").hidden) open?.();
   }
+  $("alone").replaceChildren(h("p", { textContent: "За столом поки тільки ви" }), invite());
   edit(null);
   // Після розподілу підписки вже не потрібні, тож помилки в той момент ігноруємо.
   const fail = (e) => { if (store.now() < room.drawAt) explain(e); };
@@ -199,7 +202,7 @@ async function showDraw(room) {
   await pause;
   if (!alive) return;
   const hands = distribute(data.participants, data.cards, room.id), steps = revealOrder(hands);
-  scene.setPeople(data.participants.filter((p) => p.id !== me));
+  seatFriends(data.participants);
   if (steps.length) play(room, hands, steps); else showBoard(room, hands, steps);
 }
 
@@ -220,12 +223,12 @@ async function play(room, hands, steps) {
     if (!alive) return;
     const next = new Promise((r) => (go = r));
     timer = setTimeout(go, SLIDE_MS);
-    const react = setTimeout(() => alive && scene.react(p.id, card.id), 1600);
+    const react = setTimeout(() => alive && scene.react(p.id, card.id), 2800);
     const hold = button("Пауза", () => {
       if (timer) { clearTimeout(timer); timer = null; hold.textContent = "Продовжити"; } else { timer = setTimeout(go, 1200); hold.textContent = "Пауза"; }
     });
     note(h("div", { className: "stack", ariaLive: "polite" },
-      h("p", { className: "who", textContent: p.id === me ? `${p.name}, це вам!` : `${p.name} отримує:` }), h("p", { className: "wish", textContent: card.text }),
+      h("p", { className: "who", textContent: p.id === me ? (card.authorId === me ? `${p.name}, ваше побажання повернулося до вас!` : `${p.name}, це вам!`) : `${p.name} отримує:` }), h("p", { className: "wish", textContent: card.text }),
       h("p", { className: "from", textContent: card.signature ? "Від: " + card.signature : "Автор вирішив не зізнаватися" })),
       h("div", { className: "row", style: "margin-top:8px" }, hold, h("span", { className: "hint", textContent: `${i + 1} із ${steps.length}` }), button(i + 1 < steps.length ? "Далі" : "Завершити", () => go(), "main")));
     $("note").classList.remove("pop"); void $("note").offsetWidth; $("note").classList.add("pop");
@@ -242,7 +245,7 @@ function showBoard(room, hands, steps) {
   const board = () => {
     const sorted = [...hands].sort((a, b) => (b.participant.id === me) - (a.participant.id === me));
     panel("Кому що дісталося", ...(steps.length ? [] : [h("p", { textContent: "Шапка виявилася порожньою: ніхто не встиг написати побажання." })]),
-      ...sorted.map(({ participant: p, cards }) => h("section", { className: p.id === me ? "me" : "" }, h("h3", { textContent: p.id === me ? `${p.name}, це ваше` : p.name }),
+      ...sorted.map(({ participant: p, cards }) => h("section", { className: p.id === me ? "me" : "" }, h("h3", {}, portrait(cats.get(p.id)), p.id === me ? `${p.name}, це ваше` : p.name),
         cards.length ? h("div", { className: "slips" }, cards.map((c) => slip(c))) : h("p", { textContent: "Цього разу побажань не вистачило." }))));
   };
   note(h("div", { className: "stack" }, button("Кому що дісталося", board, "main"), ...(steps.length ? [button("Подивитися ще раз", () => play(room, hands, steps))] : [])));

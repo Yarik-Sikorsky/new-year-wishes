@@ -1,220 +1,170 @@
-// Каляки на canvas: рівна заливка й жива чорнильна лінія. Лише малює, нічого не знає про гру.
-export const INK = "#17110c";
+// Малюнок на canvas: рівна заливка й товста чорна лінія. Лише малює, нічого не знає про гру.
+export const INK = "#0f0e0f";
 let g, seed = 5;
 /** Малює на вказаному полотні. Однакове зерно дає однаковий малюнок. */
 export function on(ctx, grain, draw) { const was = g; g = ctx; if (grain != null) seed = (grain % 2147483646) + 1; draw(ctx); g = was; }
 export const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-export const J = (a) => (R() - 0.5) * 2 * a;
 const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 export function mix(a, b, t) { a = rgb(a); b = rgb(b); return "#" + a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, "0")).join(""); }
 
-/** Плавна крива через точки. */
-export function spl(P, closed = true, n = 8) {
-  const out = [], N = P.length, at = (k) => (closed ? P[(k + N) % N] : P[Math.max(0, Math.min(N - 1, k))]);
-  for (let i = 0; i < (closed ? N : N - 1); i++) {
-    const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
-    for (let j = 0; j < n; j++) {
-      const t = j / n, h = (k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3);
-      out.push([h(0), h(1)]);
-    }
-  }
-  if (!closed) out.push(P[N - 1]);
-  return out;
-}
-export const el = (x, y, rx, ry, n = 30, a0 = 0, a1 = Math.PI * 2) => Array.from({ length: n }, (_, i) => { const t = a0 + ((a1 - a0) * i) / n; return [x + Math.cos(t) * rx, y + Math.sin(t) * ry]; });
-export const trace = (p) => { g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); };
-export const dot = (x, y, r, c = INK) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
-export const flat = (p, c) => { trace(p); g.closePath(); g.fillStyle = c; g.fill(); };
-export function curve(P, w, c = INK) { g.save(); g.lineCap = g.lineJoin = "round"; g.strokeStyle = c; g.lineWidth = w; trace(spl(P, false)); g.stroke(); g.restore(); }
-
-/** Чорнильна лінія змінної товщини. */
-export function ink(p, w = 2, closed = true, c = INK, alpha = 0.95) {
-  g.save(); g.strokeStyle = c; g.lineCap = "round";
-  const f = R() * 9;
-  for (let k = 0; k < 2; k++) {
-    g.globalAlpha = k ? alpha * 0.45 : alpha;
-    let last = null;
-    for (let i = 0; i < p.length + (closed ? 1 : 0); i++) {
-      const q = p[i % p.length], x = q[0] + Math.sin(i * 0.31 + f) * 0.5 + (k ? J(0.5) + 0.5 : 0), y = q[1] + Math.cos(i * 0.27 + f) * 0.5 + (k ? J(0.5) : 0);
-      if (last) { g.lineWidth = w * (k ? 0.5 : 0.65 + 0.5 * Math.abs(Math.sin(i * 0.09 + f))); g.beginPath(); g.moveTo(...last); g.lineTo(x, y); g.stroke(); }
-      last = [x, y];
-    }
-  }
-  g.restore();
-}
-/** Рівна заливка; inside малює візерунок, обрізаний по контуру. */
-export function water(p, c, { inside } = {}) { g.save(); trace(p); g.closePath(); g.clip(); g.fillStyle = c; g.fill(); inside?.(); g.restore(); }
-export function shape(p, c, o) { water(p, c, o); ink(p, 2); }
-export function shadow(x, y, a, b) { g.save(); g.globalAlpha = 0.2; flat(el(x, y, a, b), INK); g.restore(); }
-
-/* ---------- Коти ---------- */
-// Кіт намальований у власних одиницях: (0, 0) це маківка, голова завширшки близько 100.
 const paths = new Map();
-/** Контур у записі SVG. */
-function P(d, fill, line, w = 1.9) {
+/** Контур у записі SVG: заливка й лінія. */
+function P(d, fill, w, line = INK) {
   if (!paths.has(d)) paths.set(d, new Path2D(d));
   const p = paths.get(d);
   if (fill) { g.fillStyle = fill; g.fill(p); }
-  if (line) { g.strokeStyle = line; g.lineWidth = w; g.lineCap = g.lineJoin = "round"; g.stroke(p); }
+  if (w) { g.strokeStyle = line; g.lineWidth = w; g.lineCap = g.lineJoin = "round"; g.stroke(p); }
 }
-const L = (d, w = 2) => P(d, null, INK, w);
-const E = (x, y, a, b, fill, line, w = 1.9) => { g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.fillStyle = fill; g.fill(); if (line) { g.strokeStyle = line; g.lineWidth = w; g.stroke(); } };
+function E(x, y, a, b, fill, w, line = INK) { g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); if (fill) { g.fillStyle = fill; g.fill(); } if (w) { g.strokeStyle = line; g.lineWidth = w; g.stroke(); } }
+const at = (x, y, a, f, sx = 1, sy = sx) => { g.save(); g.translate(x, y); g.rotate(a); g.scale(sx, sy); f(); g.restore(); };
+const inside = (d, f) => { g.save(); g.clip(paths.get(d)); f(); g.restore(); };
 const both = (f) => { f(-1); f(1); };
-/** Точки вздовж контуру, щоб обвести його живою лінією. */
-function points(d) {
-  const p = document.createElementNS("http://www.w3.org/2000/svg", "path"), out = [];
-  p.setAttribute("d", d);
-  for (let i = 0, n = p.getTotalLength(); i < n; i += 5) { const q = p.getPointAtLength(i); out.push([q.x, q.y]); }
-  return out;
-}
-const BODY = {
-  slim: "M-80,330 C-80,180 -70,96 -54,50 C-50,36 -46,24 -43,17 L-49,-6 Q-40,-9 -26,3 Q0,-8 26,3 Q40,-9 49,-6 L43,17 C46,24 50,36 54,50 C70,96 80,180 80,330Z",
-  round: "M-90,330 C-94,170 -80,90 -60,48 C-54,34 -48,24 -43,18 Q-54,8 -52,0 Q-42,-6 -29,4 Q0,-10 29,4 Q42,-6 52,0 Q54,8 43,18 C48,24 54,34 60,48 C80,90 94,170 90,330Z",
-  floppy: "M-80,330 C-80,180 -70,96 -54,50 C-50,36 -47,28 -43,18 Q-62,30 -60,14 Q-50,2 -28,3 Q0,-9 28,3 Q50,2 60,14 Q62,30 43,18 C47,28 50,36 54,50 C70,96 80,180 80,330Z",
-};
-const CREAM = "#feeccd", TAN = "#cfb07a", ORANGE = "#ffab0a", BROWN = "#ab823e", GREY = "#a68e68", SAND = "#efd7a3", PEACH = "#fee0ae";
-export const CATS = [
-  { col: ORANGE, face: "cool" }, { col: CREAM, face: "stare", stripes: 1, whiskers: 1 }, { col: BROWN, body: "round", face: "puppy" }, { col: CREAM, body: "round", face: "wink", patch: BROWN },
-  { col: TAN, body: "round", face: "grin", stripes: 1, collar: 1 }, { col: ORANGE, body: "floppy", face: "grump", stripes: 1, whiskers: 1 }, { col: SAND, face: "heart", stripes: 1 }, { col: PEACH, body: "round", face: "shy", bow: 1 },
-  { col: GREY, body: "round", face: "side" }, { col: ORANGE, face: "star", whiskers: 1 }, { col: TAN, face: "lol", stripes: 1 }, { col: GREY, face: "sleep", fringe: 1 }, { col: SAND, body: "floppy", face: "bliss", stripes: 1 }, { col: PEACH, face: "cry", patch: "#c79a55" },
-];
-export const BODY_WIDTH = 190, BODY_TOP = 24;
-/** Тулуб без обличчя: його домальовує drawFace, щоб емоції могли змінюватися. */
-export function drawCat(c) {
-  const d = BODY[c.body ?? "slim"];
-  P(d, c.col);
-  g.save(); g.clip(paths.get(d));
-  if (c.stripes) P("M-19,-9 h7 l1,20 q-4,8 -7,0z M-7,-9 h6 l0,25 q-3,7 -6,0z M4,-9 h6 l-1,24 q-4,7 -6,0z M14,-9 h6 l-2,18 q-4,7 -6,0z", INK);
-  if (c.fringe) P("M-26,-9 H28 Q30,12 20,17 Q14,8 9,19 Q0,12 -5,20 Q-12,9 -18,14 Q-26,10 -26,-9Z", INK);
-  if (c.patch) { P("M-24,-9 Q-28,16 -14,12 Q-6,20 2,13 Q14,22 24,13 Q30,8 26,-9Z", c.patch, INK, 1.2); P("M90,86 Q44,92 46,126 Q52,150 100,146Z", c.patch, INK, 1.6); }
-  g.restore();
-  if (c.body !== "floppy") both((k) => { g.save(); g.scale(k, 1); g.globalAlpha = 0.4; P("M47,-3 L43,13 L31,4Z", "#7a5a30"); g.globalAlpha = 1; L("M46,0 q-6,2 -7,9", 1.2); g.restore(); });
-  ink(points(d), 2.2);
-  if (c.whiskers) L("M-40,42 l-15,-3 M-41,47 l-15,1 M-40,52 l-13,5 M40,42 l15,-3 M41,47 l15,1 M40,52 l13,5", 1.3);
-  if (c.collar) { L("M-66,80 Q0,98 66,80 M-67,84 Q0,102 67,84", 1.4); E(0, 99, 5, 5, "#ffffff", INK, 1.6); }
-  if (c.bow) { P("M27,0 Q14,-12 13,2 Q14,8 27,0Z M27,0 Q42,-13 43,1 Q40,8 27,0Z", "#dc4a4a", INK, 1.6); }
-}
-const STAR = "M0,-11 L3,-3.5 L11,-3 L5,2.5 L7,10 L0,6 L-7,10 L-5,2.5 L-11,-3 L-3,-3.5Z";
-const brows = () => L("M-20,14 l-3,-6 M-14,13 l-2,-6 M20,14 l3,-6 M14,13 l2,-6", 1.4);
-const laugh = () => { P("M-12,48 Q0,51 12,48 Q11,69 0,69 Q-11,69 -12,48Z", INK); E(0, 63, 6, 4.5, "#ffffff"); };
-// Обличчя: x, y це погляд від -1 до 1. Очі, що вміють кліпати, намальовані окремо.
-const FACES = {
-  star: { mouth() { both((k) => { g.save(); g.translate(21 * k, 30); P(STAR, "#ffe000", INK, 1.5); g.restore(); }); laugh(); } },
-  cool: { mouth() { P("M-37,24 H37 Q37,42 20,42 Q6,42 4,29 H-4 Q-6,42 -20,42 Q-37,42 -37,24Z", INK); P("M-30,38 l8,-11 M-23,39 l8,-11 M11,38 l8,-11 M18,39 l8,-11", null, "#ffffff", 1.6); P("M-11,53 H11 Q10,66 0,66 Q-10,66 -11,53Z", "#ffffff", INK); } },
-  cry: { mouth() { both((k) => { g.save(); g.scale(k, 1); P("M15,32 q-3,9 1,17 q-4,10 1,24 h9 q4,-12 0,-22 q4,-9 1,-19z", "#ffffff", INK, 1.6); L("M11,31 h20 M30,31 l4,-4", 2.2); g.restore(); }); L("M-8,60 Q0,50 8,60"); brows(); } },
-  wink: { eyes(x, y) { E(-20 + x * 2, 31 + y * 2, 6.5, 7, INK); E(-18 + x * 2, 28 + y * 2, 2, 2, "#ffffff"); }, mouth() { L("M27,25 L15,31 L27,37", 2.2); laugh(); P("M34,62 c-8,-6 -4,-13 0,-8 c4,-5 8,2 0,8z", "#e02424", INK, 1.4); }, blink: "M-27,31 h14" },
-  heart: { mouth() { both((k) => { g.save(); g.translate(20 * k, 0); P("M0,41 c-14,-10 -8,-20 0,-11 c8,-9 14,1 0,11z", "#e02424", INK, 1.6); g.restore(); }); L("M-5,54 q9,-1 3,4 q8,2 -2,5", 1.8); brows(); } },
-  grin: { eyes(x, y) { both((k) => { E(19 * k, 30, 5, 5.6, INK); E(19 * k + x * 2, 30 + y * 2, 1.8, 1.8, "#ffffff"); }); }, mouth() { P("M-27,49 Q0,55 27,49 Q24,67 0,67 Q-24,67 -27,49Z", "#ffffff", INK); L("M-20,51 V62 M-14,52 V65 M-8,52 V67 M-2,53 V67 M4,53 V67 M10,52 V66 M16,51 V64 M22,50 V60", 1.1); } },
-  puppy: { eyes(x, y) { both((k) => { E(21 * k, 31, 12, 12, INK); E(21 * k + 3 + x, 26 + y, 5, 5.5, "#ffffff"); E(21 * k - 4 + x, 36 + y, 2, 2, "#ffffff"); }); }, mouth() { P("M-13,64 Q-11,52 0,52 Q11,52 13,63 Q0,59 -13,64Z", INK); brows(); } },
-  sleep: { mouth() { L("M-29,32 h15 M14,32 h15"); E(0, 56, 3, 3.5, "#ffffff", INK, 1.8); L("M34,20 h5 l-5,6 h5", 1.4); L("M25,10 h7 l-7,8 h7", 1.6); } },
-  grump: { eyes(x, y) { both((k) => { g.save(); g.translate(20 * k, 0); P("M-12,28 h24 q0,11 -12,11 t-12,-11z", "#ffffff", INK, 1.8); E(x * 4, 32 + Math.max(0, y) * 1.5, 4, 3.8, INK); g.restore(); }); }, mouth() { L("M-37,28 H37", 2.4); L("M-9,60 L0,51 L9,60 M0,51 V46", 2.2); }, blink: "M-32,33 h24 M8,33 h24" },
-  lol: { mouth() { L("M-30,23 L-14,30 L-30,37 M30,23 L14,30 L30,37", 2.2); P("M-8,49 H8 V68 Q7,82 0,82 Q-7,82 -8,68Z", INK); P("M-4.5,58 H4.5 V70 Q3,78 0,78 Q-3,78 -4.5,70Z", "#e67a4d"); } },
-  side: { eyes(x) { both((k) => { g.save(); g.translate(20 * k, 0); P("M-13,30 Q-6,23 13,29 Q4,38 -13,30Z", "#ffffff", INK, 1.8); E(x < 0 ? -5 : 4, 30, 4, 3.8, INK); g.restore(); }); }, mouth() { P("M-13,51 H13 Q12,60 0,60 Q-12,60 -13,51Z", "#ffffff", INK, 1.8); L("M-7,52 V59 M-2,52 V60 M3,52 V60 M8,52 V58", 1); brows(); } },
-  stare: { eyes(x, y) { both((k) => { E(21 * k, 30, 11.5, 12, "#ffffff", INK); E(21 * k + x * 4, 30 + y * 4, 6, 6.5, INK); }); }, mouth() { L("M-9,54 Q0,57 9,54"); } },
-  shy: { eyes(x, y) { both((k) => { E(19 * k, 31, 6, 7, INK); E(19 * k + 1 + x * 2, 29 + y * 2, 2, 2.2, "#ffffff"); }); }, mouth() { L("M-26,25 l-5,-4 M-27,30 l-6,-2 M26,25 l5,-4 M27,30 l6,-2 M-37,45 l4,-6 M-31,46 l4,-6 M30,45 l4,-6 M36,46 l4,-6", 1.5); L("M-7,52 Q0,59 7,52"); } },
-  bliss: { mouth() { L("M-30,29 q8,9 16,0 M14,29 q8,9 16,0"); L("M-7,52 Q0,59 7,52"); brows(); } },
-  wow: { mouth() { both((k) => { E(21 * k, 29, 13, 14, "#ffffff", INK); E(21 * k, 29, 3.4, 3.6, INK); }); E(0, 60, 8, 10, INK); E(0, 65, 4.5, 3.5, "#e67a4d"); } },
-};
-/** face: своя емоція кота або та, якою він відповідає на побажання. */
-export function drawFace(face, { blink, look = [0, 0] } = {}) {
-  const f = FACES[face];
-  if (f.eyes) blink ? L(f.blink ?? "M-28,31 h15 M13,31 h15") : f.eyes(...look);
-  f.mouth();
-  P("M-5,40 Q0,38 5,40 Q3,46 0,46 Q-3,46 -5,40Z", INK);
-}
-export function drawPaw(c, x, y, s) {
-  g.save(); g.translate(x, y); g.scale(s, s);
-  E(0, 0, 13, 9.5, c.col, INK, 2); L("M-4,1 v6 M4,1 v6", 1.5);
-  g.restore();
-}
+const shade = (x, y, a, b) => E(x, y, a, b, "rgba(0,0,0,.25)");
 
-/* ---------- Предмети ---------- */
-export function slipPath(x, y, w, a, squash = 0.62) { return [[-w, -w * 0.7], [w, -w * 0.8], [w, w * 0.75], [-w, w * 0.7]].map(([u, v]) => [x + u * Math.cos(a) - v * Math.sin(a), y + (u * Math.sin(a) + v * Math.cos(a)) * squash]); }
-export function drawSlip(x, y, w, a, squash) { const q = slipPath(x, y, w, a, squash); flat(q, "#fff8e4"); g.save(); g.strokeStyle = INK; g.lineWidth = 1.2; g.lineJoin = "round"; trace(q); g.closePath(); g.stroke(); g.restore(); }
-export function drawHat(x, y, s, count) {
-  const c = "#8a6a45";
-  shape([...el(x, y + s * 0.45, s * 0.48, s * 0.15, 18, 0, Math.PI), [x - s * 0.58, y], [x + s * 0.58, y]], c);
-  shape([...el(x, y + s * 0.24, s * 0.55, s * 0.16, 18, 0, Math.PI), ...el(x, y + s * 0.05, s * 0.585, s * 0.17, 18, Math.PI, 0)], "#d9282a");
-  shape(el(x, y - s * 0.05, s * 1.04, s * 0.33, 60), c);
-  shape(el(x, y - s * 0.05, s * 0.62, s * 0.185, 50), "#2b1d18");
-  g.save(); trace([...el(x, y - s * 0.05, s * 0.61, s * 0.18, 22, 0, Math.PI), [x - s * 0.8, y - s], [x + s * 0.8, y - s]]); g.clip();
-  for (let i = 0; i < Math.min(count, 14); i++) drawSlip(x + J(0.42) * s, y - s * 0.06 + J(0.09) * s - (i > 8 ? s * 0.06 : 0), s * 0.15, J(0.8));
-  g.restore();
+/* ---------- Коти ---------- */
+// Одиниці кота: (0, 0) це маківка між вухами, голова завширшки близько 215.
+export const CAT = { half: 190, top: 60 };
+const BODY = "M-182,1100 L-172,720 C-160,440 -140,210 -108,76 C-99,40 -96,-6 -86,-34 Q-80,-46 -70,-36 L-46,1 Q0,-5 46,1 L70,-36 Q80,-46 86,-34 C96,-6 99,40 108,76 C140,210 160,440 172,720 L182,1100Z";
+const SCARF = "M-142,190 Q0,226 142,186 Q156,216 140,240 Q0,280 -140,246 Q-158,220 -142,190Z", MILK = "#ebe6dd";
+export const CATS = [
+  { col: "#6b4a65" }, { col: "#dd979e", lash: 1 }, { col: "#d8a034" }, { col: "#e9e5dd", scarf: "#cb4a3b" }, { col: "#b99d7f", bib: MILK }, { col: "#28506a" }, { col: "#4d4a4c", bib: MILK }, { col: "#d9763a", stripes: "#a9521f" },
+  { col: "#9aa1a4", stripes: "#6b7276" }, { col: "#7f8f45", bib: MILK }, { col: "#a893c4", lash: 1 }, { col: "#7c4a3a", scarf: "#e8b23c" }, { col: "#e9e5dd", patch: "#4d4a4c" }, { col: "#f0c9a0", scarf: "#227f7e" }, { col: "#227f7e", bib: MILK },
+];
+/** Тулуб без обличчя: обличчя домальовує drawFace, щоб воно могло змінюватися. */
+export function drawCat(c) {
+  P(BODY, c.col);
+  inside(BODY, () => {
+    if (c.bib) P("M0,42 C-12,72 -34,96 -58,118 C-92,170 -86,330 -88,520 V1100 H88 V520 C86,330 92,170 58,118 C34,96 12,72 0,42Z", c.bib);
+    if (c.patch) { P("M16,-60 H130 V96 Q74,128 34,84 Q8,44 16,-60Z", c.patch); P("M-190,300 Q-96,300 -92,390 Q-96,480 -190,480Z", c.patch); }
+    if (c.stripes) { P("M-30,-8 h16 v34 q-8,16 -16,0z M-8,-8 h16 v46 q-8,18 -16,0z M14,-8 h16 v34 q-8,16 -16,0z", c.stripes); both((k) => { g.save(); g.scale(k, 1); P("M190,210 Q112,212 96,228 Q112,244 190,246Z M200,290 Q124,292 106,308 Q124,324 200,326Z M200,370 Q134,372 116,388 Q134,404 200,406Z", c.stripes); g.restore(); }); }
+    P("M108,60 C128,240 140,460 142,720 V1100 H210 V60Z", "rgba(0,0,0,.07)");
+  });
+  both((k) => { g.save(); g.scale(k, 1); P("M77,-24 Q88,8 91,22 Q72,12 56,10 Q68,-8 77,-24Z", "rgba(0,0,0,.17)"); g.restore(); });
+  P(BODY, null, 8);
+  if (c.scarf) { P(SCARF, c.scarf); inside(SCARF, () => { for (const a of [-120, -84, -46, -6, 34, 74, 110]) P(`M${a},180 Q${a + 5},220 ${a - 2},280`, null, 5, mix(c.scarf, INK, 0.3)); }); P(SCARF, null, 8); }
 }
-function mug(x, y, s, c) {
-  shadow(x + 2, y + s * 0.46, s * 0.62, s * 0.18); g.save(); g.lineCap = "round";
-  for (const [w, k] of [[s * 0.17 + 3.4, INK], [s * 0.17, c]]) { g.strokeStyle = k; g.lineWidth = w; g.beginPath(); g.ellipse(x + s * 0.45, y, s * 0.24, s * 0.21, 0, -1.45, 1.45); g.stroke(); }
-  g.restore();
-  shape([...el(x, y + s * 0.36, s * 0.42, s * 0.13, 16, 0, Math.PI), [x - s * 0.46, y - s * 0.4], ...el(x, y - s * 0.4, s * 0.46, s * 0.15, 16, Math.PI, Math.PI * 2), [x + s * 0.46, y - s * 0.4]], c);
-  shape(el(x, y - s * 0.4, s * 0.46, s * 0.15, 40), mix(c, "#ffffff", 0.45));
-  flat(el(x, y - s * 0.385, s * 0.36, s * 0.1, 40), "#7d4a2e");
+const RED = "#7c1f22", TEAR = "#a9dcec";
+/** mood: null звичайне обличчя | wide очі широко відкриті | laugh | love | cry | grump | cool. look: погляд від -1 до 1. */
+export function drawFace(c, { mood, blink, look = [0, 0] } = {}) {
+  const [lx, ly] = look;
+  both((k) => {
+    const x = 54 * k;
+    if (mood === "laugh") { g.save(); g.scale(k, 1); P("M84,46 L34,70 L84,92", null, 8); P("M102,92 q16,22 0,30 q-16,-8 0,-30Z", TEAR, 4.5); g.restore(); }
+    else if (!mood) {
+      // звичайні очі
+      if (blink) P(`M${x - 24},74 Q${x},84 ${x + 24},74`, null, 7);
+      else { E(x, 72, 25, 23, "#fdfdfb", 6.5); E(x + lx * 8, 72 + ly * 6, 12.5, 14.5, INK); E(x + lx * 8 + 4, 66 + ly * 6, 4.4, 4.4, "#ffffff"); }
+    } else {
+      const r = mood === "wide" ? 41 : 38;
+      E(x, 70, r, r, "#fdfdfb", 6.5);
+      if (mood === "love") P(`M${x},96 C${x - 38},70 ${x - 22},42 ${x},58 C${x + 22},42 ${x + 38},70 ${x},96Z`, "#d8392f", 4);
+      else if (mood === "cry") { E(x, 64, 13, 14, INK); E(x + 5, 58, 4.5, 4.5, "#ffffff"); }
+      else E(x + lx * 14, 70 + ly * 14, 5, 5, INK);
+      if (mood === "grump" || mood === "cool") { const y = mood === "cool" ? 66 : 62; P(`M${x - 38},${y} A38 38 0 0 1 ${x + 38},${y}Z`, c.patch && k > 0 ? c.patch : c.col, 6.5); if (mood === "grump") P(`M${x - 34 * k},52 L${x + 34 * k},24`, null, 8); }
+      if (mood === "cry") P(`M${x - 13},106 q-5,22 2,40 q-7,20 1,40 q12,10 22,0 q6,-22 0,-40 q7,-20 0,-40Z`, TEAR, 4.5);
+      if (mood === "wide") { g.save(); g.scale(k, 1); P("M122,-30 l22,-14 M130,-10 l28,-4", null, 5, "#ffffff"); g.restore(); }
+    }
+    g.save(); g.scale(k, 1);
+    if (c.lash && mood !== "laugh") P(mood ? "M78,38 l9,-9 M86,47 l11,-6 M69,32 l5,-10" : "M69,52 l8,-10 M76,60 l11,-7", null, 4);
+    P("M113,80 Q134,74 154,74 M116,94 Q136,94 156,100", null, 5);
+    g.restore();
+  });
+  P("M-7,84 Q0,80 7,84 Q6,92 0,94 Q-6,92 -7,84Z", INK, 2);
+  if (mood === "laugh") { P("M-36,106 Q0,116 36,106 Q34,160 0,160 Q-34,160 -36,106Z", RED, 6); P("M-20,150 Q0,128 20,150 Q12,157 0,157 Q-12,157 -20,150Z", "#ee8f8a"); }
+  else if (mood === "love") P("M-22,108 Q0,132 22,108", null, 6);
+  else if (mood === "cry" || mood === "grump") P("M-20,126 Q0,104 20,126", null, 6);
+  else if (mood === "cool") P("M-14,114 Q8,122 26,104", null, 6);
+  else P("M0,92 Q-4,104 -14,102 M0,92 Q4,104 14,102", null, 4.5);
 }
-function mandarin(x, y, r) { shadow(x + 1, y + r * 0.75, r, r * 0.28); shape(spl(el(x, y, r, r * 0.88, 12)), "#ffab0a"); shape(spl([[x, y - r * 0.8], [x + r * 0.5, y - r * 1.25], [x + r, y - r * 1.02], [x + r * 0.5, y - r * 0.74]]), "#7f9b3c"); }
+export function drawPaw(c, x, y, s) { at(x, y, 0, () => { E(0, 0, 29, 22, c.bib ?? c.col, 7.5); P("M-8,5 v12 M8,5 v12", null, 4.5); }, s); }
 
 /* ---------- Кімната і стіл ---------- */
-export function drawRoom(W, H) { g.fillStyle = "#e4c98f"; g.fillRect(0, 0, W, H); }
-const BULBS = ["#e02424", "#ffc21a", "#fff8e4", "#3f9a6b"];
-/** Гірлянда під стелею. Повертає місця лампочок. */
+export const SCALE = 0.359; // предмети намальовано у великих одиницях
+const FRAME = "#e2ddd4", PANE = "M-183,71 H183 V334 H-183Z";
+function drawWindow(x, y) {
+  at(x, y, 0, () => {
+    P("M-203,52 H202 V340 H-203Z", FRAME, 8); P(PANE, "#26475a");
+    inside(PANE, () => {
+      E(109, 145, 35, 35, "#f6e8b8");
+      [[-136, 120], [-77, 96], [-35, 64], [30, 48], [83, 120], [147, 96], [5, 40], [-163, 50]].forEach(([a, h], i) => P(`M${a},${334 - h} L${a + h * 0.22},${334 - h * 0.52} h-${h * 0.08} L${a + h * 0.38},334 H${a - h * 0.38} L${a - h * 0.14},${334 - h * 0.52} h-${h * 0.08}Z`, i % 3 === 1 ? "#1d3947" : "#172e3a"));
+      for (let i = 0; i < 44; i++) { const q = 1.8 + R() * 3.2; E(-177 + R() * 354, 78 + R() * 240, q, q, "rgba(255,255,255,.85)"); }
+    });
+    P("M-9,71 H7 V334 H-9Z M-183,201 H183 V217 H-183Z", FRAME, 6); P("M-6,196 H4 V222 H-6Z", FRAME); P(PANE, null, 7); P("M-215,334 H216 V356 H-215Z", FRAME, 8);
+  }, SCALE);
+}
+export function drawRoom(W, H) {
+  g.fillStyle = "#8fb5ad"; g.fillRect(0, 0, W, H);
+  for (const x of W > 900 ? [W / 2, W / 2 - 330, W / 2 + 330] : [W / 2]) drawWindow(x, 113);
+}
+const BULBS = ["#cb4a3b", "#e8b23c", "#f3ecd9", "#227f7e"];
+/** Гірлянда під стелею. */
 export function garland(W, y) {
-  const n = Math.max(2, Math.round(W / 210)), w = W / n, out = [];
-  for (let i = 0; i < n; i++) for (const t of [0.12, 0.31, 0.5, 0.69, 0.88]) out.push({ x: (i + t) * w, y: y + 4 * t * (1 - t) * 26, col: BULBS[out.length % BULBS.length] });
-  return { n, w, y, bulbs: out };
+  const n = Math.max(2, Math.round(W / 210)), w = W / n, bulbs = [];
+  for (let i = 0; i < n; i++) for (const t of [0.12, 0.31, 0.5, 0.69, 0.88]) bulbs.push({ x: (i + t) * w, y: y + 76 * t * (1 - t), col: BULBS[bulbs.length % BULBS.length] });
+  return { n, w, y, bulbs };
 }
 export function drawGarland({ n, w, y, bulbs }) {
-  for (let i = 0; i < n; i++) ink(Array.from({ length: 25 }, (_, j) => [(i + j / 24) * w, y + 4 * (j / 24) * (1 - j / 24) * 26]), 1.8, false);
-  for (const b of bulbs) { flat([[b.x - 3.4, b.y - 1], [b.x + 3.4, b.y - 1], [b.x + 3.4, b.y + 6], [b.x - 3.4, b.y + 6]], INK); E(b.x, b.y + 14, 6.4, 8.8, b.col, INK, 1.8); }
+  for (let i = 0; i < n; i++) P(`M${i * w},${y} Q${(i + 0.5) * w},${y + 38} ${(i + 1) * w},${y}`, null, 2.4);
+  for (const b of bulbs) { P(`M${b.x - 3},${b.y - 1} h6 v6 h-6z`, INK, 1.5); E(b.x, b.y + 13, 6, 8.4, b.col, 2.6); }
 }
 /** Світло лампочки: power від 0 до 1. */
 export function glow({ x, y, col }, power) {
   g.save(); g.globalAlpha = power;
-  const q = g.createRadialGradient(x, y + 14, 2, x, y + 14, 26); q.addColorStop(0, col); q.addColorStop(1, col + "00");
-  g.fillStyle = q; g.fillRect(x - 26, y - 12, 52, 52); E(x, y + 14, 4.6, 7, col === "#fff8e4" ? "#ffffff" : mix(col, "#ffffff", 0.35)); g.restore();
+  const q = g.createRadialGradient(x, y + 13, 2, x, y + 13, 26); q.addColorStop(0, col); q.addColorStop(1, col + "00");
+  g.fillStyle = q; g.fillRect(x - 26, y - 13, 52, 52); E(x, y + 13, 4.4, 6.8, mix(col, "#ffffff", 0.3)); g.restore();
 }
-export const tableEdge = (W) => { const rx = Math.max(250, W * 0.62); return (x) => 836 - 360 * Math.sqrt(Math.max(0, 1 - ((x - W / 2) / rx) ** 2)); };
+/** Край столу: висота для кожного x. */
+export const tableEdge = (W) => { const rx = Math.max(400, W * 0.72); return (x) => 830 - 330 * Math.sqrt(Math.max(0, 1 - ((x - W / 2) / rx) ** 2)); };
+function drawMug(x, y, c) { at(x, y, 0, () => { shade(4, 48, 56, 12); const h = "M42,-22 q34,-6 32,22 q-2,28 -34,24"; P(h, null, 23); P(h, null, 9, c); P("M-41,-40 L-38,34 Q0,56 38,34 L41,-40Z", c, 7.5); E(0, -40, 41, 12, c, 7); E(0, -38, 30, 7, "#4c3227"); }, SCALE); }
+function drawOrange(x, y) { at(x, y, 0, () => { shade(0, 32, 42, 10); E(0, 0, 40, 33, "#e88a2a", 7.5); P("M0,-30 Q6,-52 36,-52 Q32,-28 0,-30Z", "#4f8a3f", 6); }, SCALE); }
 export function drawTable(W, H, front) {
-  const rx = Math.max(250, W * 0.62), y = tableEdge(W);
-  shape(el(W / 2, 829, rx, 360, 160), "#a56c28");
-  shape(el(W / 2, 836, rx, 360, 160), "#d59a4c", { inside() {
-    for (let i = Math.round(W / 26); i > 0; i--) { const x = R() * W, a = 500 + R() * 330, w = 20 + R() * 26; ink(spl([[x, a], [x + w, a - 5], [x + w * 2, a + 1]], false), 1.4, false, "#a56c28", 0.8); }
-  } });
-  for (const c of front) for (const k of [-1, 1]) { const x = c.x + k * 25 * c.u + (W / 2 - c.x) * 0.06; drawPaw(c.look, x, y(x) + 4, c.u); }
-  shadow(W / 2 + 3, 588, 66, 13);
-  mug(W / 2 - 128, 570, 27, "#d9282a"); mug(W / 2 + 122, 568, 27, "#fff8e4"); mandarin(W / 2 - 93, 598, 12); mandarin(W / 2 + 90, 598, 12);
-  if (W > 700) { mug(W / 2 - 280, 640, 32, "#ffab0a"); mandarin(W / 2 + 270, 640, 15); mandarin(W / 2 + 298, 652, 14); }
+  const rx = Math.max(400, W * 0.72), y = tableEdge(W), top = `M${W / 2 - rx},830 A${rx},330 0 0 1 ${W / 2 + rx},830 V${H + 20} H${W / 2 - rx}Z`;
+  P(top, "#946b4a");
+  inside(top, () => { const n = Math.ceil(W / 65); for (let i = -n; i <= n; i++) P(`M${W / 2 + i * 33},490 L${W / 2 + i * 88},${H + 10}`, null, 1.7, "#75523a"); });
+  P(top, null, 2.9);
+  for (const c of front) for (const k of [-1, 1]) { const x = c.x + k * 52 * c.s + (W / 2 - c.x) * 0.06; drawPaw(c.look, x, y(x) + 2, c.s); }
+  const m = W / 2; drawMug(m - 107, 553, "#227f7e"); drawMug(m + 109, 553, "#eeeae2"); drawOrange(m - 75, 585); drawOrange(m + 84, 584);
+  if (W > 700) { drawMug(m - 290, 610, "#cb4a3b"); drawOrange(m + 280, 612); drawOrange(m + 306, 622); }
+}
+/** Листочок паперу. */
+export function drawSlip(x, y, w, a, squash = 1) { at(x, y, a, () => P("M-1,-.72 H1 V.72 H-1Z", "#f7eaa6"), w, w * squash); at(x, y, a, () => { g.beginPath(); g.rect(-w, -w * 0.72 * squash, w * 2, w * 1.44 * squash); g.strokeStyle = INK; g.lineWidth = Math.min(2.6, 1.2 + w * 0.05); g.lineJoin = "round"; g.stroke(); }); }
+const HEAP = [[-30, 13, 8], [23, 14, -6], [53, 7, 4], [-24, -4, 14], [10, -6, 24], [-52, 6, -10], [38, -8, -16], [-4, 8, 2], [0, -16, -8]];
+export function drawHat(x, y, count) {
+  at(x, y, 0, () => {
+    shade(0, 100, 142, 38);
+    P("M-92,35 L-76,95 Q-2,130 74,95 L92,35Z", "#4c4748", 8); P("M-90,40 L-82,68 Q0,92 82,68 L90,40 Q0,68 -90,40Z", "#a8323a", 6);
+    E(0, 0, 166, 49, "#575254", 8); E(0, 0, 99, 28, "#2c2829", 7);
+    for (const [a, b, q] of HEAP.slice(0, count)) at(a, b, (q * Math.PI) / 180, () => P("M-24,-11 L22,-13 L25,11 L-23,12Z", "#f7eaa6", 5.5));
+  }, SCALE);
 }
 
 /* ---------- Перша сторінка: великі лапи тягнуться до шапки ---------- */
-const LINE = "#2f2f31", PAD = "#f2b9b4", BOLD = 5;
 const TOES = "C-42,100 -57,80 -55,54 C-54,35 -41,25 -28,29 C-29,8 -5,1 1,16 C6,1 31,7 30,28 C43,24 56,35 55,54 C57,80 43,100 44,122";
 export const ARM_WIDTH = 220, ARM_TOP = 22;
 /** Лапа, що дивиться вгору: кінчики пальців біля (0, 0), рука тягнеться вниз на length. */
 export function drawArm(c, length) {
   const arm = `M-104,${length} L-60,300 L-44,122 ${TOES} L60,300 L104,${length}Z`;
-  if (c.claws) for (const [x, y, a] of [[-46, 32, -0.45], [-15, 9, -0.12], [17, 8, 0.12], [47, 31, 0.45]]) { g.save(); g.translate(x, y); g.rotate(a); P("M-6,8 Q-4,-6 1,-12 Q6,-4 7,8Z", "#ffffff", LINE, 3); g.restore(); }
+  if (c.claws) for (const [x, y, a] of [[-46, 32, -0.45], [-15, 9, -0.12], [17, 8, 0.12], [47, 31, 0.45]]) at(x, y, a, () => P("M-6,8 Q-4,-6 1,-12 Q6,-4 7,8Z", "#ffffff", 3));
   P(arm, c.col);
-  g.save(); g.clip(paths.get(arm));
-  if (c.sock) P("M-90,-20 H90 V104 Q66,82 46,100 Q28,120 8,100 Q-10,84 -28,104 Q-50,126 -90,106Z", c.sock);
-  if (c.spots) for (let y = 122, k = 1; y < length; y += 92, k = -k) { g.save(); g.translate(k * (36 + y / 14), y); g.scale(k, 1); P("M44,-44 C10,-46 -34,-24 -30,6 C-26,34 6,30 44,46Z", c.spots); g.restore(); }
-  if (c.stripes) for (let y = 142, k = 1; y < length; y += 62, k = -k) { g.save(); g.translate(0, y); g.scale(k, 1); P("M-120,-20 C-50,-24 6,-22 16,0 C20,20 -40,22 -120,20Z", c.stripes); g.restore(); }
-  g.restore();
-  P(arm, null, LINE, BOLD);
+  inside(arm, () => {
+    if (c.sock) P("M-90,-20 H90 V104 Q66,82 46,100 Q28,120 8,100 Q-10,84 -28,104 Q-50,126 -90,106Z", c.sock);
+    if (c.cuff) { P(`M-130,150 Q0,136 130,150 V${length} H-130Z`, c.cuff, 5); for (let x = -88; x < 100; x += 22) P(`M${x},146 V192`, null, 3, mix(c.cuff, INK, 0.3)); P("M-130,194 Q0,180 130,194", null, 3.4); }
+  });
+  P(arm, null, 4.6);
   if (c.palm) {
-    P("M-25,86 C-29,68 -13,58 1,62 C15,56 30,68 27,86 C24,101 11,95 1,93 C-9,97 -22,101 -25,86Z", PAD, LINE, 4);
-    for (const [x, y, a] of [[-40, 53, -0.3], [-14, 35, -0.1], [16, 35, 0.1], [41, 53, 0.3]]) { g.save(); g.translate(x, y); g.rotate(a); P("M-8,0 C-8,-13 8,-13 8,0 C8,12 -8,12 -8,0Z", PAD, LINE, 3.6); g.restore(); }
-  } else P("M-28,29 Q-27,43 -20,51 M1,16 V42 M30,28 Q29,42 22,50", null, LINE, 4);
+    P("M-25,86 C-29,68 -13,58 1,62 C15,56 30,68 27,86 C24,101 11,95 1,93 C-9,97 -22,101 -25,86Z", c.palm, 3.8);
+    for (const [x, y, a] of [[-40, 53, -0.3], [-14, 35, -0.1], [16, 35, 0.1], [41, 53, 0.3]]) at(x, y, a, () => P("M-8,0 C-8,-13 8,-13 8,0 C8,12 -8,12 -8,0Z", c.palm, 3.4));
+  } else P("M-28,29 Q-27,43 -20,51 M1,16 V42 M30,28 Q29,42 22,50", null, 3.8);
 }
-export function drawHatTop(x, y, r) {
-  shadow(x + 5, y + 9, r * 1.03, r);
-  const ring = (k, c) => { const q = el(x, y, r * k, r * k * 0.96, 70); flat(q, c); g.save(); trace(q); g.closePath(); g.strokeStyle = LINE; g.lineWidth = BOLD; g.stroke(); g.restore(); };
-  ring(1, "#8b6a52"); ring(0.7, "#d9282a"); ring(0.6, "#3a2a24");
-  g.save(); trace(el(x, y, r * 0.57, r * 0.55, 50)); g.clip();
-  for (let i = 0; i < 9; i++) bigSlip(x + J(0.34) * r, y + J(0.3) * r, r * 0.17, R() * 3);
-  g.restore();
+export function drawHatTop(x, y, s) {
+  at(x, y, 0, () => {
+    shade(5, 9, 94, 91); E(0, 0, 90, 87, "#575254", 4.6); E(0, 0, 63, 61, "#a8323a", 4); E(0, 0, 54, 52, "#2c2829", 4);
+    for (const [a, b, q] of [[-22, -20, -32], [18, -24, 14], [-26, 16, 24], [4, 2, -12], [24, 14, 40], [-2, 28, 8], [2, -32, 60]]) drawSlip(a, b, 15, (q * Math.PI) / 180);
+  }, s);
 }
-export function bigSlip(x, y, w, a) { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.rect(-w, -w * 0.75, w * 2, w * 1.5); g.fillStyle = "#fff3c4"; g.fill(); g.strokeStyle = LINE; g.lineWidth = 3; g.lineJoin = "round"; g.stroke(); g.restore(); }
-export function drawBoard(W, H) { g.fillStyle = "#f6e9e7"; g.fillRect(0, 0, W, H); }
-// Порядок важливий: хто нижче в списку, той лежить зверху.
+export function drawBoard(W, H) { g.fillStyle = "#946b4a"; g.fillRect(0, 0, W, H); for (let x = (W / 2) % 67; x < W; x += 67) P(`M${x},0 V${H}`, null, 1.8, "#75523a"); }
+// Лапи тих самих котів. Порядок важливий: хто нижче в списку, той лежить зверху.
 export const ARMS = [
-  { angle: 62, reach: 70, col: "#f7f6f3", palm: 1 }, { angle: 5, reach: 62, col: "#f7f6f3", spots: "#ef8f5c", slip: 1 }, { angle: 243, reach: 66, col: "#8b8d8b", spots: "#f7f6f3" },
-  { angle: 120, reach: 64, col: "#4d4f4e", sock: "#f7f6f3", slip: 1 }, { angle: 303, reach: 72, col: "#d9d2c2", spots: "#a07660", palm: 1, claws: 1 }, { angle: 181, reach: 66, col: "#f2a02a", stripes: "#f7c761", claws: 1, slip: 1 },
+  { angle: 62, reach: 70, col: "#dd979e", palm: "#f6d3d0" }, { angle: 5, reach: 62, col: "#e9e5dd", cuff: "#cb4a3b", slip: 1 }, { angle: 243, reach: 66, col: "#6b4a65" },
+  { angle: 120, reach: 64, col: "#28506a", slip: 1 }, { angle: 303, reach: 72, col: "#d8a034", palm: "#f3c6b8", claws: 1 }, { angle: 181, reach: 66, col: "#b99d7f", sock: MILK, claws: 1, slip: 1 },
 ];

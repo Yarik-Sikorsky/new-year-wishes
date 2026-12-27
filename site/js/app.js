@@ -55,16 +55,16 @@ const scene = createScene($("scene"));
 let store, me, cats = new Map(); // який у кого кіт
 function seatFriends(people) { cats = pickCats(people.map((p) => p.id)); scene.setPeople(people.filter((p) => p.id !== me), cats); }
 let cleanup = []; // таймери та підписки поточного екрана
-const leave = () => { cleanup.forEach((f) => f()); cleanup = []; $("panel").hidden = $("alone").hidden = true; $("clock").textContent = ""; note(); nav(); welcome(false); scene.calmDown(); night(false); };
+const leave = () => { cleanup.forEach((f) => f()); cleanup = []; $("panel").hidden = $("alone").hidden = $("test").hidden = true; $("clock").textContent = ""; note(); nav(); welcome(false); scene.calmDown(); night(false); };
 function night(yes) { scene.night(yes); document.body.classList.toggle("night", yes); }
 
 /* ---------- 1. Перша сторінка ---------- */
-function welcome(yes) { scene.welcome(yes); document.body.classList.toggle("welcome", yes); }
+function welcome(yes, low) { scene.welcome(yes, low); document.body.classList.toggle("welcome", yes); }
 const steps = () => h("ol", {}, h("li", {}, "Пишемо побажання й кидаємо в шапку"), h("li", {}, "Опівночі шапка роздає їх навмання"), h("li", {}, "Дивимося, кому що дісталося"));
 /** Вітання для друга, який відкрив посилання. */
 const intro = (title, lead) => [h("h1", { textContent: title }), h("p", { className: "lead", textContent: lead }), steps()];
 function showHome() {
-  welcome(true);
+  welcome(true, true);
   note(h("div", { className: "stack" }, h("h1", { textContent: "Капелюх побажань:" }), steps(), button("Почати гру", startGame, "main")));
 }
 /** Стіл накривається одразу, без форми: найближчий Новий рік о 00:00 за часом організатора.
@@ -112,8 +112,8 @@ function showRoom(room) {
   const cancel = button("Скасувати", () => edit(null));
   const mineLink = button("", showMine, "link");
   const heading = h("label", { htmlFor: "text" });
-  const cardForm = h("form", {}, h("div", { className: "row top" }, heading, mineLink), text, h("div", { className: "row" }, h("label", { className: "check" }, sign, "Підписати"), cancel, save),
-    store.demo ? button("Демо: побачити, що буде о 00:00", () => store.fastForward(room.drawAt), "link demo") : null);
+  const cardForm = h("form", {}, h("div", { className: "row top" }, heading, mineLink), text, h("div", { className: "row" }, h("label", { className: "check" }, sign, "Підписати"), cancel, save));
+  $("test").onclick = () => store.fastForward(room.drawAt);
   function edit(card) {
     editing = card;
     text.value = card?.text ?? ""; sign.checked = Boolean(card?.signature);
@@ -171,6 +171,7 @@ function showRoom(room) {
     const friends = people.filter((p) => p.id !== me).length;
     nav(...(isIn && friends ? [button(`Друзі: ${friends}`, showPeople)] : []));
     $("alone").hidden = !isIn || friends > 0;
+    $("test").hidden = !isIn || !store.demo;
     mineLink.textContent = `Мої: ${cards.length}`; mineLink.hidden = !cards.length;
     if (!$("panel").hidden) open?.();
   }

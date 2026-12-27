@@ -1,9 +1,11 @@
 // Жива сцена: хто де сидить, куди дивиться, як летить листочок. Не знає правил гри і не чіпає базу.
-import { on, ARM_TOP, ARM_WIDTH, ARMS, CAT, CATS, SCALE, drawArm, drawBoard, drawCat, drawFace, drawGarland, drawHat, drawHatTop, drawPaw, drawRoom, drawSlip, drawTable, garland, glow, tableEdge } from "./paint.js";
+import { on, ARM_TOP, ARM_WIDTH, ARMS, CAT, CATS, SCALE, drawArm, drawBoard, drawCat, drawFace, drawFireworks, drawFluff, drawGarland, drawHeart, drawHat, drawHatTop, drawPaw, drawRoom, drawSlip, drawTable, drawTree, garland, glow, sparkle, tableEdge, treeAt, windowsAt } from "./paint.js";
+import { hiss, meow, startPurr, stopPurr } from "./sound.js";
 
 const H = 844; // висота сцени в умовних одиницях, ширина залежить від екрана
 const HAT = 544;
-const PAWS = 272, BIG = 1.22; // центр шапки на першій сторінці й розмір лап
+const BIG = 1.22; // розмір лап на першій сторінці
+const HELLO = ["Няв!", "Няв?", "Мур?", "Привіт!"], SCOLD = ["Шшш!", "Ей, не туди!", "Проти шерсті?!", "Фррр!"], ENOUGH = "Досить лоскотати!";
 const REACTIONS = ["laugh", "love", "laugh", "cool", "laugh", "cry", "grump"]; // радісних більше
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const hash = (s) => { let a = 2166136261; for (const c of s) a = Math.imul(a ^ c.codePointAt(0), 16777619); return a >>> 0; };
@@ -50,6 +52,7 @@ export function createScene(canvas) {
   const view = canvas.getContext("2d");
   let W = 390, k = 1, room, lights, table, hat, count = 0, seats = [], people = [], key = "", focus = null, shake = 0, dark = 0, wantDark = 0;
   const flying = new Set();
+  let PAWS = 335, treeLights = [];
   let looks = new Map(), mine = false, welcome = null, isWelcome = false; // перша сторінка з лапками, малюється лише коли потрібна
   const layer = (w, h, seed, draw) => { const c = document.createElement("canvas"); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); const g = c.getContext("2d"); g.scale(k, k); on(g, seed, draw); return c; };
 
@@ -60,7 +63,7 @@ export function createScene(canvas) {
     canvas.width = Math.round(W * k); canvas.height = Math.round(H * k);
     document.documentElement.style.setProperty("--u", `${scale}px`);
     lights = garland(W, Math.max(62, 66 / scale));
-    room = layer(W, H, 29, () => { drawRoom(W, H); drawGarland(lights); });
+    room = layer(W, H, 29, () => { drawRoom(W, H); drawGarland(lights); treeLights = drawTree(treeAt(W), W > 700 ? 150 : 128, W > 700 ? 1.5 : 1); });
     welcome = null;
     key = ""; setPeople(people, looks); setCount(count, true);
   }
@@ -77,7 +80,7 @@ export function createScene(canvas) {
     });
     table = layer(W, H, 41, () => drawTable(W, H, seats.filter((s) => s.row === 0)));
   }
-  const pick = (o) => (o ? { mood: o.mood, next: o.next } : {});
+  const pick = (o) => (o ? { mood: o.mood, next: o.next, pet: o.pet, taps: o.taps } : {});
   function setCount(n, force) { if (n === count && !force) return; count = n; hat = layer(170, 110, 77, () => drawHat(85, 45, n)); }
 
   // Ім'я від руки зі світлою обводкою, щоб читалося на будь-якому коті
@@ -105,30 +108,100 @@ export function createScene(canvas) {
       view.restore();
     });
   }
+  // Слова й сердечка, що злітають над котом
+  const words = [];
+  function drawWords(now) {
+    for (let i = words.length - 1; i >= 0; i--) if (now - words[i].born > words[i].life) words.splice(i, 1);
+    for (const w of words) {
+      const t = Math.max(0, (now - w.born) / w.life), alpha = Math.min(1, (1 - t) * 3);
+      if (w.heart) { on(view, null, () => drawHeart(w.x + Math.sin(t * 5 + w.sway) * 7, w.y - t * 52, 0.75 + t * 0.35, alpha)); continue; }
+      const size = Math.max(17, (17 * H) / innerHeight);
+      view.save(); view.globalAlpha = alpha; view.font = `700 ${size}px "Balsamiq Sans", sans-serif`; view.textAlign = "center";
+      const half = view.measureText(w.text).width / 2 + 11, h = size + 13, x = Math.max(half + 4, Math.min(W - half - 4, w.x)), y = w.y - 7 * ease(Math.min(1, t * 5)), a = x - half, b = y - h, r = 11;
+      view.beginPath(); view.moveTo(a + r, b); view.arcTo(a + 2 * half, b, a + 2 * half, y, r); view.arcTo(a + 2 * half, y, a, y, r); view.lineTo(w.x + 7, y); view.lineTo(w.x, y + 9); view.lineTo(w.x - 6, y); view.arcTo(a, y, a, b, r); view.arcTo(a, b, a + r, b, r); view.closePath();
+      view.fillStyle = "#fffdf5"; view.strokeStyle = "#0f0e0f"; view.lineWidth = 2.6; view.lineJoin = "round"; view.stroke(); view.fill(); view.fillStyle = "#0f0e0f"; view.fillText(w.text, x, y - 11); view.restore();
+    }
+  }
+  const say = (s, text) => { for (let i = words.length - 1; i >= 0; i--) if (words[i].id === s.id && words[i].text) words.splice(i, 1); words.push({ id: s.id, text, x: s.x, y: s.t - 64 * s.s - 14, born: performance.now(), life: 1500 }); };
+
+  /* Дотики до котів: торкнулися, погладили вниз за шерстю або вгору проти шерсті */
+  let hand = null, purrUntil = 0; // муркотіння зупиняється саме, навіть якщо кіт пішов або вкладку сховали
+  const hush = () => { purrUntil = 0; stopPurr(); };
+  document.addEventListener("visibilitychange", () => { if (document.hidden) hush(); });
+  const pitch = (s) => 0.85 + (hash(s.id) % 40) / 100, any = (list) => list[Math.floor(Math.random() * list.length)];
+  const place = (e) => [(e.clientX * W) / innerWidth, (e.clientY * H) / innerHeight];
+  /** Який кіт під пальцем. Передні коти перші, стіл котів закриває. */
+  function catAt([x, y]) {
+    if (isWelcome || y > tableEdge(W)(x)) return null;
+    return [...seats].sort((a, b) => a.row - b.row).find((s) => { const v = (y - s.t) / s.s; return v > -45 && Math.abs(x - s.x) / s.s < (v < 80 ? 108 : 108 + Math.min(64, (v - 80) * 0.13)); }) ?? null;
+  }
+  function stroke(s, down) {
+    const now = performance.now(), was = s.pet?.mood;
+    if (down) {
+      s.pet = { mood: "purr", until: now + 1100 }; purrUntil = now + 1100; startPurr(pitch(s));
+      if (was !== "purr") say(s, "Мурр…");
+      if (words.filter((w) => w.heart).length < 9) words.push({ heart: 1, x: s.x + (Math.random() - 0.5) * 120 * s.s, y: s.t + 10, sway: Math.random() * 6, born: now, life: 1300 });
+    } else {
+      hush();
+      s.pet = { mood: "hiss", until: now + 1300 };
+      if (was !== "hiss" || now - (s.scolded ?? 0) > 1400) { const word = any(SCOLD); s.scolded = now; say(s, word); /[шф]/i.test(word[0]) ? hiss(pitch(s)) : meow(pitch(s), true); }
+    }
+  }
+  function tap(s) {
+    const now = performance.now(); s.taps = (s.taps ?? []).filter((t) => now - t < 3000); s.taps.push(now);
+    hush();
+    const tired = s.taps.length > 4;
+    s.pet = { mood: tired ? "hiss" : any(["meow", "meow", "wink", "laugh"]), until: now + 1200 };
+    say(s, tired ? ENOUGH : any(HELLO)); meow(pitch(s), tired);
+    tween(380, (t) => { s.hop = Math.sin(Math.PI * t) * (tired ? 4 : 13); });
+  }
+  canvas.addEventListener("pointerdown", (e) => { const p = place(e), s = catAt(p); if (!s) return; hand = { cat: s.id, y: p[1], sum: 0, moved: false, id: e.pointerId }; canvas.setPointerCapture?.(e.pointerId); });
+  canvas.addEventListener("pointermove", (e) => {
+    const p = place(e);
+    if (!hand || hand.id !== e.pointerId) { if (e.pointerType === "mouse") canvas.style.cursor = catAt(p) ? "grab" : ""; return; }
+    const dy = p[1] - hand.y; hand.y = p[1];
+    hand.sum = Math.sign(dy) === -Math.sign(hand.sum) ? dy : hand.sum + dy; // змінили напрямок: рахуємо спочатку
+    if (Math.abs(hand.sum) > 14) { const s = seats.find((x) => x.id === hand.cat); hand.moved = true; if (s) stroke(s, hand.sum > 0); hand.sum = 0; }
+  });
+  const letGo = (e) => { if (!hand || hand.id !== e.pointerId) return; const s = seats.find((x) => x.id === hand.cat); if (s && !hand.moved && e.type === "pointerup") tap(s); hand = null; };
+  canvas.addEventListener("pointerup", letGo); canvas.addEventListener("pointercancel", letGo);
+
   let last = 0;
   function frame(now) {
     requestAnimationFrame(frame);
     if (now - last < 30 || document.hidden) return; // близько 30 кадрів: плавно й не гріє телефон
     last = now;
+    if (purrUntil && now > purrUntil) hush();
     view.setTransform(k, 0, 0, k, 0, 0);
     if (isWelcome) return drawWelcome(now / 1000);
     view.drawImage(room, 0, 0, W, H);
     const target = seats.find((s) => s.id === focus), sec = now / 1000;
+    on(view, null, () => {
+      for (const x of windowsAt(W)) drawFireworks(x, 113, calm ? 1.9 : sec + x);
+      treeLights.forEach((b, i) => sparkle(b, calm ? 0.7 : 0.5 + 0.5 * Math.sin(sec * 2.3 + i * 1.7)));
+    });
     for (const s of [...seats].sort((a, b) => b.row - a.row || Math.abs(b.x - W / 2) - Math.abs(a.x - W / 2))) {
       if (now > s.next + 140) s.next = now + 2200 + Math.random() * 4500;
       const up = s.hop + (calm ? 0 : Math.sin(sec * 1.3 + s.phase) * 0.8), at = target && target !== s ? [target.x, target.t] : [W / 2, mine ? 760 : HAT], dx = at[0] - s.x, dy = at[1] - s.t - s.s * 70, d = Math.hypot(dx, dy) || 1;
-      view.save(); view.translate(s.x, s.t - up);
+      const pet = s.pet && now < s.pet.until ? s.pet : null, mood = pet ? pet.mood : s.mood;
+      if (!pet) s.pet = null;
+      s.puff = (s.puff ?? 0) + ((pet?.mood === "hiss" ? 1 : 0) - (s.puff ?? 0)) * 0.3;
+      view.save(); view.translate(s.x + (pet && !calm ? (pet.mood === "purr" ? Math.sin(sec * 70) * 0.7 : pet.mood === "hiss" ? Math.sin(sec * 55) * 0.9 : 0) : 0), s.t - up);
+      if (s.puff > 0.02) { view.save(); view.scale(s.s, s.s); on(view, null, () => drawFluff(s.look, s.puff)); view.restore(); }
       view.drawImage(s.sprite, -CAT.half * s.s, -CAT.top * s.s, 2 * CAT.half * s.s, s.height + CAT.top * s.s);
       view.scale(s.s, s.s);
-      on(view, null, () => drawFace(s.look, { mood: s.mood, blink: !calm && now > s.next, look: [dx / d, dy / d] }));
+      on(view, null, () => drawFace(s.look, { mood, blink: !calm && now > s.next, look: [dx / d, dy / d] }));
       view.restore();
     }
     for (const s of [...seats].sort((a, b) => b.row - a.row)) label(s);
     view.drawImage(table, 0, 0, W, H);
+    drawWords(now);
     view.save(); view.translate(W / 2, HAT); view.rotate(calm ? 0 : Math.sin(sec * 38) * 0.07 * shake); view.drawImage(hat, -85, -45 - Math.abs(Math.sin(sec * 19)) * 7 * shake, 170, 110); view.restore();
     dark += (wantDark - dark) * 0.14;
     if (dark > 0.01) { view.fillStyle = `rgba(14,16,34,${dark})`; view.fillRect(0, 0, W, H); }
-    on(view, null, () => lights.bulbs.forEach((b, i) => glow(b, calm ? 0.5 : 0.45 + 0.4 * Math.sin(sec * 1.6 + i * 2.1)))); // гірлянда світить і в темряві
+    // Гірлянда: по черзі хвиля, перемикання через одну й повільне дихання. Світить і в темряві
+    const show = Math.floor(sec / 7) % 3;
+    on(view, null, () => lights.bulbs.forEach((b, i) => { const want = calm ? 0.75 : show === 0 ? 0.12 + 0.88 * Math.max(0, Math.sin(sec * 3.2 - i * 0.75)) : show === 1 ? ((i + Math.floor(sec * 1.4)) % 2 ? 1 : 0.1) : 0.55 + 0.4 * Math.sin(sec * 1.5); b.power = (b.power ?? want) + (want - (b.power ?? want)) * 0.22; glow(b, b.power); }));
     for (const f of flying) f(now);
   }
   const tween = (ms, step) => new Promise((done) => {
@@ -150,7 +223,8 @@ export function createScene(canvas) {
 
   return {
     setPeople, setCount: (n) => setCount(n),
-    welcome: (yes) => { isWelcome = yes; },
+    /** low: на першій сторінці листочок нижчий, тож і лапи опускаємо. */
+    welcome: (yes, low) => { isWelcome = yes; const y = low ? 335 : 272; if (y !== PAWS) { PAWS = y; welcome = null; } },
     night: (yes) => { wantDark = yes ? 0.72 : 0; },
     rattle: () => tween(1300, (t) => { shake = 1 - t; }),
     throwIn: () => fly([W / 2, 720], [W / 2, HAT - 6], 800, 60, 11),

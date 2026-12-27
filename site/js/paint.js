@@ -49,8 +49,11 @@ export function drawFace(c, { mood, blink, look = [0, 0] } = {}) {
   const [lx, ly] = look;
   both((k) => {
     const x = 54 * k;
-    if (mood === "laugh") { g.save(); g.scale(k, 1); P("M84,46 L34,70 L84,92", null, 8); P("M102,92 q16,22 0,30 q-16,-8 0,-30Z", TEAR, 4.5); g.restore(); }
-    else if (!mood) {
+    if (mood === "purr") { P(`M${x - 25},80 Q${x},50 ${x + 25},80`, null, 8); E(82 * k, 104, 17, 10, "rgba(236,110,110,.5)"); }
+    else if (mood === "hiss") { g.save(); g.scale(k, 1); E(54, 74, 27, 25, "#fdfdfb", 6.5); E(50, 78, 6, 12, INK); P("M22,58 L86,42 L92,20 L20,36Z", c.patch && k > 0 ? c.patch : c.col); P("M26,56 L82,42", null, 8); g.restore(); E(84 * k, 108, 15, 9, "rgba(236,110,110,.5)"); }
+    else if (mood === "wink" && k > 0) P("M34,78 Q54,60 76,78", null, 8);
+    else if (mood === "laugh") { g.save(); g.scale(k, 1); P("M84,46 L34,70 L84,92", null, 8); P("M102,92 q16,22 0,30 q-16,-8 0,-30Z", TEAR, 4.5); g.restore(); }
+    else if (!mood || mood === "meow" || mood === "wink") {
       // звичайні очі
       if (blink) P(`M${x - 24},74 Q${x},84 ${x + 24},74`, null, 7);
       else { E(x, 72, 25, 23, "#fdfdfb", 6.5); E(x + lx * 8, 72 + ly * 6, 12.5, 14.5, INK); E(x + lx * 8 + 4, 66 + ly * 6, 4.4, 4.4, "#ffffff"); }
@@ -74,8 +77,18 @@ export function drawFace(c, { mood, blink, look = [0, 0] } = {}) {
   else if (mood === "love") P("M-22,108 Q0,132 22,108", null, 6);
   else if (mood === "cry" || mood === "grump") P("M-20,126 Q0,104 20,126", null, 6);
   else if (mood === "cool") P("M-14,114 Q8,122 26,104", null, 6);
+  else if (mood === "purr") P("M0,92 Q-6,112 -24,104 M0,92 Q6,112 24,104", null, 5.5);
+  else if (mood === "meow") { P("M-17,104 Q0,98 17,104 Q18,142 0,142 Q-18,142 -17,104Z", RED, 6); P("M-10,136 Q0,122 10,136 Q5,140 0,140 Q-5,140 -10,136Z", "#ee8f8a"); }
+  else if (mood === "hiss") { P("M-22,122 Q0,100 22,122 Q16,136 0,136 Q-16,136 -22,122Z", RED, 5.5); P("M-13,114 L-9,123 L-4,111Z", "#ffffff", 2); }
   else P("M0,92 Q-4,104 -14,102 M0,92 Q4,104 14,102", null, 4.5);
 }
+/** Наїжачена шерсть по боках: amount від 0 до 1. */
+export function drawFluff(c, amount) {
+  both((k) => { g.save(); g.scale(k, 1); g.globalAlpha = Math.min(1, amount * 2);
+    for (const [x, y] of [[106, 72], [117, 122], [128, 178]]) at(x, y, 0, () => P("M-8,-16 L30,-22 L4,2 L34,2 L-2,20Z", c.scarf && y > 170 ? c.scarf : c.col, 6), amount, 1);
+    g.restore(); });
+}
+export function drawHeart(x, y, s, alpha) { g.save(); g.globalAlpha = alpha; at(x, y, 0, () => P("M0,10 C-17,-2 -9,-14 0,-5 C9,-14 17,-2 0,10Z", "#d8392f", 2.6), s); g.restore(); }
 export function drawPaw(c, x, y, s) { at(x, y, 0, () => { E(0, 0, 29, 22, c.bib ?? c.col, 7.5); P("M-8,5 v12 M8,5 v12", null, 4.5); }, s); }
 
 /* ---------- Кімната і стіл ---------- */
@@ -85,7 +98,6 @@ function drawWindow(x, y) {
   at(x, y, 0, () => {
     P("M-203,52 H202 V340 H-203Z", FRAME, 8); P(PANE, "#26475a");
     inside(PANE, () => {
-      E(109, 145, 35, 35, "#f6e8b8");
       [[-136, 120], [-77, 96], [-35, 64], [30, 48], [83, 120], [147, 96], [5, 40], [-163, 50]].forEach(([a, h], i) => P(`M${a},${334 - h} L${a + h * 0.22},${334 - h * 0.52} h-${h * 0.08} L${a + h * 0.38},334 H${a - h * 0.38} L${a - h * 0.14},${334 - h * 0.52} h-${h * 0.08}Z`, i % 3 === 1 ? "#1d3947" : "#172e3a"));
       for (let i = 0; i < 44; i++) { const q = 1.8 + R() * 3.2; E(-177 + R() * 354, 78 + R() * 240, q, q, "rgba(255,255,255,.85)"); }
     });
@@ -94,8 +106,45 @@ function drawWindow(x, y) {
 }
 export function drawRoom(W, H) {
   g.fillStyle = "#8fb5ad"; g.fillRect(0, 0, W, H);
-  for (const x of W > 900 ? [W / 2, W / 2 - 330, W / 2 + 330] : [W / 2]) drawWindow(x, 113);
+  for (const x of windowsAt(W)) drawWindow(x, 113);
 }
+const SPRUCE = "M0,0 C24,48 54,88 92,116 Q72,132 50,124 C76,176 116,214 152,238 Q122,256 90,244 C118,306 164,352 206,380 Q166,402 130,388 C160,462 208,514 256,546 Q130,592 0,588 Q-130,592 -256,546 C-208,514 -160,462 -130,388 Q-166,402 -206,380 C-164,352 -118,306 -90,244 Q-122,256 -152,238 C-116,214 -76,176 -50,124 Q-72,132 -92,116 C-54,88 -24,48 0,0Z";
+const TREE_LIGHTS = [[-28, 96], [34, 88], [-64, 208], [8, 176], [72, 196], [-108, 344], [-30, 300], [54, 318], [120, 340], [-176, 508], [-86, 456], [10, 440], [96, 470], [186, 512]];
+export const treeAt = (W) => (W > 700 ? W / 2 + 500 : W / 2 + 134);
+/** Ялинка в кутку кімнати. Повертає місця вогників. */
+export function drawTree(x, y, z = 1) {
+  at(x, y, 0, () => {
+    P("M-30,570 H30 V1100 H-30Z", "#6b4630", 8); P(SPRUCE, "#3e7350", 8);
+    inside(SPRUCE, () => P("M40,0 C90,160 150,330 170,600 H300 V0Z", "rgba(0,0,0,.1)"));
+    P("M-48,126 Q0,146 48,124 M-88,246 Q0,274 88,244 M-128,390 Q0,424 128,388", null, 5, "#2c5539");
+    P("M-60,102 Q10,142 80,120 M-104,214 Q10,276 142,234 M-168,356 Q0,434 196,376 M-226,520 Q0,592 238,536", null, 6, "#e8b23c");
+    for (const [a, b, c] of [[-8, 60, "#cb4a3b"], [-20, 226, "#e8b23c"], [104, 268, "#cb4a3b"], [-84, 298, "#227f7e"], [-40, 372, "#cb4a3b"], [92, 408, "#f3ecd9"], [-130, 462, "#e8b23c"], [-14, 520, "#227f7e"], [148, 490, "#cb4a3b"]]) { E(a, b, 17, 17, c, 5.5); P(`M${a - 7},${b - 6} q3,-5 8,-5`, null, 3.5, "rgba(255,255,255,.8)"); }
+    at(0, -8, 0, () => P("M0,-44 L12,-14 L44,-13 L19,7 L28,38 L0,20 L-28,38 L-19,7 L-44,-13 L-12,-14Z", "#f4c63f", 7));
+  }, SCALE * z);
+  return TREE_LIGHTS.map(([a, b], i) => ({ x: x + a * SCALE * z, y: y + b * SCALE * z, col: ["#ffd75e", "#ff8a70", "#fff3cf", "#7fe0d4"][i % 4] }));
+}
+export function sparkle({ x, y, col }, power) {
+  g.save(); g.globalAlpha = 0.25 + 0.75 * power;
+  const q = g.createRadialGradient(x, y, 0.5, x, y, 9); q.addColorStop(0, col); q.addColorStop(1, col + "00"); g.fillStyle = q; g.fillRect(x - 9, y - 9, 18, 18);
+  E(x, y, 2, 2, mix(col, "#ffffff", 0.5 * power)); g.restore();
+}
+const SPARKS = ["#ffd34d", "#ff6f61", "#7fe0d4", "#ff9fd0", "#fff3cf", "#9fc4ff"];
+/** Феєрверк за вікном: sec час у секундах, кожен залп летить угору й розсипається. */
+export function drawFireworks(x, y, sec) {
+  at(x, y, 0, () => {
+    g.beginPath(); for (const [a, b, w, h] of [[-179, 75, 166, 122], [11, 75, 168, 122], [-179, 221, 166, 109], [11, 221, 168, 109]]) g.rect(a, b, w, h); g.clip();
+    for (let i = 0; i < 5; i++) {
+      const len = 2.6 + i * 0.23, n = Math.floor((sec + i * 1.7) / len), t = ((sec + i * 1.7) % len) / len, q = Math.abs(Math.sin((n + 1) * 91.7 + i * 47.3)), a = -150 + 300 * ((q * 7.13) % 1), b = 100 + 74 * ((q * 13.7) % 1), col = SPARKS[Math.floor(q * 997) % SPARKS.length];
+      if (t < 0.28) { const e = t / 0.28; P(`M${a},${340 - (340 - b) * e} v${26 * (1 - e) + 5}`.replace(/(\.\d)\d+/g, "$1"), null, 4, "#fff3cf"); continue; }
+      const e = (t - 0.28) / 0.72, r = 82 * (1 - (1 - e) ** 3), fall = 26 * e * e; g.globalAlpha = Math.max(0, 1 - e * e);
+      const halo = g.createRadialGradient(a, b, 2, a, b, 80); halo.addColorStop(0, col + "88"); halo.addColorStop(1, col + "00"); g.fillStyle = halo; g.fillRect(a - 80, b - 80, 160, 160);
+      g.strokeStyle = col; g.lineCap = "round"; g.lineWidth = 6.5;
+      for (let j = 0; j < 12; j++) { const w = (j * Math.PI) / 6, c = Math.cos(w), s = Math.sin(w); g.beginPath(); g.moveTo(a + c * r * 0.55, b + s * r * 0.55 + fall * 0.5); g.lineTo(a + c * r, b + s * r + fall); g.stroke(); E(a + Math.cos(w + 0.26) * r * 0.62, b + Math.sin(w + 0.26) * r * 0.62 + fall, 4, 4, "#ffffff"); }
+      g.globalAlpha = 1;
+    }
+  }, SCALE);
+}
+export const windowsAt = (W) => (W > 900 ? [W / 2, W / 2 - 330, W / 2 + 330] : [W / 2]);
 const BULBS = ["#cb4a3b", "#e8b23c", "#f3ecd9", "#227f7e"];
 /** Гірлянда під стелею. */
 export function garland(W, y) {
@@ -107,11 +156,13 @@ export function drawGarland({ n, w, y, bulbs }) {
   for (let i = 0; i < n; i++) P(`M${i * w},${y} Q${(i + 0.5) * w},${y + 38} ${(i + 1) * w},${y}`, null, 2.4);
   for (const b of bulbs) { P(`M${b.x - 3},${b.y - 1} h6 v6 h-6z`, INK, 1.5); E(b.x, b.y + 13, 6, 8.4, b.col, 2.6); }
 }
-/** Світло лампочки: power від 0 до 1. */
+/** Лампочка: power 0 темна, 1 яскрава, зі світлом на стіні. */
 export function glow({ x, y, col }, power) {
   g.save(); g.globalAlpha = power;
-  const q = g.createRadialGradient(x, y + 13, 2, x, y + 13, 26); q.addColorStop(0, col); q.addColorStop(1, col + "00");
-  g.fillStyle = q; g.fillRect(x - 26, y - 13, 52, 52); E(x, y + 13, 4.4, 6.8, mix(col, "#ffffff", 0.3)); g.restore();
+  const q = g.createRadialGradient(x, y + 13, 2, x, y + 13, 38); q.addColorStop(0, mix(col, "#ffffff", 0.25)); q.addColorStop(0.35, col + "88"); q.addColorStop(1, col + "00");
+  g.fillStyle = q; g.fillRect(x - 38, y - 25, 76, 76); g.restore();
+  E(x, y + 13, 6, 8.4, power < 0.5 ? mix(mix(col, INK, 0.45), col, power * 2) : mix(col, "#ffffff", (power - 0.5) * 1.1), 2.6);
+  if (power > 0.6) { g.save(); g.globalAlpha = (power - 0.6) * 2.2; E(x - 1, y + 11, 2, 3.4, "#ffffff"); g.restore(); }
 }
 /** Край столу: висота для кожного x. */
 export const tableEdge = (W) => { const rx = Math.max(400, W * 0.72); return (x) => 830 - 330 * Math.sqrt(Math.max(0, 1 - ((x - W / 2) / rx) ** 2)); };

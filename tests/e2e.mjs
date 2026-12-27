@@ -41,7 +41,11 @@ try {
     await page.evaluate(() => [...document.querySelectorAll(".slip")].find((s) => s.innerText.includes("зайве")).querySelectorAll("button")[1].click());
     await has("Мої: 1"); await click("Закрити");
     await click("Друзі: 6"); await panelHas("Ярик (ви)"); assert.equal(await page.$$eval(".face", (e) => e.length), 7); await click("Закрити");
-    await click("Демо:"); await page.waitForFunction(() => document.getElementById("note").innerText.includes("1 із 13"), { timeout: 15000 });
+    // Котів можна гладити: сцена змінюється, гра не падає
+    const [cx, cy] = await page.evaluate(() => [innerWidth / 2 + (innerWidth > 700 ? innerHeight * 0.08 : 0), innerHeight * 0.5]);
+    await page.mouse.move(cx, cy - 30); await page.mouse.down(); for (let i = 0; i < 8; i++) await page.mouse.move(cx, cy - 30 + i * 8); await look("4b-purr");
+    for (let i = 8; i >= 0; i--) await page.mouse.move(cx, cy - 30 + i * 8); await look("4c-hiss"); await page.mouse.up(); await page.mouse.click(cx, cy);
+    await click("Тест: 00:00"); await page.waitForFunction(() => document.getElementById("note").innerText.includes("1 із 13"), { timeout: 15000 });
     await new Promise((r) => setTimeout(r, 700)); await look("4-reveal");
     await click("Пауза"); await has("Продовжити"); await click("Далі"); await page.waitForFunction(() => document.getElementById("note").innerText.includes("2 із 13"), { timeout: 9000 });
     await click("Усі результати"); await has("Кому що дісталося"); await look("5-board");

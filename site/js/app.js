@@ -206,11 +206,12 @@ function showRoom(room) {
   }
   const invite = () => button("Запросити друзів", async () => {
     const url = location.origin + location.pathname + location.hash;
+    const text = `Запрошую тебе за наш новорічний стіл «${room.title}»! Збери свого котика й кинь побажання в шапку. ${when(room.drawAt)} дізнаємося, кому що дісталося. Встановлювати нічого не треба:`;
     // На телефоні відкриваємо звичне меню «Поділитися», на комп'ютері копіюємо.
     if (navigator.share && matchMedia("(pointer: coarse)").matches) {
-      try { return await navigator.share({ title: "Шапка побажань", text: "Сідай до нас за стіл! Напиши побажання й кинь у шапку:", url }); } catch (e) { if (e.name === "AbortError") return; }
+      try { return await navigator.share({ title: "Шапка побажань", text, url }); } catch (e) { if (e.name === "AbortError") return; }
     }
-    try { await navigator.clipboard.writeText(url); toast("Посилання скопійовано. Надішліть його друзям."); } catch { toast("Скопіюйте адресу з рядка браузера."); }
+    try { await navigator.clipboard.writeText(`${text}\n${url}`); toast("Запрошення скопійовано. Надішліть його друзям."); } catch { toast("Скопіюйте адресу з рядка браузера."); }
   }, "main");
   function removeButton(p) {
     const b = button("Прибрати", () => {

@@ -5,7 +5,7 @@ import { readFile, mkdir } from "node:fs/promises";
 import { extname } from "node:path";
 import assert from "node:assert/strict";
 
-const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2" };
+const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2", ".png": "image/png" };
 const server = createServer(async (q, r) => {
   try {
     const p = new URL(q.url, "http://x").pathname.replace(/\/$/, "/index.html");
@@ -75,6 +75,12 @@ try {
     await page.goto("http://localhost:8099/", { waitUntil: "domcontentloaded" }); await page.reload(); await click("Почати гру"); await page.waitForSelector("#name"); await page.type("#name", "Ярик"); await click("Сісти за стіл"); await click("Друзі: 6");
     for (let i = 0; i < 6; i++) { await click("Прибрати"); await click("Точно прибрати?"); }
     await click("Закрити"); await has("За столом поки тільки ви"); await look("6-alone"); assert.ok(await page.$eval("#alone button", (b) => b.textContent === "Запросити друзів"));
+    // Запрошення: текст із назвою столу й часом, посилання окремим рядком
+    await page.evaluate(() => { window.copied = ""; Object.defineProperty(navigator, "share", { value: undefined, configurable: true }); Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => { window.copied = t; } }, configurable: true }); });
+    await click("Запросити друзів"); await has("Запрошення скопійовано");
+    const invited = await page.evaluate(() => window.copied), [words, link] = invited.split("\n");
+    assert.match(words, /^Запрошую тебе за наш новорічний стіл «.+»! .*1 січня о 00:00 дізнаємося/); assert.equal(link, await page.evaluate(() => location.origin + location.pathname + location.hash));
+    const og = await page.$eval('meta[property="og:image"]', (m) => m.content); assert.equal((await fetch(`http://localhost:8099/${og.split("/").pop()}`)).status, 200);
     await page.goto("http://localhost:8099/?at=2020-01-01T00:00", { waitUntil: "domcontentloaded" }); await click("Почати гру"); await has("Час репетиції");
     await page.goto(`http://localhost:8099/?at=${new Date().getFullYear() + 1}-03-05T20:30`, { waitUntil: "domcontentloaded" }); await click("Почати гру"); await has("Репетиція"); await has("5 березня о 20:30");
     assert.deepEqual(errors, []);

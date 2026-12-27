@@ -60,6 +60,12 @@ try {
     assert.equal(await page.$$eval(".slip", (e) => e.length), 13);
     assert.equal(await page.$$eval("img", (e) => e.length), 0, "HTML у картці виконався");
     await click("Закрити"); await click("Подивитися ще раз"); await page.waitForFunction(() => document.getElementById("note").innerText.includes("1 із 13"), { timeout: 9000 });
+    // Мої столи: назва вгорі повертає до списку, новий стіл питає назву, з нового стола можна повернутися
+    await page.locator("#title").click(); await has("Мої столи"); await has("Шапку відкрито, є результати");
+    await click("Новий стіл"); await has("Як назвемо?"); await look("7b-new"); await click("Назад"); await has("Мої столи"); await click("Новий стіл");
+    await page.type("#table", "<b>Родина</b>"); await click("Накрити стіл"); await has("Зберіть свого котика"); await page.type("#name", "Ярик"); await click("Сісти за стіл"); await has("Ваше побажання"); await look("7c-table");
+    await page.locator("#title").click(); await has("Мої столи"); await has("<b>Родина</b>"); assert.equal(await page.$$eval(".tables li", (e) => e.length), 2); await look("7-tables");
+    await page.locator(`::-p-xpath(//li//button[contains(., "Родина")])`).click(); await has("Ваше побажання");
     await page.goto("http://localhost:8099/#nema", { waitUntil: "domcontentloaded" }); await page.reload(); await has("Такого столу немає");
     // Друзів немає: на столі велика кнопка «Запросити друзів»
     await page.goto("http://localhost:8099/", { waitUntil: "domcontentloaded" }); await page.reload(); await click("Почати гру"); await page.waitForSelector("#name"); await page.type("#name", "Ярик"); await click("Сісти за стіл"); await click("Друзі: 6");

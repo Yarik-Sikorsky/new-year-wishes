@@ -3,6 +3,7 @@ import { firebaseConfig } from "./config.js";
 import { distribute, revealOrder } from "./distribute.js";
 import { fromCode, lookOf, pickCats, toCode } from "./cats.js";
 import { createMaker } from "./maker.js";
+import { createTables } from "./tables.js";
 import { buddy, createScene, peek, portrait } from "./scene.js";
 
 const $ = (id) => document.getElementById(id);
@@ -45,6 +46,7 @@ function panel(title, ...children) {
 }
 function closePanel() { $("panel").hidden = true; if (opener?.isConnected) opener.focus(); }
 $("pclose").onclick = closePanel;
+$("title").onclick = () => { if (!document.body.classList.contains("making")) location.hash = ""; }; // назад до «Моїх столів»
 addEventListener("keydown", (e) => { if (e.key === "Escape") closePanel(); });
 // Клавіатура телефона не має закривати листочок.
 visualViewport?.addEventListener("resize", () => {
@@ -58,7 +60,7 @@ const when = (ms) => new Date(ms).toLocaleString("uk-UA", { day: "numeric", mont
 const slip = (card, ...extra) => h("article", { className: "slip" }, h("p", { textContent: card.text }), card.signature ? h("small", { textContent: "Від: " + card.signature }) : null, ...extra);
 
 const scene = createScene($("scene"));
-let store, me, cats = new Map(); // який у кого кіт
+let store, me, tables, cats = new Map(); // який у кого кіт
 function seatFriends(people) { cats = pickCats(people); scene.setPeople(people.filter((p) => p.id !== me), cats); }
 let cleanup = []; // таймери та підписки поточного екрана
 const leave = () => { cleanup.forEach((f) => f()); cleanup = []; $("panel").hidden = $("alone").hidden = $("test").hidden = true; $("clock").textContent = ""; note(); nav(); welcome(false); making(false); scene.calmDown(); night(false); };
@@ -71,17 +73,42 @@ const steps = () => h("ol", {}, h("li", {}, "Пишемо побажання й 
 const intro = (title, lead) => [h("h1", { textContent: title }), h("p", { className: "lead", textContent: lead }), steps()];
 function showHome() {
   welcome(true, true);
-  note(h("div", { className: "stack" }, h("h1", { textContent: "Капелюх побажань:" }), steps(), button("Почати гру", startGame, "main")));
+  const list = tables.list(store.now());
+  if (list.length) return note(h("div", { className: "stack" }, h("h1", { textContent: "Мої столи" }), h("ul", { className: "tables" }, list.map(tableRow)), button("Новий стіл", showNewTable, "main")));
+  note(h("div", { className: "stack" }, h("h1", { textContent: "Капелюх побажань:" }), steps(), button("Почати гру", (e) => startGame(e.currentTarget), "main")));
+}
+const tableRow = (t) => h("li", {}, h("button", { type: "button", onclick: () => (location.hash = t.id) },
+  h("b", { textContent: t.title }), h("small", { textContent: t.drawAt > store.now() ? `Відкриємо ${when(t.drawAt)}` : "Шапку відкрито, є результати" })));
+/** Другий і наступні столи: питаємо лише назву, щоб їх не сплутати. */
+function showNewTable() {
+  const name = h("input", { id: "table", required: true, maxLength: 40, autocomplete: "off", placeholder: "Наприклад, Родина" });
+  const { drawAt } = nextGame();
+  const form = h("form", {}, h("h1", { textContent: "Новий стіл" }), h("label", {}, "Як назвемо?", name),
+    drawAt > store.now() ? h("p", { className: "hint", textContent: `Шапку відкриємо ${when(drawAt)}.` }) : null,
+    h("button", { type: "submit", className: "main", textContent: "Накрити стіл" }), button("Назад", showHome));
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const title = name.value.trim();
+    if (title) startGame(form.querySelector("[type=submit]"), title); else toast("Напишіть назву столу.");
+  };
+  note(form);
+  name.focus();
 }
 /** Стіл накривається одразу, без форми: найближчий Новий рік о 00:00 за часом організатора.
  *  Для репетиції час задають в адресі: ?at=2026-12-29T20:00 */
-async function startGame(e) {
-  const b = e.currentTarget, year = new Date().getFullYear() + 1;
+function nextGame() {
+  const at = new URLSearchParams(location.search).get("at"), year = new Date(store.now()).getFullYear() + 1;
+  return at ? { title: "Репетиція", drawAt: new Date(at).getTime() } : { title: `Новий рік ${year}`, drawAt: new Date(year, 0, 1).getTime() };
+}
+async function startGame(b, title) {
+  const game = nextGame();
+  if (title) game.title = title;
   b.disabled = true; // подвійний дотик не має створити два столи
-  const at = new URLSearchParams(location.search).get("at"), rehearsal = at ? new Date(at).getTime() : NaN;
   try {
-    if (at && !(rehearsal > store.now())) return toast("Час репетиції в адресі вже минув або записаний з помилкою.");
-    location.hash = await store.createRoom(at ? { title: "Репетиція", drawAt: rehearsal } : { title: `Новий рік ${year}`, drawAt: new Date(year, 0, 1).getTime() });
+    if (!(game.drawAt > store.now())) return toast("Час репетиції в адресі вже минув або записаний з помилкою.");
+    const id = await store.createRoom(game);
+    tables.remember({ id, ...game });
+    location.hash = id;
   } catch (err) { explain(err); } finally { b.disabled = false; }
 }
 
@@ -188,7 +215,9 @@ function showRoom(room) {
     seatFriends(people);
     // Чужих листочків не видно, тому в шапці показуємо по одному за кожного друга і свої.
     scene.setCount(people.filter((p) => p.id !== me).length + cards.length);
+    if (isIn) tables.remember(room); // стіл друга потрапляє в «Мої столи», щойно людина сіла
     // Перше завантаження або організатор прибрав вас зі столу
+    if (view === "table" && !isIn && room.ownerId !== me) tables.forget(room.id);
     if (!view || (view === "table" && !isIn)) return show(isIn ? "table" : room.ownerId === me ? "maker" : "intro");
     const atTable = view === "table";
     if (isIn) myCat.replaceChildren(buddy(cats.get(me)));
@@ -286,6 +315,7 @@ async function route() {
   if (!id) return showHome();
   const room = /^[\w-]+$/.test(id) ? await store.getRoom(id) : null;
   if (mineVisit !== visit) return; // уже відкрили інший екран
+  if (!room) tables.forget(id);
   if (!room) return note(h("div", { className: "stack" }, h("h2", { textContent: "Такого столу немає" }), h("p", { textContent: "Перевірте, чи посилання скопійоване повністю." }), button("На першу сторінку", () => (location.hash = ""), "main")));
   if (store.now() >= room.drawAt) showDraw(room); else showRoom(room);
 }
@@ -297,6 +327,9 @@ try {
   const { createStore } = await import(firebaseConfig ? "./store-firebase.js" : "./store-demo.js");
   store = await createStore(firebaseConfig);
   me = await store.init();
+  let storage = null;
+  try { if (!store.demo) storage = localStorage; } catch { /* браузер заборонив сховище */ }
+  tables = createTables(storage);
   addEventListener("hashchange", () => route().catch(crash));
   await route();
 } catch (e) { crash(e); }

@@ -24,7 +24,7 @@ export function seat(n, W) {
   if (!n) return [];
   const rows = Math.max(1, Math.ceil(n / Math.max(3, Math.floor(W / (n > 6 ? 97 : 122))))), per = Math.ceil(n / rows);
   const u = Math.min(rows > 3 ? 0.85 : rows > 2 ? 0.92 : W > 700 ? 1.6 : 1.2, W / per / 100), gap = Math.min(u * 116, W / per), y = tableEdge(W), out = [];
-  const front = y(W / 2) - 88 * u, step = rows > 1 ? Math.min(104 * u + 10, (front - 152) / (rows - 1)) : 0;
+  const front = y(W / 2) - 88 * u, step = rows > 1 ? Math.min(120 * u + 10, (front - 152) / (rows - 1)) : 0;
   for (let left = n, r = 0; left > 0; r++) {
     const k = Math.min(per, left), aside = k === per && rows > 2 ? (r % 2 ? 1 : -1) * gap * 0.22 : 0; // повні ряди зсуваємо, щоб обличчя не ховалися
     for (let i = 0; i < k; i++) { const x = Math.max(44 * u, Math.min(W - 44 * u, W / 2 + aside + (i - (k - 1) / 2) * gap)); out.push({ x, u, row: r, t: front + (y(x) - y(W / 2)) * (r ? 0.3 : 0.85) - r * step }); }

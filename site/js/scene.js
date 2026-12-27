@@ -1,8 +1,9 @@
 // Жива сцена: хто де сидить, куди дивиться, як летить листочок. Не знає правил гри і не чіпає базу.
-import { on, ARMS, BODY_TOP, BODY_WIDTH, CATS, drawArm, drawBoard, drawCat, drawFace, drawGarland, drawHat, drawHatTop, drawRoom, drawSlip, drawTable, garland, glow, tableEdge } from "./paint.js";
+import { on, ARM_TOP, ARM_WIDTH, ARMS, bigSlip, BODY_TOP, BODY_WIDTH, CATS, drawArm, drawBoard, drawCat, drawFace, drawGarland, drawHat, drawHatTop, drawRoom, drawSlip, drawTable, garland, glow, tableEdge } from "./paint.js";
 
 const H = 844; // висота сцени в умовних одиницях, ширина залежить від екрана
 const HAT = 546;
+const PAWS = 272, BIG = 1.22; // центр шапки на першій сторінці й розмір лап
 const REACTIONS = ["lol", "star", "heart", "cool", "lol", "cry", "grump"]; // радісних більше
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const hash = (s) => { let a = 2166136261; for (const c of s) a = Math.imul(a ^ c.codePointAt(0), 16777619); return a >>> 0; };
@@ -82,19 +83,19 @@ export function createScene(canvas) {
     view.beginPath(); view.moveTo(s.x - 6, y - 1); view.lineTo(s.x, y + 7); view.lineTo(s.x + 6, y - 1); view.fill();
     view.fillStyle = "#17110c"; view.textAlign = "center"; view.textBaseline = "middle"; view.fillText(text, x, y - h / 2 + 1); view.textBaseline = "alphabetic";
   }
-  // Лапки з усіх боків тягнуться до шапки, дехто вже тримає листочок
+  // Лапи з усіх боків тягнуться до шапки, дехто вже тримає листочок
   function buildWelcome() {
-    const length = Math.hypot(W / 2, 620) + 60;
-    return { board: layer(W, H, 53, () => { drawBoard(W, H); drawHatTop(W / 2, 235, 84); }), length, arms: ARMS.map((a, i) => layer(110, length + 12, 300 + i, (g) => { g.translate(0, 12); drawArm(a, 55, length); })) };
+    const length = Math.hypot(W / 2, H - PAWS) / BIG + 20;
+    return { board: layer(W, H, 53, () => { drawBoard(W, H); drawHatTop(W / 2, PAWS, 90 * BIG); }), length, arms: ARMS.map((a, i) => layer(ARM_WIDTH * BIG, (length + ARM_TOP) * BIG, 300 + i, (g) => { g.scale(BIG, BIG); g.translate(ARM_WIDTH / 2, ARM_TOP); drawArm(a, length); })) };
   }
   function drawWelcome(sec) {
     welcome ??= buildWelcome();
     view.drawImage(welcome.board, 0, 0, W, H);
     ARMS.forEach((a, i) => {
-      const grab = Math.max(0, Math.sin(sec * 0.9 + i * 2.4)) ** 6 * 20, away = calm ? 0 : Math.sin(sec * 1.7 + i * 1.9) * 5 - grab;
-      view.save(); view.translate(W / 2, 235); view.rotate((a.angle * Math.PI) / 180 + Math.PI + (calm ? 0 : Math.sin(sec * 1.1 + i) * 0.025)); view.translate(0, a.reach + away);
-      if (a.slip) on(view, null, () => drawSlip(4, -3, 17, 0.35 + i, 1));
-      view.drawImage(welcome.arms[i], -55, -12, 110, welcome.length + 12);
+      const grab = Math.max(0, Math.sin(sec * 0.9 + i * 2.4)) ** 6 * 14, away = calm ? 0 : Math.sin(sec * 1.7 + i * 1.9) * 4 - grab;
+      view.save(); view.translate(W / 2, PAWS); view.scale(BIG, BIG); view.rotate((a.angle * Math.PI) / 180 + Math.PI + (calm ? 0 : Math.sin(sec * 1.1 + i) * 0.02)); view.translate(0, a.reach + away);
+      if (a.slip) on(view, null, () => bigSlip(6, 2, 19, 0.3 + i));
+      view.drawImage(welcome.arms[i], -ARM_WIDTH / 2, -ARM_TOP, ARM_WIDTH, welcome.length + ARM_TOP);
       view.restore();
     });
   }

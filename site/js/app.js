@@ -59,14 +59,12 @@ function night(yes) { scene.night(yes); document.body.classList.toggle("night", 
 
 /* ---------- 1. Перша сторінка ---------- */
 function welcome(yes) { scene.welcome(yes); document.body.classList.toggle("welcome", yes); }
-/** Вітання з поясненням гри. Його бачить і організатор, і друг, який відкрив посилання. */
-const intro = (title, lead) => [
-  h("h1", { textContent: title }), h("p", { className: "lead", textContent: lead }),
-  h("ol", {}, h("li", {}, "Пишемо побажання й кидаємо в шапку"), h("li", {}, "Опівночі шапка роздає їх навмання"), h("li", {}, "Дивимося, кому що дісталося")),
-];
+const steps = () => h("ol", {}, h("li", {}, "Пишемо побажання й кидаємо в шапку"), h("li", {}, "Опівночі шапка роздає їх навмання"), h("li", {}, "Дивимося, кому що дісталося"));
+/** Вітання для друга, який відкрив посилання. */
+const intro = (title, lead) => [h("h1", { textContent: title }), h("p", { className: "lead", textContent: lead }), steps()];
 function showHome() {
   welcome(true);
-  note(h("div", { className: "stack" }, ...intro("Шапка побажань", "Новорічна гра для друзів у різних містах. Комусь випаде «Купиш машину», а комусь «Полисієш\u00a0:)»"), button("Почати гру", startGame, "main")));
+  note(h("div", { className: "stack" }, h("h1", { textContent: "Капелюх побажань:" }), steps(), button("Почати гру", startGame, "main")));
 }
 /** Стіл накривається одразу, без форми: найближчий Новий рік о 00:00 за часом організатора.
  *  Для репетиції час задають в адресі: ?at=2026-12-29T20:00 */

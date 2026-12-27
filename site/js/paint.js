@@ -42,11 +42,6 @@ export function ink(p, w = 2, closed = true, c = INK, alpha = 0.95) {
   }
   g.restore();
 }
-export function dab(x, y, rx, ry, rot, c, a) {
-  g.save(); g.translate(x, y); g.rotate(rot); g.globalAlpha = a; g.fillStyle = c; g.beginPath();
-  for (let i = 0; i < 14; i++) { const t = (i / 14) * 6.283, k = 0.78 + R() * 0.32; g.lineTo(Math.cos(t) * rx * k, Math.sin(t) * ry * k); }
-  g.fill(); g.restore();
-}
 /** Рівна заливка; inside малює візерунок, обрізаний по контуру. */
 export function water(p, c, { inside } = {}) { g.save(); trace(p); g.closePath(); g.clip(); g.fillStyle = c; g.fill(); inside?.(); g.restore(); }
 export function shape(p, c, o) { water(p, c, o); ink(p, 2); }
@@ -188,39 +183,38 @@ export function drawTable(W, H, front) {
   if (W > 700) { mug(W / 2 - 280, 640, 32, "#ffab0a"); mandarin(W / 2 + 270, 640, 15); mandarin(W / 2 + 298, 652, 14); }
 }
 
-/* ---------- Перша сторінка: лапки тягнуться до шапки ---------- */
-/** Лапка, що дивиться вгору: кінчики пальців біля (x, 0), рука тягнеться вниз на length. */
-export function drawArm(c, x, length) {
-  const M = (q) => q.map(([a, b]) => [x + a, b]), side = [[-31, 26], [-30, 48], [-24, 70], [-26, 110], [-34, 240], [-44, length]];
-  const toes = [[-27, 13], [-19, 8], [-14.5, 14], [-11, 3], [-4, 0], [0, 9], [4, 0], [11, 3], [14.5, 14], [19, 8], [27, 13]];
-  const arm = spl(M([...side.slice().reverse(), ...toes, ...side.map(([a, b]) => [-a, b])]), true, 8);
-  water(arm, c.col, { inside() {
-    if (c.spot) for (const [a, b, r] of [[-24, 150, 24], [26, 215, 28], [-18, 300, 30], [22, 390, 30], [-24, 480, 34], [20, 580, 34]]) if (b < length) dab(x + a, b, r, r * 1.35, 0.3, c.spot, 0.95);
-    if (c.stripe) for (let b = 120; b < length; b += 52) { flat(spl(M([[-60, b - 11], [-8, b - 3], [2, b + 3], [-8, b + 8], [-60, b + 13]])), c.stripe); flat(spl(M([[60, b + 15], [10, b + 23], [0, b + 28], [10, b + 33], [60, b + 39]])), c.stripe); }
-    if (c.sock) { const q = spl(M([[-60, -20], [60, -20], [60, 92], [24, 84], [6, 98], [-14, 86], [-60, 96]])); flat(q, c.sock); water(q, c.sock); }
-    for (let i = 0; i < 26; i++) { const k = R() < 0.5 ? -1 : 1, b = 90 + R() * (length - 90); curve(M([[k * 34, b], [k * (27 + R() * 5), b - 12 - R() * 10]]), 0.8); }
-  } });
-  ink(arm, 2.6);
+/* ---------- Перша сторінка: великі лапи тягнуться до шапки ---------- */
+const LINE = "#2f2f31", PAD = "#f2b9b4", BOLD = 5;
+const TOES = "C-42,100 -57,80 -55,54 C-54,35 -41,25 -28,29 C-29,8 -5,1 1,16 C6,1 31,7 30,28 C43,24 56,35 55,54 C57,80 43,100 44,122";
+export const ARM_WIDTH = 220, ARM_TOP = 22;
+/** Лапа, що дивиться вгору: кінчики пальців біля (0, 0), рука тягнеться вниз на length. */
+export function drawArm(c, length) {
+  const arm = `M-104,${length} L-60,300 L-44,122 ${TOES} L60,300 L104,${length}Z`;
+  if (c.claws) for (const [x, y, a] of [[-46, 32, -0.45], [-15, 9, -0.12], [17, 8, 0.12], [47, 31, 0.45]]) { g.save(); g.translate(x, y); g.rotate(a); P("M-6,8 Q-4,-6 1,-12 Q6,-4 7,8Z", "#ffffff", LINE, 3); g.restore(); }
+  P(arm, c.col);
+  g.save(); g.clip(paths.get(arm));
+  if (c.sock) P("M-90,-20 H90 V104 Q66,82 46,100 Q28,120 8,100 Q-10,84 -28,104 Q-50,126 -90,106Z", c.sock);
+  if (c.spots) for (let y = 122, k = 1; y < length; y += 92, k = -k) { g.save(); g.translate(k * (36 + y / 14), y); g.scale(k, 1); P("M44,-44 C10,-46 -34,-24 -30,6 C-26,34 6,30 44,46Z", c.spots); g.restore(); }
+  if (c.stripes) for (let y = 142, k = 1; y < length; y += 62, k = -k) { g.save(); g.translate(0, y); g.scale(k, 1); P("M-120,-20 C-50,-24 6,-22 16,0 C20,20 -40,22 -120,20Z", c.stripes); g.restore(); }
+  g.restore();
+  P(arm, null, LINE, BOLD);
   if (c.palm) {
-    shape(spl(M([[-15, 40], [-7, 32], [0, 35], [7, 32], [15, 40], [13, 52], [0, 49], [-13, 52]])), "#ef9d95");
-    for (const [a, b] of [[-20, 23], [-7.5, 17], [7.5, 17], [20, 23]]) shape(spl(el(x + a, b, 4.8, 6, 9)), "#ef9d95");
-  } else for (const a of [-14.5, 0, 14.5]) curve(M([[a, a ? 14 : 9], [a * 0.94, a ? 24 : 21]]), 2.2);
+    P("M-25,86 C-29,68 -13,58 1,62 C15,56 30,68 27,86 C24,101 11,95 1,93 C-9,97 -22,101 -25,86Z", PAD, LINE, 4);
+    for (const [x, y, a] of [[-40, 53, -0.3], [-14, 35, -0.1], [16, 35, 0.1], [41, 53, 0.3]]) { g.save(); g.translate(x, y); g.rotate(a); P("M-8,0 C-8,-13 8,-13 8,0 C8,12 -8,12 -8,0Z", PAD, LINE, 3.6); g.restore(); }
+  } else P("M-28,29 Q-27,43 -20,51 M1,16 V42 M30,28 Q29,42 22,50", null, LINE, 4);
 }
 export function drawHatTop(x, y, r) {
-  shadow(x + 5, y + 10, r * 1.06, r * 1.04);
-  shape(spl(el(x, y, r, r * 0.95, 16).map(([a, b]) => [a + J(1.6), b + J(1.6)])), "#8a6a45");
-  shape(el(x, y, r * 0.69, r * 0.65, 50), "#d9282a");
-  const hole = el(x, y, r * 0.6, r * 0.56, 50);
-  shape(hole, "#2b1d18");
-  g.save(); trace(hole); g.clip();
-  for (let i = 0; i < 13; i++) drawSlip(x + J(0.38) * r, y + J(0.34) * r, r * 0.15, R() * 3, 0.95);
+  shadow(x + 5, y + 9, r * 1.03, r);
+  const ring = (k, c) => { const q = el(x, y, r * k, r * k * 0.96, 70); flat(q, c); g.save(); trace(q); g.closePath(); g.strokeStyle = LINE; g.lineWidth = BOLD; g.stroke(); g.restore(); };
+  ring(1, "#8b6a52"); ring(0.7, "#d9282a"); ring(0.6, "#3a2a24");
+  g.save(); trace(el(x, y, r * 0.57, r * 0.55, 50)); g.clip();
+  for (let i = 0; i < 9; i++) bigSlip(x + J(0.34) * r, y + J(0.3) * r, r * 0.17, R() * 3);
   g.restore();
 }
-export function drawBoard(W, H) {
-  g.fillStyle = "#e4c98f"; g.fillRect(0, 0, W, H);
-  for (let x = (W / 2) % 74; x < W; x += 74) ink(spl(Array.from({ length: 10 }, (_, i) => [x + J(1.6), (i * H) / 9]), false), 1.4, false, "#a56c28", 0.55);
-}
+export function bigSlip(x, y, w, a) { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.rect(-w, -w * 0.75, w * 2, w * 1.5); g.fillStyle = "#fff3c4"; g.fill(); g.strokeStyle = LINE; g.lineWidth = 3; g.lineJoin = "round"; g.stroke(); g.restore(); }
+export function drawBoard(W, H) { g.fillStyle = "#f6e9e7"; g.fillRect(0, 0, W, H); }
+// Порядок важливий: хто нижче в списку, той лежить зверху.
 export const ARMS = [
-  { angle: 2, reach: 72, col: CREAM, spot: BROWN }, { angle: 53, reach: 88, col: GREY, palm: 1, slip: 1 }, { angle: 103, reach: 74, col: BROWN, sock: CREAM }, { angle: 152, reach: 90, col: ORANGE, stripe: INK },
-  { angle: 207, reach: 74, col: PEACH, slip: 1, spot: "#c79a55" }, { angle: 258, reach: 90, col: ORANGE, palm: 1 }, { angle: 309, reach: 76, col: TAN, stripe: INK, slip: 1 },
+  { angle: 62, reach: 70, col: "#f7f6f3", palm: 1 }, { angle: 5, reach: 62, col: "#f7f6f3", spots: "#ef8f5c", slip: 1 }, { angle: 243, reach: 66, col: "#8b8d8b", spots: "#f7f6f3" },
+  { angle: 120, reach: 64, col: "#4d4f4e", sock: "#f7f6f3", slip: 1 }, { angle: 303, reach: 72, col: "#d9d2c2", spots: "#a07660", palm: 1, claws: 1 }, { angle: 181, reach: 66, col: "#f2a02a", stripes: "#f7c761", claws: 1, slip: 1 },
 ];

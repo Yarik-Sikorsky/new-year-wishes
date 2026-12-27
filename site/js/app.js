@@ -1,9 +1,11 @@
+// Хід гри: створити стіл, сісти, написати, опівночі тягнути по черзі.
 import { firebaseConfig } from "./config.js";
 import { distribute, revealOrder } from "./distribute.js";
+import { createScene } from "./scene.js";
 
 const $ = (id) => document.getElementById(id);
-const app = $("app");
-const SLIDE_MS = 4500;
+const SLIDE_MS = 5500;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Створює елемент. Текст користувачів іде лише як текст, ніколи як HTML.
 function h(tag, props = {}, ...children) {
@@ -11,8 +13,9 @@ function h(tag, props = {}, ...children) {
   el.append(...children.flat().filter((c) => c != null));
   return el;
 }
-const hat = () => $("hat").content.cloneNode(true);
-const button = (text, onclick, className = "") => h("button", { type: "button", textContent: text, onclick, className });
+const button = (textContent, onclick, className = "") => h("button", { type: "button", textContent, onclick, className });
+const note = (...children) => { $("note").replaceChildren(...children); $("note").hidden = !children.length; };
+const nav = (left = [], right = []) => { $("left").replaceChildren(...left); $("right").replaceChildren(...right); };
 
 let toastTimer;
 function toast(text) {
@@ -22,151 +25,142 @@ function toast(text) {
 }
 function explain(e) {
   console.error(e);
-  toast(e?.code === "permission-denied"
-    ? "Не вдалося: можливо, розподіл уже відбувся. Оновіть сторінку."
-    : "Не вдалося. Перевірте інтернет і спробуйте ще раз.");
+  toast(e?.code === "permission-denied" ? "Не вдалося: можливо, розподіл уже відбувся. Оновіть сторінку." : "Не вдалося. Перевірте інтернет і спробуйте ще раз.");
 }
 // На час запиту блокує кнопку, щоб подвійний дотик не створив дві картки.
 const submit = (form, action) => (form.onsubmit = async (e) => {
   e.preventDefault();
   const b = form.querySelector("[type=submit]");
+  if (b.disabled) return;
   b.disabled = true;
   try { await action(); } catch (err) { explain(err); } finally { b.disabled = false; }
 });
 
-const when = (ms) => new Date(ms).toLocaleString("uk-UA", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
-const plural = (n, one, few, many) =>
-  n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many;
-const slip = (card, ...extra) =>
-  h("article", { className: "paper" }, h("p", { textContent: card.text }), card.signature ? h("small", { textContent: "Від: " + card.signature }) : null, ...extra);
+let opener;
+function panel(title, ...children) {
+  if ($("panel").hidden) opener = document.activeElement;
+  $("ptitle").textContent = title; $("pbody").replaceChildren(...children); $("panel").hidden = false; $("panel").scrollTop = 0; $("ptitle").focus();
+}
+function closePanel() { $("panel").hidden = true; if (opener?.isConnected) opener.focus(); }
+$("pclose").onclick = closePanel;
+addEventListener("keydown", (e) => { if (e.key === "Escape") closePanel(); });
+// Клавіатура телефона не має закривати листочок.
+visualViewport?.addEventListener("resize", () => document.documentElement.style.setProperty("--kb", `${Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop)}px`));
 
+const when = (ms) => new Date(ms).toLocaleString("uk-UA", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+const slip = (card, ...extra) => h("article", { className: "slip" }, h("p", { textContent: card.text }), card.signature ? h("small", { textContent: "Підпис: " + card.signature }) : null, ...extra);
+
+const scene = createScene($("scene"));
 let store, me;
 let cleanup = []; // таймери та підписки поточного екрана
-const leave = () => { cleanup.forEach((f) => f()); cleanup = []; };
+const leave = () => { cleanup.forEach((f) => f()); cleanup = []; $("panel").hidden = true; $("clock").textContent = ""; note(); nav(); scene.calmDown(); scene.night(false); };
 
-/* ---------- 1. Створення кімнати ---------- */
+/* ---------- 1. Створення столу ---------- */
 function showHome() {
-  const d = new Date(new Date().getFullYear() + 1, 0, 1);
-  const title = h("input", { id: "title", required: true, maxLength: 60, value: `Новий рік ${d.getFullYear()}` });
-  const date = h("input", { id: "date", type: "datetime-local", required: true, value: `${d.getFullYear()}-01-01T00:00` });
-  const form = h("form", { className: "stackup" },
-    h("label", {}, "Назва свята", title),
-    h("label", {}, "Коли розподілити побажання", date),
-    h("button", { type: "submit", className: "main", textContent: "Створити шапку" }),
-    h("p", { className: "hint", textContent: "Дату потім не змінити. Для проби створіть окрему шапку на кілька хвилин уперед." }));
+  $("title").textContent = "Шапка побажань";
+  scene.setPeople(["Рудик", "Мурчик", "Сніжок", "Хмарка", "Перчик"].map((name) => ({ id: name, name })));
+  scene.setCount(8);
+  const y = new Date().getFullYear() + 1;
+  const title = h("input", { id: "title-in", required: true, maxLength: 60, value: `Новий рік ${y}` });
+  const date = h("input", { id: "date", type: "datetime-local", required: true, value: `${y}-01-01T00:00` });
+  const form = h("form", {}, h("label", {}, "Що святкуємо", title), h("label", {}, "Коли тягнемо (змінити не можна)", date),
+    h("button", { type: "submit", className: "main", textContent: "Накрити стіл" }));
   submit(form, async () => {
     const drawAt = new Date(date.value).getTime();
     if (!title.value.trim()) return toast("Напишіть назву свята.");
     if (!(drawAt > store.now())) return toast("Оберіть час у майбутньому.");
     location.hash = await store.createRoom({ title: title.value.trim(), drawAt });
   });
-  app.replaceChildren(h("section", { className: "two" },
-    h("div", { className: "stackup" }, h("h1", { textContent: "Шапка побажань" }),
-      h("p", { textContent: "Друзі пишуть побажання, коли зручно. У призначений час листочки випадково розлітаються між усіма." }), form),
-    h("div", {}, hat())));
+  note(form);
 }
 
-/* ---------- 2. Кімната до розподілу ---------- */
+/* ---------- 2. За столом до розподілу ---------- */
 function showRoom(room) {
   let people = [], cards = [], editing = null, wasIn = null;
   const mine = () => people.find((p) => p.id === me);
+  $("title").textContent = room.title;
 
-  const digits = [["днів"], ["годин"], ["хвилин"], ["секунд"]].map(([l]) => [h("b"), h("span", { textContent: l })]);
-  const clock = h("div", { className: "clock", role: "timer" }, digits.map((d) => h("div", {}, ...d)));
   const tick = () => {
     const s = Math.ceil((room.drawAt - store.now()) / 1000);
     if (s <= 0) return showDraw(room);
-    [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60]
-      .forEach((n, i) => (digits[i][0].textContent = String(n).padStart(2, "0")));
+    const p = (n) => String(n).padStart(2, "0"), d = Math.floor(s / 86400);
+    $("clock").textContent = `${d ? d + " дн " : ""}${p(Math.floor(s / 3600) % 24)}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`;
   };
 
-  const copy = button("Скопіювати посилання для друзів", async () => {
-    try { await navigator.clipboard.writeText(location.href); toast("Посилання скопійовано."); }
-    catch { toast("Скопіюйте адресу з рядка браузера."); }
-  });
-
-  // Вхід
-  const name = h("input", { id: "name", required: true, maxLength: 30, autocomplete: "given-name", placeholder: "Наприклад, Оля К." });
-  const joinForm = h("form", { className: "stackup" }, h("h2", { textContent: "Як вас звати?" }), name,
-    h("button", { type: "submit", className: "main", textContent: "Приєднатися" }),
-    h("p", { className: "hint", textContent: "Надалі заходьте з цього ж браузера: так гра вас упізнає. Не використовуйте режим інкогніто." }));
+  // Сісти за стіл
+  const name = h("input", { id: "name", required: true, maxLength: 30, autocomplete: "given-name", ariaLabel: "Ваше ім'я", placeholder: "Наприклад, Оля К." });
+  const joinForm = h("form", {}, h("h2", { textContent: "Як вас звати?" }), name,
+    h("div", { className: "row" }, h("span", { className: "hint", textContent: "Заходьте завжди з цього браузера", style: "flex:1" }), h("button", { type: "submit", className: "main", textContent: "Сісти за стіл" })));
   submit(joinForm, async () => {
     const n = name.value.trim();
     if (!n) return toast("Напишіть ім'я.");
-    if (people.some((p) => p.id !== me && p.name.toLowerCase() === n.toLowerCase()))
-      return toast("Таке ім'я вже є. Додайте першу літеру прізвища.");
+    if (people.some((p) => p.id !== me && p.name.toLowerCase() === n.toLowerCase())) return toast("Таке ім'я вже є. Додайте першу літеру прізвища.");
     await store.join(room.id, n);
   });
 
-  // Картка
+  // Листочок
   const text = h("textarea", { id: "text", required: true, maxLength: 200, placeholder: "У новому році ти…", ariaLabel: "Текст побажання" });
   const sign = h("input", { id: "sign", type: "checkbox" });
   const save = h("button", { type: "submit", className: "main" });
   const cancel = button("Скасувати", () => edit(null));
-  const cardForm = h("form", { className: "paper stackup" }, text, h("label", { className: "check" }, sign, "Підписати моїм ім'ям"), h("div", { className: "row" }, save, cancel));
+  const cardForm = h("form", {}, text, h("div", { className: "row" }, h("label", { className: "check" }, sign, "Підписати"), cancel, save));
   function edit(card) {
     editing = card;
-    text.value = card?.text ?? "";
-    sign.checked = Boolean(card?.signature);
-    save.textContent = card ? "Зберегти зміни" : "Кинути в шапку";
+    text.value = card?.text ?? ""; sign.checked = Boolean(card?.signature);
+    save.textContent = card ? "Зберегти" : "Кинути в шапку";
     cancel.hidden = !card;
-    if (card) text.focus();
   }
   submit(cardForm, async () => {
     if (!text.value.trim()) return toast("Листочок порожній.");
     const was = editing;
     await store.saveCard(room.id, { id: was?.id, text: text.value.trim(), signature: sign.checked ? mine().name : null });
     edit(null);
-    toast(was ? "Зміни збережено." : "Листочок у шапці!");
+    text.blur();
+    if (was) return toast("Зміни збережено.");
+    await scene.throwIn();
+    toast("Листочок у шапці!");
   });
 
-  const cardsTitle = h("h2"), list = h("div", { className: "slips" });
-  const write = h("section", { className: "stackup" }, h("h2", { textContent: "Нове побажання" }),
-    h("p", { className: "hint", textContent: "Пишіть так, щоб пасувало будь-кому: кому дістанеться, вирішить випадок." }), cardForm, cardsTitle, list);
-  const peopleTitle = h("h2"), names = h("ul", { className: "names" });
-  const left = h("div", {}, h("p", { className: "wait", textContent: "Завантажуємо…" }));
-
-  function drawPeople() {
-    peopleTitle.textContent = `Хто грає: ${people.length}`;
-    names.replaceChildren(...people.map((p) => h("li", {}, p.id === me ? `${p.name} (ви)` : p.name,
-      room.ownerId === me && p.id !== me ? removeButton(p) : null)));
-    const isIn = Boolean(mine());
-    if (isIn !== wasIn) left.replaceChildren((wasIn = isIn) ? write : joinForm);
+  let open = null; // який список відкрито, щоб оновлювати його наживо
+  function showMine() {
+    open = showMine;
+    panel("Мої листочки", cards.length ? h("div", { className: "slips" }, cards.map((c) => slip(c, h("div", { className: "row" },
+      button("Змінити", () => { edit(c); closePanel(); text.focus(); }),
+      button("Видалити", async () => { try { await store.deleteCard(room.id, c.id); if (editing?.id === c.id) edit(null); toast("Листочок видалено."); } catch (e) { explain(e); } })))))
+      : h("p", { textContent: "Ви ще нічого не написали." }));
   }
+  function showPeople() {
+    open = showPeople;
+    panel(`За столом: ${people.length}`,
+      h("div", { className: "stack" }, h("p", { textContent: `Листочки тягнемо ${when(room.drawAt)} за вашим часом. До того сайт не показує чужих листочків нікому, навіть організатору. Власний листочок вам не дістанеться.` }), invite()),
+      h("ul", { className: "people" }, people.map((p) => h("li", {}, p.id === me ? `${p.name} (ви)` : p.name, room.ownerId === me && p.id !== me ? removeButton(p) : null))));
+  }
+  const invite = () => button("Скопіювати посилання для друзів", async () => {
+    try { await navigator.clipboard.writeText(location.href); toast("Посилання скопійовано."); } catch { toast("Скопіюйте адресу з рядка браузера."); }
+  }, "main");
   function removeButton(p) {
-    const b = button("×", () => {
-      if (!b.armed) { // другий дотик підтверджує
-        b.armed = true;
-        toast(`Натисніть × ще раз, щоб прибрати: ${p.name}`);
-        return setTimeout(() => (b.armed = false), 4000);
-      }
+    const b = button("Прибрати", () => {
+      if (!b.armed) { b.armed = true; b.textContent = "Точно прибрати?"; return setTimeout(() => { b.armed = false; b.textContent = "Прибрати"; }, 4000); }
       store.removeParticipant(room.id, p.id).catch(explain);
     });
-    b.ariaLabel = `Прибрати: ${p.name}`;
     return b;
   }
-  function drawCards() {
-    const n = cards.length;
-    cardsTitle.textContent = n ? `Ви написали ${n} ${plural(n, "побажання", "побажання", "побажань")}` : "Тут з'являться ваші листочки";
-    list.replaceChildren(...cards.map((c) => slip(c, h("div", { className: "row" },
-      button("Змінити", () => edit(c)),
-      button("Видалити", async () => {
-        try { await store.deleteCard(room.id, c.id); if (editing?.id === c.id) edit(null); toast("Листочок видалено."); } catch (e) { explain(e); }
-      })))));
-  }
 
+  function update() {
+    const isIn = Boolean(mine());
+    scene.setPeople(people.filter((p) => p.id !== me));
+    // Чужих листочків не видно, тому в шапці показуємо по одному за кожного друга і свої.
+    scene.setCount(people.filter((p) => p.id !== me).length + cards.length);
+    if (isIn !== wasIn) { note((wasIn = isIn) ? cardForm : joinForm); }
+    nav(isIn ? [button(`Мої: ${cards.length}`, showMine)] : [],
+      [button(`За столом: ${people.length}`, showPeople), store.demo ? button("Демо: до 00:00", () => store.fastForward(room.drawAt)) : null].filter(Boolean));
+    if (!$("panel").hidden) open?.();
+  }
   edit(null);
-  app.replaceChildren(
-    h("section", { className: "two" },
-      h("div", { className: "stackup" }, h("h1", { textContent: room.title }),
-        h("p", { textContent: `Розподіл: ${when(room.drawAt)} за вашим часом` }), clock, h("div", { className: "row" }, copy)),
-      h("div", {}, hat())),
-    h("section", { className: "two top" }, left, h("div", { className: "stackup" }, peopleTitle, names,
-      h("p", { className: "hint", textContent: "До розподілу сайт не показує чужі листочки нікому, навіть організатору. Власний листочок вам не дістанеться." }))));
   // Після розподілу підписки вже не потрібні, тож помилки в той момент ігноруємо.
   const fail = (e) => { if (store.now() < room.drawAt) explain(e); };
-  cleanup.push(store.watchParticipants(room.id, (v) => { people = v; drawPeople(); }, fail));
-  cleanup.push(store.watchMyCards(room.id, (v) => { cards = v; drawCards(); }, fail));
+  cleanup.push(store.watchParticipants(room.id, (v) => { people = v; update(); }, fail));
+  cleanup.push(store.watchMyCards(room.id, (v) => { cards = v; if (wasIn !== null) update(); }, fail));
   const timer = setInterval(tick, 500);
   cleanup.push(() => clearInterval(timer));
   tick();
@@ -175,57 +169,68 @@ function showRoom(room) {
 /* ---------- 3. Розподіл і показ ---------- */
 async function showDraw(room) {
   leave();
-  toast("");
-  $("forward").hidden = true;
+  $("title").textContent = room.title;
   let alive = true;
-  cleanup.push(() => (alive = false));
-  app.replaceChildren(h("section", { className: "stage" }, h("div", {}, hat()), h("h1", { textContent: "Перемішуємо листочки…" })));
+  cleanup.push(() => { alive = false; $("big").className = ""; });
+  scene.night(true);
+  $("big").textContent = "00:00"; $("big").className = "on";
+  const pause = wait(1800);
   let data;
   while (alive && !data) {
     // Годинник телефона може поспішати: тоді сервер відмовляє, і ми пробуємо знову.
-    try { data = await store.getDraw(room.id); }
-    catch (e) { console.warn(e); await new Promise((r) => setTimeout(r, 2500)); }
+    try { data = await store.getDraw(room.id); } catch (e) { console.warn(e); await wait(2500); }
   }
+  await pause;
   if (!alive) return;
-  const hands = distribute(data.participants, data.cards, room.id);
-  const steps = revealOrder(hands);
-  if (steps.length) play(room, hands, steps);
-  else showBoard(room, hands, steps);
+  const hands = distribute(data.participants, data.cards, room.id), steps = revealOrder(hands);
+  scene.setPeople(data.participants.filter((p) => p.id !== me));
+  if (steps.length) play(room, hands, steps); else showBoard(room, hands, steps);
 }
 
-function play(room, hands, steps) {
+async function play(room, hands, steps) {
   leave();
-  let i = 0, timer, paused = false;
-  const who = h("h1"), count = h("p", { className: "hint" }), place = h("div", { style: "width:100%;display:grid;justify-items:center", ariaLive: "polite" });
-  const fill = h("i");
-  const schedule = () => { clearTimeout(timer); if (!paused) timer = setTimeout(next, SLIDE_MS); };
-  const next = () => { if (++i >= steps.length) showBoard(room, hands, steps); else show(); };
-  const pause = button("Пауза", () => { paused = !paused; pause.textContent = paused ? "Продовжити" : "Пауза"; schedule(); });
-  function show() {
-    const { participant, card } = steps[i];
-    who.textContent = participant.id === me ? `${participant.name}, це вам!` : `Тягне ${participant.name}`;
-    place.replaceChildren(slip(card));
-    count.textContent = `Листочок ${i + 1} із ${steps.length}`;
-    fill.style.width = `${((i + 1) / steps.length) * 100}%`;
-    schedule();
+  $("title").textContent = room.title;
+  let alive = true, go = () => {}, timer = null;
+  cleanup.push(() => { alive = false; clearTimeout(timer); go(); });
+  const all = () => showBoard(room, hands, steps);
+  scene.setCount(steps.length);
+  nav([], [button("Показати все", all)]);
+  await scene.rattle();
+  for (let i = 0; i < steps.length && alive; i++) {
+    const { participant: p, card } = steps[i];
+    note();
+    scene.setCount(steps.length - i - 1);
+    await scene.deal(p.id);
+    if (!alive) return;
+    const next = new Promise((r) => (go = r));
+    timer = setTimeout(go, SLIDE_MS);
+    const react = setTimeout(() => alive && scene.react(p.id, card.id), 1600);
+    const hold = button("Пауза", () => {
+      if (timer) { clearTimeout(timer); timer = null; hold.textContent = "Продовжити"; } else { timer = setTimeout(go, 1200); hold.textContent = "Пауза"; }
+    });
+    note(h("div", { className: "stack", ariaLive: "polite" },
+      h("p", { className: "who", textContent: p.id === me ? `${p.name}, це вам!` : `${p.name} витягує:` }), h("p", { className: "wish", textContent: card.text }),
+      h("p", { className: "from", textContent: card.signature ? "Підпис: " + card.signature : "Без підпису" })),
+      h("div", { className: "row", style: "margin-top:8px" }, hold, h("span", { className: "hint", textContent: `${i + 1} із ${steps.length}` }), button(i + 1 < steps.length ? "Далі" : "Завершити", () => go(), "main")));
+    $("note").classList.remove("pop"); void $("note").offsetWidth; $("note").classList.add("pop");
+    await next;
+    clearTimeout(timer); clearTimeout(react);
   }
-  cleanup.push(() => clearTimeout(timer));
-  app.replaceChildren(h("section", { className: "stage" }, who, h("div", {}, hat()), place, h("div", { className: "bar" }, fill), count,
-    h("div", { className: "row", style: "justify-content:center" }, button("Далі", next, "main"), pause,
-      button("Пропустити, показати все", () => showBoard(room, hands, steps)))));
-  show();
+  if (alive) all();
 }
 
 function showBoard(room, hands, steps) {
   leave();
-  const sorted = [...hands].sort((a, b) => (b.participant.id === me) - (a.participant.id === me));
-  app.replaceChildren(
-    h("section", { className: "stackup", style: "margin-bottom:32px" }, h("h1", { textContent: "Кому що дісталося" }), h("p", { textContent: room.title }),
-      steps.length ? h("div", { className: "row" }, button("Подивитися показ ще раз", () => play(room, hands, steps))) : h("p", { textContent: "Шапка виявилася порожньою: ніхто не встиг написати побажання." })),
-    ...sorted.map(({ participant: p, cards }) => h("section", { className: "person" + (p.id === me ? " me" : "") },
-      h("h2", { textContent: p.id === me ? `${p.name}, ваше` : p.name }),
-      cards.length ? h("div", { className: "slips" }, cards.map((c) => slip(c))) : h("p", { textContent: "Листочків цього разу не вистачило." }))));
-  scrollTo(0, 0);
+  $("title").textContent = room.title;
+  scene.setCount(0);
+  const board = () => {
+    const sorted = [...hands].sort((a, b) => (b.participant.id === me) - (a.participant.id === me));
+    panel("Кому що дісталося", ...(steps.length ? [] : [h("p", { textContent: "Шапка виявилася порожньою: ніхто не встиг написати побажання." })]),
+      ...sorted.map(({ participant: p, cards }) => h("section", { className: p.id === me ? "me" : "" }, h("h3", { textContent: p.id === me ? `${p.name}, це ваше` : p.name }),
+        cards.length ? h("div", { className: "slips" }, cards.map((c) => slip(c))) : h("p", { textContent: "Листочків цього разу не вистачило." }))));
+  };
+  note(h("div", { className: "stack" }, button("Кому що дісталося", board, "main"), ...(steps.length ? [button("Подивитися ще раз", () => play(room, hands, steps))] : [])));
+  board();
 }
 
 /* ---------- Запуск ---------- */
@@ -234,25 +239,15 @@ async function route() {
   const mineVisit = ++visit;
   leave();
   const id = location.hash.slice(1);
-  $("demo").hidden = !store.demo;
-  $("forward").hidden = true;
   if (!id) return showHome();
   const room = /^[\w-]+$/.test(id) ? await store.getRoom(id) : null;
   if (mineVisit !== visit) return; // уже відкрили інший екран
-  if (!room) {
-    return app.replaceChildren(h("section", { className: "stage" }, h("h1", { textContent: "Такої шапки немає" }),
-      h("p", { textContent: "Перевірте, чи посилання скопійоване повністю." }), button("Створити нову", () => (location.hash = ""), "main")));
-  }
-  if (store.demo) {
-    $("forward").hidden = false;
-    $("forward").onclick = () => store.fastForward(room.drawAt);
-  }
+  if (!room) return note(h("div", { className: "stack" }, h("h2", { textContent: "Такого столу немає" }), h("p", { textContent: "Перевірте, чи посилання скопійоване повністю." }), button("Накрити новий", () => (location.hash = ""), "main")));
   if (store.now() >= room.drawAt) showDraw(room); else showRoom(room);
 }
 const crash = (e) => {
   console.error(e);
-  app.replaceChildren(h("section", { className: "stage" }, h("h1", { textContent: "Не вдалося відкрити" }),
-    h("p", { textContent: "Перевірте інтернет і оновіть сторінку." }), button("Оновити", () => location.reload(), "main")));
+  note(h("div", { className: "stack" }, h("h2", { textContent: "Не вдалося відкрити" }), h("p", { textContent: "Перевірте інтернет і оновіть сторінку." }), button("Оновити", () => location.reload(), "main")));
 };
 try {
   const { createStore } = await import(firebaseConfig ? "./store-firebase.js" : "./store-demo.js");

@@ -9,7 +9,8 @@ const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascrip
 const server = createServer(async (q, r) => {
   try {
     const p = new URL(q.url, "http://x").pathname.replace(/\/$/, "/index.html");
-    const body = await readFile("site" + p);
+    // Тест завжди в демо-режимі, щоб не писати у справжню базу
+    const body = p === "/js/config.js" ? "export const firebaseConfig = null;" : await readFile("site" + p);
     r.writeHead(200, { "content-type": types[extname(p)] }).end(body);
   } catch { r.writeHead(404).end(); }
 }).listen(8099);

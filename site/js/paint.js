@@ -128,7 +128,7 @@ export function drawPaw(c, x, y, s) { at(x, y, 0, () => { E(0, 0, 29, 22, c.bib 
 /* ---------- Кімната і стіл ---------- */
 export const SCALE = 0.359; // предмети намальовано у великих одиницях
 const FRAME = "#e2ddd4", PANE = "M-183,71 H183 V334 H-183Z";
-function drawWindow(x, y) {
+export function drawWindow(x, y) {
   at(x, y, 0, () => {
     P("M-203,52 H202 V340 H-203Z", FRAME, 8); P(PANE, "#26475a");
     inside(PANE, () => {
@@ -202,12 +202,12 @@ export function glow({ x, y, col }, power) {
 export const tableEdge = (W) => { const rx = Math.max(400, W * 0.72); return (x) => 830 - 330 * Math.sqrt(Math.max(0, 1 - ((x - W / 2) / rx) ** 2)); };
 function drawMug(x, y, c) { at(x, y, 0, () => { shade(4, 48, 56, 12); const h = "M42,-22 q34,-6 32,22 q-2,28 -34,24"; P(h, null, 23); P(h, null, 9, c); P("M-41,-40 L-38,34 Q0,56 38,34 L41,-40Z", c, 7.5); E(0, -40, 41, 12, c, 7); E(0, -38, 30, 7, "#4c3227"); }, SCALE); }
 function drawOrange(x, y) { at(x, y, 0, () => { shade(0, 32, 42, 10); E(0, 0, 40, 33, "#e88a2a", 7.5); P("M0,-30 Q6,-52 36,-52 Q32,-28 0,-30Z", "#4f8a3f", 6); }, SCALE); }
-export function drawTable(W, H, front) {
-  const rx = Math.max(400, W * 0.72), y = tableEdge(W), top = `M${W / 2 - rx},830 A${rx},330 0 0 1 ${W / 2 + rx},830 V${H + 20} H${W / 2 - rx}Z`;
-  P(top, "#946b4a");
-  inside(top, () => { const n = Math.ceil(W / 65); for (let i = -n; i <= n; i++) P(`M${W / 2 + i * 33},490 L${W / 2 + i * 88},${H + 10}`, null, 1.7, "#75523a"); });
+/** Де на краю столу лежить лапка кота: k ліва чи права. */
+export const pawAt = (W, c, k) => { const x = c.x + k * 52 * c.s + (W / 2 - c.x) * 0.06; return [x, tableEdge(W)(x) + 2]; };
+export function drawTable(W, H) {
+  const rx = Math.max(400, W * 0.72), top = `M${W / 2 - rx},830 A${rx},330 0 0 1 ${W / 2 + rx},830 V${H + 20} H${W / 2 - rx}Z`;
+  P(top, "#ffc93c");
   P(top, null, 2.9);
-  for (const c of front) for (const k of [-1, 1]) { const x = c.x + k * 52 * c.s + (W / 2 - c.x) * 0.06; drawPaw(c.look, x, y(x) + 2, c.s); }
   const m = W / 2; drawMug(m - 107, 553, "#227f7e"); drawMug(m + 109, 553, "#eeeae2"); drawOrange(m - 75, 585); drawOrange(m + 84, 584);
   if (W > 700) { drawMug(m - 290, 610, "#cb4a3b"); drawOrange(m + 280, 612); drawOrange(m + 306, 622); }
 }
@@ -253,3 +253,45 @@ export const ARMS = [
   { angle: 62, reach: 70, col: "#dd979e", palm: "#f6d3d0" }, { angle: 5, reach: 62, col: "#e9e5dd", cuff: "#cb4a3b", slip: 1 }, { angle: 243, reach: 66, col: "#6b4a65" },
   { angle: 120, reach: 64, col: "#28506a", slip: 1 }, { angle: 303, reach: 72, col: "#d8a034", palm: "#f3c6b8", claws: 1 }, { angle: 181, reach: 66, col: "#b99d7f", sock: MILK, claws: 1, slip: 1 },
 ];
+
+const BURST = ["#ffffff", "#ffc93c", "#ff6b57", "#7a5cff"];
+/** Пласкі салюти на тлі показу. */
+export function drawBursts(W, sec, calm, big = 1) {
+  for (let i = 0; i < (big > 1 ? 9 : 6); i++) {
+    const len = 2.4 + i * 0.31, n = Math.floor((sec + i * 1.3) / len), t = calm ? 0.45 : ((sec + i * 1.3) % len) / len, q = Math.abs(Math.sin((n + 1) * 91.7 + i * 47.3));
+    const x = W * (0.08 + 0.84 * ((q * 7.13) % 1)), y = (big > 1 ? 110 : 215) + (big > 1 ? 330 : 190) * ((q * 13.7) % 1), r = 46 * big * (1 - (1 - t) ** 3), w = 5 * big * (1 - t);
+    if (w < 0.3) continue;
+    g.strokeStyle = BURST[(n + i) % 4]; g.lineCap = "round"; g.lineWidth = w;
+    for (let j = 0; j < 8; j++) { const a = (j * Math.PI) / 4 + i, c = Math.cos(a), d = Math.sin(a); g.beginPath(); g.moveTo(x + c * r * 0.5, y + d * r * 0.5); g.lineTo(x + c * r, y + d * r); g.stroke(); }
+  }
+}
+
+/* ---------- Ніч в Україні: за вікном збивають шахеди ---------- */
+export const ALARM = { hit: 3.1, calm: 5.2, end: 9 }; // секунди: влучання, видих, кінець
+const DRONE = "M-30,14 L0,-34 L30,14 L10,9 L0,17 L-10,9Z";
+/** Вікно під час тривоги: прожектори шукають, ціль падає. Без звуку й різких спалахів. */
+export function drawAlarm(x, y, t, side) {
+  at(x, y, 0, () => {
+    g.beginPath(); for (const [a, b, w, h] of [[-179, 75, 166, 122], [11, 75, 168, 122], [-179, 221, 166, 109], [11, 221, 168, 109]]) g.rect(a, b, w, h); g.clip();
+    const go = Math.min(t, ALARM.hit) / ALARM.hit, a = side * (-150 + 215 * go), b = 108 + 26 * go, fade = Math.max(0, Math.min(1, t * 2, (ALARM.calm + 1.6 - t) / 1.4));
+    for (const [base, sway] of [[-125, 0.9], [120, -0.7]]) {
+      const lock = Math.min(1, Math.max(0, (t - 1.1) / 1.2)), free = base + 120 * Math.sin(t * 1.5 * sway + base), aim = free + (a - free) * lock;
+      g.fillStyle = `rgba(255,246,205,${0.26 * fade})`; g.beginPath(); g.moveTo(base - 7, 340); g.lineTo(aim - 30, b - 46); g.lineTo(aim + 30, b - 46); g.lineTo(base + 7, 340); g.fill();
+    }
+    if (t > 1.7 && t < ALARM.hit) for (let i = 0; i < 7; i++) { const e = ((t * 1.9 + i / 7) % 1), px = 40 * side + (a - 40 * side) * e, py = 340 + (b - 340) * e; g.strokeStyle = "#ffd98a"; g.lineCap = "round"; g.lineWidth = 5; g.beginPath(); g.moveTo(px, py); g.lineTo(px + (a - 40 * side) * 0.05, py + (b - 340) * 0.05); g.stroke(); }
+    if (t < ALARM.hit) at(a, b, side * 1.35, () => P(DRONE, "#1a1c22", 3, "#8f98a3"));
+    else {
+      const e = t - ALARM.hit, r = 74 * (1 - Math.exp(-e * 3.4)), glow = Math.max(0, 1 - e / 1.7), smoke = Math.max(0, Math.min(1, e * 2, (4 - e) / 2.6));
+      for (const [sx, sy, sr] of [[-20, 0, 26], [16, -10, 32], [2, 14, 24], [34, 8, 20]]) E(a + sx * (1 + e * 0.25), b + sy - e * 9, sr * (0.7 + e * 0.16), sr * (0.6 + e * 0.14), `rgba(150,156,170,${0.42 * smoke})`);
+      const halo = g.createRadialGradient(a, b, 3, a, b, r * 1.9 + 1); halo.addColorStop(0, `rgba(255,214,120,${0.95 * glow})`); halo.addColorStop(0.4, `rgba(255,120,50,${0.6 * glow})`); halo.addColorStop(1, "rgba(255,90,40,0)"); g.fillStyle = halo; g.fillRect(-190, 60, 380, 290);
+      for (let i = 0; i < 7; i++) { const w = i * 0.9 + 0.3, sp = 46 + (i % 3) * 22; g.globalAlpha = Math.max(0, 1 - e / 2.1); E(a + Math.cos(w) * sp * e, b + Math.sin(w) * sp * 0.6 * e + 46 * e * e, 5, 5, i % 2 ? "#ffb14a" : "#ff7a3a"); }
+      g.globalAlpha = 1;
+    }
+  }, SCALE);
+}
+/** Лапа, що обіймає сусіда: dir куди тягнеться, reach як далеко, low на якій висоті. */
+export function drawHug(c, dir, reach, low) {
+  const d = `M${dir * 66},${low - 16} Q${Math.round(dir * reach * 0.55)},${low + 34} ${Math.round(dir * reach)},${low}`, col = c.bib ?? c.col;
+  const line = (w, s) => { g.strokeStyle = s; g.lineWidth = w; g.lineCap = "round"; g.lineJoin = "round"; g.stroke(new Path2D(d)); };
+  line(54, INK); line(39, c.col); at(Math.round(dir * reach), low, dir * -0.25, () => { E(0, 0, 30, 24, col, 7.5); P("M-8,6 v12 M8,6 v12", null, 4.5); });
+}

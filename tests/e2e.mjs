@@ -28,18 +28,19 @@ try {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${n}: ширше за екран`);
       await page.screenshot({ path: `shots/${n}-${width}.png`, fullPage: true });
     };
+    const slide = (n) => page.waitForFunction((t) => document.getElementById("title").textContent === t && !document.getElementById("note").hidden, { timeout: 15000 }, `${n} із 13`);
     const panelHas = (t) => page.waitForFunction((t) => document.getElementById("pbody").innerText.includes(t), { timeout: 5000 }, t);
     await page.goto("http://localhost:8099/", { waitUntil: "domcontentloaded" });
     await has("Капелюх побажань:"); await look("1-home"); await click("Почати гру");
-    await has("Зберіть свого котика"); await has("Ваше ім'я"); await has("1 січня о 00:00"); assert.equal(await page.$("input[type=datetime-local]"), null); await look("2-maker");
-    await click("Сісти за стіл"); await has("Напишіть ім'я.");
+    await has("Зберіть свого котика"); await has("Як тебе звати?"); await has("1 січня о 00:00"); assert.equal(await page.$("input[type=datetime-local]"), null); await look("2-maker");
+    await click("Сісти за стіл"); await has("Спершу напиши ім'я!");
     // Збираємо котика: кожна вкладка працює, вибране позначено
     const pick = async (tab, part) => { await click(tab); await page.locator(`button[aria-label="${part}"]`).click(); assert.equal(await page.$eval(`button[aria-label="${part}"]`, (b) => b.ariaPressed), "true"); };
     await pick("Фігура", "Пухкий"); await look("2b-size"); await pick("Колір", "Рожевий"); await pick("Колір", "Плями"); await look("2c-color"); await pick("Вуса", "Козацькі"); await pick("Шапка", "Віночок"); await pick("Очі", "В окулярах"); await look("2d-eyes");
     await page.type("#name", "Оля"); await click("Сісти за стіл"); await has("Таке ім'я вже є");
     await page.$eval("#name", (e) => (e.value = "")); await page.type("#name", "Ярик"); await click("Сісти за стіл"); await has("Друзі: 6"); await has("Ваше побажання"); await has("Ви за столом!");
     // Повертаємося змінити котика: ім'я й вибір на місці
-    await click("Мій котик"); await has("Готово"); assert.equal(await page.$eval("#name", (e) => e.value), "Ярик"); await click("Очі"); assert.equal(await page.$eval('button[aria-label="В окулярах"]', (b) => b.ariaPressed), "true");
+    await page.locator("#mycat").click(); await has("Готово"); assert.equal(await page.$eval("#name", (e) => e.value), "Ярик"); await click("Очі"); assert.equal(await page.$eval('button[aria-label="В окулярах"]', (b) => b.ariaPressed), "true");
     await page.locator("#dice").click(); await pick("Шапка", "Корона"); await click("Готово"); await has("Ваше побажання"); await page.locator("#mycat").click(); await click("Шапка"); assert.equal(await page.$eval('button[aria-label="Корона"]', (b) => b.ariaPressed), "true"); await click("Готово"); await has("Ваше побажання");
     const evil = "<img src=x onerror=alert(1)> моє власне";
     await page.type("#text", evil); await page.click("#sign"); await look("3-write"); await click("Кинути в шапку"); await has("Мої: 1"); await has("Побажання в шапці!");
@@ -53,13 +54,16 @@ try {
     const [cx, cy] = await page.evaluate(() => [innerWidth / 2 + (innerWidth > 700 ? innerHeight * 0.08 : 0), innerHeight * 0.5]);
     await page.mouse.move(cx, cy - 30); await page.mouse.down(); for (let i = 0; i < 8; i++) await page.mouse.move(cx, cy - 30 + i * 8); await look("4b-purr");
     for (let i = 8; i >= 0; i--) await page.mouse.move(cx, cy - 30 + i * 8); await look("4c-hiss"); await page.mouse.up(); await page.mouse.click(cx, cy);
-    await click("Тест: 00:00"); await page.waitForFunction(() => document.getElementById("note").innerText.includes("1 із 13"), { timeout: 15000 });
+    // Остання хвилина: великий відлік, листочок лишається, потім північ
+    await page.type("#text", "чернетка"); await click("Тест: хвилина"); await has("Остання хвилина!"); await page.waitForFunction(() => document.querySelector("#big.count") && +document.getElementById("big").textContent <= 60); assert.equal(await page.$eval("#text", (e) => e.value), "чернетка"); await look("3b-minute");
+    await click("Тест: 00:00"); await page.waitForFunction(() => document.getElementById("big").textContent === "00:00"); await look("3c-midnight"); await slide(1);
+    assert.equal(await page.$eval("#big", (e) => getComputedStyle(e).opacity), "0", "00:00 лишилося поверх показу");
     await new Promise((r) => setTimeout(r, 700)); await look("4-reveal");
-    await click("Пауза"); await has("Продовжити"); await click("Далі"); await page.waitForFunction(() => document.getElementById("note").innerText.includes("2 із 13"), { timeout: 9000 });
+    await click("Пауза"); await has("Продовжити"); await click("Далі"); await slide(2);
     await click("Усі результати"); await has("Кому що дісталося"); await look("5-board");
     assert.equal(await page.$$eval(".slip", (e) => e.length), 13);
     assert.equal(await page.$$eval("img", (e) => e.length), 0, "HTML у картці виконався");
-    await click("Закрити"); await click("Подивитися ще раз"); await page.waitForFunction(() => document.getElementById("note").innerText.includes("1 із 13"), { timeout: 9000 });
+    await click("Подивитися ще раз"); await slide(1);
     // Мої столи: назва вгорі повертає до списку, новий стіл питає назву, з нового стола можна повернутися
     await page.locator("#title").click(); await has("Мої столи"); await has("Шапку відкрито, є результати");
     await click("Новий стіл"); await has("Як назвемо?"); await look("7b-new"); await click("Назад"); await has("Мої столи"); await click("Новий стіл");

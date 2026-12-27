@@ -19,30 +19,50 @@ function E(x, y, a, b, fill, w, line = INK) { g.beginPath(); g.ellipse(x, y, a, 
 const at = (x, y, a, f, sx = 1, sy = sx) => { g.save(); g.translate(x, y); g.rotate(a); g.scale(sx, sy); f(); g.restore(); };
 const inside = (d, f) => { g.save(); g.clip(paths.get(d)); f(); g.restore(); };
 const both = (f) => { f(-1); f(1); };
+const mirror = (f) => both((k) => { g.save(); g.scale(k, 1); f(); g.restore(); });
 const shade = (x, y, a, b) => E(x, y, a, b, "rgba(0,0,0,.25)");
 
 /* ---------- Коти ---------- */
-// Одиниці кота: (0, 0) це маківка між вухами, голова завширшки близько 215.
-export const CAT = { half: 190, top: 60 };
-const BODY = "M-182,1100 L-172,720 C-160,440 -140,210 -108,76 C-99,40 -96,-6 -86,-34 Q-80,-46 -70,-36 L-46,1 Q0,-5 46,1 L70,-36 Q80,-46 86,-34 C96,-6 99,40 108,76 C140,210 160,440 172,720 L182,1100Z";
-const SCARF = "M-142,190 Q0,226 142,186 Q156,216 140,240 Q0,280 -140,246 Q-158,220 -142,190Z", MILK = "#ebe6dd";
-export const CATS = [
-  { col: "#6b4a65" }, { col: "#dd979e", lash: 1 }, { col: "#d8a034" }, { col: "#e9e5dd", scarf: "#cb4a3b" }, { col: "#b99d7f", bib: MILK }, { col: "#28506a" }, { col: "#4d4a4c", bib: MILK }, { col: "#d9763a", stripes: "#a9521f" },
-  { col: "#9aa1a4", stripes: "#6b7276" }, { col: "#7f8f45", bib: MILK }, { col: "#a893c4", lash: 1 }, { col: "#7c4a3a", scarf: "#e8b23c" }, { col: "#e9e5dd", patch: "#4d4a4c" }, { col: "#f0c9a0", scarf: "#227f7e" }, { col: "#227f7e", bib: MILK },
-];
-/** Тулуб без обличчя: обличчя домальовує drawFace, щоб воно могло змінюватися. */
-export function drawCat(c) {
-  P(BODY, c.col);
-  inside(BODY, () => {
-    if (c.bib) P("M0,42 C-12,72 -34,96 -58,118 C-92,170 -86,330 -88,520 V1100 H88 V520 C86,330 92,170 58,118 C34,96 12,72 0,42Z", c.bib);
-    if (c.patch) { P("M16,-60 H130 V96 Q74,128 34,84 Q8,44 16,-60Z", c.patch); P("M-190,300 Q-96,300 -92,390 Q-96,480 -190,480Z", c.patch); }
-    if (c.stripes) { P("M-30,-8 h16 v34 q-8,16 -16,0z M-8,-8 h16 v46 q-8,18 -16,0z M14,-8 h16 v34 q-8,16 -16,0z", c.stripes); both((k) => { g.save(); g.scale(k, 1); P("M190,210 Q112,212 96,228 Q112,244 190,246Z M200,290 Q124,292 106,308 Q124,324 200,326Z M200,370 Q134,372 116,388 Q134,404 200,406Z", c.stripes); g.restore(); }); }
-    P("M108,60 C128,240 140,460 142,720 V1100 H210 V60Z", "rgba(0,0,0,.07)");
-  });
-  both((k) => { g.save(); g.scale(k, 1); P("M77,-24 Q88,8 91,22 Q72,12 56,10 Q68,-8 77,-24Z", "rgba(0,0,0,.17)"); g.restore(); });
-  P(BODY, null, 8);
-  if (c.scarf) { P(SCARF, c.scarf); inside(SCARF, () => { for (const a of [-120, -84, -46, -6, 34, 74, 110]) P(`M${a},180 Q${a + 5},220 ${a - 2},280`, null, 5, mix(c.scarf, INK, 0.3)); }); P(SCARF, null, 8); }
+// Одиниці кота: (0, 0) це маківка між вухами, голова завширшки близько 215. half і top: скільки місця треба пухкому котові й шапці.
+export const CAT = { half: 242, top: 116 };
+const MILK = "#ebe6dd";
+const SIDES = [[116, 190, 122, 400, 126], [140, 210, 160, 440, 172], [186, 140, 226, 280, 234]]; // боки: худий, звичайний, пухкий
+const BODY = SIDES.map(([x1, y1, x2, y2, e]) => `M${-e},1100 L${-e},720 C${-x2},${y2} ${-x1},${y1} -108,76 C-99,40 -96,-6 -86,-34 Q-80,-46 -70,-36 L-46,1 Q0,-5 46,1 L70,-36 Q80,-46 86,-34 C96,-6 99,40 108,76 C${x1},${y1} ${x2},${y2} ${e},720 L${e},1100Z`);
+/** Половина ширини кота на висоті y. */
+export function catSide(size, y) {
+  const [x1, y1, x2, y2, e] = SIDES[size];
+  if (y < 76) return 108;
+  for (let t = 0; t <= 1; t += 0.01) { const u = 1 - t; if (u * u * u * 76 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * 720 >= y) return Math.round(u * u * u * 108 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * e); }
+  return e;
 }
+/** На скільки над маківкою писати ім'я, щоб не закрити шапку. */
+export const nameLift = (c) => (c.hat === 4 ? 66 : c.hat ? 112 : 50);
+/** Тулуб і шапка без обличчя: обличчя домальовує drawFace, щоб воно могло змінюватися. */
+export function drawCat(c) {
+  const body = BODY[c.size], [x1, y1, x2, y2, e] = SIDES[c.size], side = (y) => catSide(c.size, y);
+  P(body, c.col);
+  if (c.coat === 1) { const a = Math.round((58 * e) / 172), b = Math.round((88 * e) / 172); P(`M0,42 C-12,72 -34,96 ${-a},118 C${-b},170 ${-b},330 ${-b},520 V1100 H${b} V520 C${b},330 ${b},170 ${a},118 C34,96 12,72 0,42Z`, c.bib); }
+  if (c.coat === 2) { P("M-30,2 h16 v24 q-8,16 -16,0z M-8,0 h16 v38 q-8,18 -16,0z M14,2 h16 v24 q-8,16 -16,0z", c.dark); for (const y of [200, 275, 350]) { const a = side(y), b = side(y + 34); mirror(() => P(`M${a},${y} Q${a - 56},${y + 2} ${a - 72},${y + 17} Q${a - 56},${y + 32} ${b},${y + 34}Z`, c.dark)); } }
+  if (c.coat === 3) { P("M16,-1 L46,1 L70,-36 Q80,-46 86,-34 C96,-6 99,40 106,72 Q74,128 34,84 Q8,44 16,-1Z", c.dark); E(52 - side(215), 215, 34, 28, c.dark); E(side(290) - 66, 285, 42, 34, c.dark); E(70 - side(340), 345, 26, 22, c.dark); }
+  P(`M108,76 C${x1},${y1} ${x2},${y2} ${e},720 V1100 H${e - 30} V720 C${x2 - 28},${y2} ${x1 - 16},${y1} 108,76Z`, "rgba(0,0,0,.08)");
+  mirror(() => P("M77,-24 Q88,8 91,22 Q72,12 56,10 Q68,-8 77,-24Z", "rgba(0,0,0,.17)"));
+  P(body, null, 8);
+  if (c.size === 2) P("M-46,150 Q0,176 46,150", null, 5);
+  HATS[c.hat]?.();
+}
+const HATS = [
+  null,
+  () => { P("M-52,4 C-46,-50 -14,-98 26,-104 C62,-108 88,-86 96,-54 C76,-68 58,-64 48,-48 L52,4Z", "#cb4a3b", 7); E(96, -46, 17, 17, "#f7f1e2", 6.5); P("M-58,-12 Q0,-24 58,-12 Q70,4 58,18 Q0,6 -58,18 Q-70,4 -58,-12Z", "#f7f1e2", 7); },
+  () => { E(0, -88, 19, 18, "#fbdc7c", 6.5); P("M-54,6 C-54,-58 -30,-74 0,-74 C30,-74 54,-58 54,6Z", "#227f7e", 7); P("M-24,-62 Q-32,-34 -30,-10 M0,-70 V-12 M24,-62 Q32,-34 30,-10", null, 4.5, "#145453"); P("M-58,-14 Q0,-26 58,-14 Q66,2 58,16 Q0,4 -58,16 Q-66,2 -58,-14Z", "#fbdc7c", 7); },
+  () => at(0, 0, -0.12, () => { E(0, 0, 76, 14, "#575254", 7); P("M-44,-2 L-51,-84 Q0,-98 51,-84 L44,-2 Q0,10 -44,-2Z", "#575254", 7); P("M-45,-22 Q0,-10 45,-22 L43,-2 Q0,10 -43,-2Z", "#a8323a", 5.5); }),
+  () => {
+    mirror(() => P("M58,-4 q28,-20 40,4 q-22,18 -40,-4Z M16,-18 q8,-28 30,-22 q-2,26 -30,22Z", "#4f8a3f", 5));
+    for (const [x, y, col] of [[-58, 6, "#fbdc7c"], [58, 6, "#fbdc7c"], [-30, -9, "#cb4a3b"], [30, -9, "#cb4a3b"], [0, -15, "#f7f1e2"]]) { for (let i = 0; i < 5; i++) E(x + 11 * Math.sin(i * 1.257), y - 11 * Math.cos(i * 1.257), 9, 9, col, 4); E(x, y, 7, 7, col === "#fbdc7c" ? "#a9521f" : "#fbdc7c", 3); }
+  },
+  () => { P("M-46,6 L-56,-54 L-27,-28 L0,-70 L27,-28 L56,-54 L46,6 Q0,-4 -46,6Z", "#f0bf3a", 7); E(0, -18, 8, 9, "#cb4a3b", 4); E(-28, -12, 6, 6, "#227f7e", 4); E(28, -12, 6, 6, "#227f7e", 4); E(0, -74, 7, 7, "#cb4a3b", 4); },
+];
+const WHISKERS = { 1: "M108,82 Q160,58 222,84 M112,94 Q164,82 226,122 M110,106 Q150,110 196,154", 2: "M110,82 Q160,86 176,64 Q184,42 166,40 Q152,42 158,56 M112,96 Q160,122 186,108 Q202,92 188,82 Q174,80 176,94" };
+const MOUSTACHE = { 3: "M0,98 C24,88 58,94 70,120 C80,144 80,176 70,206 C62,178 54,152 38,136 C24,122 10,118 0,114Z", 4: "M0,98 C18,84 46,92 58,106 C70,118 88,112 86,92 C108,118 88,146 56,140 C30,136 12,124 0,112Z" };
 const RED = "#7c1f22", TEAR = "#a9dcec";
 /** mood: null звичайне обличчя | wide очі широко відкриті | laugh | love | cry | grump | cool. look: погляд від -1 до 1. */
 export function drawFace(c, { mood, blink, look = [0, 0] } = {}) {
@@ -54,9 +74,19 @@ export function drawFace(c, { mood, blink, look = [0, 0] } = {}) {
     else if (mood === "wink" && k > 0) P("M34,78 Q54,60 76,78", null, 8);
     else if (mood === "laugh") { g.save(); g.scale(k, 1); P("M84,46 L34,70 L84,92", null, 8); P("M102,92 q16,22 0,30 q-16,-8 0,-30Z", TEAR, 4.5); g.restore(); }
     else if (!mood || mood === "meow" || mood === "wink") {
-      // звичайні очі
+      // звичайні очі, а поверх них вдача: сонні, хитрі, з віями чи різнокольорові
+      const low = c.eyes === 1 ? 6 : 0, px = x + lx * 8, py = 72 + low + ly * (low ? 3 : 6);
       if (blink) P(`M${x - 24},74 Q${x},84 ${x + 24},74`, null, 7);
-      else { E(x, 72, 25, 23, "#fdfdfb", 6.5); E(x + lx * 8, 72 + ly * 6, 12.5, 14.5, INK); E(x + lx * 8 + 4, 66 + ly * 6, 4.4, 4.4, "#ffffff"); }
+      else {
+        E(x, 72, 25, 23, "#fdfdfb", 6.5);
+        if (c.eyes === 4) { E(px, py, 15.5, 16.5, k < 0 ? "#58b4d6" : "#e8b23c", 3); E(px, py, 7.5, 11, INK); } else E(px, py, 12.5, low ? 12 : 14.5, INK);
+        E(px + 4, py - (low ? 2 : 6), 4.4, 4.4, "#ffffff");
+      }
+      const lid = c.patch && k > 0 ? c.patch : c.col;
+      g.save(); g.scale(k, 1);
+      if (c.eyes === 1 && !blink) P("M29,72 A25 23 0 0 1 79,72Z", lid, 6.5);
+      if (c.eyes === 2) { if (!blink) P("M30,78 A25 23 0 0 1 77.5,64Z", lid, 6.5); P("M34,46 L76,28", null, 7); }
+      g.restore();
     } else {
       const r = mood === "wide" ? 41 : 38;
       E(x, 70, r, r, "#fdfdfb", 6.5);
@@ -68,11 +98,13 @@ export function drawFace(c, { mood, blink, look = [0, 0] } = {}) {
       if (mood === "wide") { g.save(); g.scale(k, 1); P("M122,-30 l22,-14 M130,-10 l28,-4", null, 5, "#ffffff"); g.restore(); }
     }
     g.save(); g.scale(k, 1);
-    if (c.lash && mood !== "laugh") P(mood ? "M78,38 l9,-9 M86,47 l11,-6 M69,32 l5,-10" : "M69,52 l8,-10 M76,60 l11,-7", null, 4);
-    P("M113,80 Q134,74 154,74 M116,94 Q136,94 156,100", null, 5);
+    if (c.eyes === 3 && mood !== "laugh") P(mood && mood !== "meow" && mood !== "wink" ? "M78,38 l9,-9 M86,47 l11,-6 M69,32 l5,-10" : "M66,50 l7,-14 M74,57 l13,-11 M79,66 l15,-5", null, 5);
+    if (c.eyes === 5) { const big = ["wide", "love", "cry", "grump", "cool"].includes(mood) ? 7 : 0; E(54, 72, 39 + big, 37 + big, big ? null : "rgba(255,255,255,.25)", 7, "#b5352c"); }
+    P(WHISKERS[c.whisk] ?? "M113,80 Q134,74 154,74 M116,94 Q136,94 156,100", null, 5);
     g.restore();
   });
-  P("M-7,84 Q0,80 7,84 Q6,92 0,94 Q-6,92 -7,84Z", INK, 2);
+  if (c.eyes === 5) P("M-15,68 Q0,58 15,68", null, 7, "#b5352c");
+  if (c.whisk === 5) { P("M-84,104 Q-62,96 -40,108 Q0,96 40,108 Q62,96 84,104 Q104,136 84,158 Q84,190 54,196 Q38,226 0,232 Q-38,226 -54,196 Q-84,190 -84,158 Q-104,136 -84,104Z", "#fbf8f0", 6.5); P("M-34,168 q-6,14 4,26 M34,168 q6,14 -4,26 M0,176 v26", null, 4, "#b9b1a0"); }
   if (mood === "laugh") { P("M-36,106 Q0,116 36,106 Q34,160 0,160 Q-34,160 -36,106Z", RED, 6); P("M-20,150 Q0,128 20,150 Q12,157 0,157 Q-12,157 -20,150Z", "#ee8f8a"); }
   else if (mood === "love") P("M-22,108 Q0,132 22,108", null, 6);
   else if (mood === "cry" || mood === "grump") P("M-20,126 Q0,104 20,126", null, 6);
@@ -81,11 +113,13 @@ export function drawFace(c, { mood, blink, look = [0, 0] } = {}) {
   else if (mood === "meow") { P("M-17,104 Q0,98 17,104 Q18,142 0,142 Q-18,142 -17,104Z", RED, 6); P("M-10,136 Q0,122 10,136 Q5,140 0,140 Q-5,140 -10,136Z", "#ee8f8a"); }
   else if (mood === "hiss") { P("M-22,122 Q0,100 22,122 Q16,136 0,136 Q-16,136 -22,122Z", RED, 5.5); P("M-13,114 L-9,123 L-4,111Z", "#ffffff", 2); }
   else P("M0,92 Q-4,104 -14,102 M0,92 Q4,104 14,102", null, 4.5);
+  if (MOUSTACHE[c.whisk]) mirror(() => P(MOUSTACHE[c.whisk], c.hair, 5.5));
+  P("M-7,84 Q0,80 7,84 Q6,92 0,94 Q-6,92 -7,84Z", INK, 2);
 }
 /** Наїжачена шерсть по боках: amount від 0 до 1. */
 export function drawFluff(c, amount) {
   both((k) => { g.save(); g.scale(k, 1); g.globalAlpha = Math.min(1, amount * 2);
-    for (const [x, y] of [[106, 72], [117, 122], [128, 178]]) at(x, y, 0, () => P("M-8,-16 L30,-22 L4,2 L34,2 L-2,20Z", c.scarf && y > 170 ? c.scarf : c.col, 6), amount, 1);
+    for (const y of [72, 122, 178]) at(catSide(c.size, y) - 4, y, 0, () => P("M-8,-16 L30,-22 L4,2 L34,2 L-2,20Z", c.col, 6), amount, 1);
     g.restore(); });
 }
 export function drawHeart(x, y, s, alpha) { g.save(); g.globalAlpha = alpha; at(x, y, 0, () => P("M0,10 C-17,-2 -9,-14 0,-5 C9,-14 17,-2 0,10Z", "#d8392f", 2.6), s); g.restore(); }

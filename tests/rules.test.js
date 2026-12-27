@@ -41,6 +41,14 @@ test("після 00:00 нічого не змінити", async () => {
   await assertFails(deleteDoc(doc(db("olia"), "rooms/done/cards/c1")));
   await assertFails(setDoc(doc(db("late"), "rooms/done/participants/late"), { name: "Пізній" }));
 });
+test("котик зберігається лише свій і лише як шість цифр", async () => {
+  const me = doc(db("taras"), "rooms/open/participants/taras");
+  await assertSucceeds(setDoc(me, { name: "Тарас", cat: "202201" }));
+  await assertSucceeds(setDoc(me, { name: "Тарас", cat: "111033" })); // передумав
+  for (const cat of ["20220", "2022011", "<img>1", 202201, { hat: 1 }]) await assertFails(setDoc(me, { name: "Тарас", cat }));
+  await assertFails(setDoc(doc(db("taras"), "rooms/open/participants/olia"), { name: "Оля", cat: "202201" }));
+  await assertFails(setDoc(doc(db("taras"), "rooms/done/participants/taras"), { name: "Тарас", cat: "202201" }));
+});
 test("чужу картку не змінити", () => assertFails(updateDoc(doc(db("taras"), "rooms/open/cards/c1"), { text: "ха" })));
 test("дату розподілу не зсунути", () => assertFails(updateDoc(doc(db("host"), "rooms/open"), { drawAt: at(-1) })));
 test("учасника прибирає лише організатор або він сам", async () => {

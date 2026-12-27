@@ -30,9 +30,16 @@ try {
     const panelHas = (t) => page.waitForFunction((t) => document.getElementById("pbody").innerText.includes(t), { timeout: 5000 }, t);
     await page.goto("http://localhost:8099/", { waitUntil: "domcontentloaded" });
     await has("Капелюх побажань:"); await look("1-home"); await click("Почати гру");
-    await has("Ваше ім'я"); await has("Стіл накрито!"); await has("1 січня о 00:00"); assert.equal(await page.$("input[type=datetime-local]"), null); await look("2-join");
+    await has("Зберіть свого котика"); await has("Ваше ім'я"); await has("1 січня о 00:00"); assert.equal(await page.$("input[type=datetime-local]"), null); await look("2-maker");
+    await click("Сісти за стіл"); await has("Напишіть ім'я.");
+    // Збираємо котика: кожна вкладка працює, вибране позначено
+    const pick = async (tab, part) => { await click(tab); await page.locator(`button[aria-label="${part}"]`).click(); assert.equal(await page.$eval(`button[aria-label="${part}"]`, (b) => b.ariaPressed), "true"); };
+    await pick("Фігура", "Пухкий"); await look("2b-size"); await pick("Колір", "Рожевий"); await pick("Колір", "Плями"); await look("2c-color"); await pick("Вуса", "Козацькі"); await pick("Шапка", "Віночок"); await pick("Очі", "В окулярах"); await look("2d-eyes");
     await page.type("#name", "Оля"); await click("Сісти за стіл"); await has("Таке ім'я вже є");
-    await page.$eval("#name", (e) => (e.value = "")); await page.type("#name", "Ярик"); await click("Сісти за стіл"); await has("Друзі: 6"); await has("Ваше побажання");
+    await page.$eval("#name", (e) => (e.value = "")); await page.type("#name", "Ярик"); await click("Сісти за стіл"); await has("Друзі: 6"); await has("Ваше побажання"); await has("Ви за столом!");
+    // Повертаємося змінити котика: ім'я й вибір на місці
+    await click("Мій котик"); await has("Готово"); assert.equal(await page.$eval("#name", (e) => e.value), "Ярик"); await click("Очі"); assert.equal(await page.$eval('button[aria-label="В окулярах"]', (b) => b.ariaPressed), "true");
+    await page.locator("#dice").click(); await pick("Шапка", "Корона"); await click("Готово"); await has("Ваше побажання"); await page.locator("#mycat").click(); await click("Шапка"); assert.equal(await page.$eval('button[aria-label="Корона"]', (b) => b.ariaPressed), "true"); await click("Готово"); await has("Ваше побажання");
     const evil = "<img src=x onerror=alert(1)> моє власне";
     await page.type("#text", evil); await page.click("#sign"); await look("3-write"); await click("Кинути в шапку"); await has("Мої: 1"); await has("Побажання в шапці!");
     await click("Мої: 1"); await panelHas("Від: Ярик"); await click("Змінити"); await page.type("#text", " змінене"); await click("Зберегти"); await has("Зміни збережено.");

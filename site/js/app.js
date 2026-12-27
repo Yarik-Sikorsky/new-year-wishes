@@ -5,7 +5,7 @@ import { MAX_CARDS, MAX_CATS, honestCards, isFull } from "./fair.js";
 import { fromCode, hash, lookOf, pickCats, randomCat, toCode } from "./cats.js";
 import { createMaker } from "./maker.js";
 import { createTables } from "./tables.js";
-import { mountTreat } from "./treat.js";
+import { giftsOf, keepGift, mountTreat } from "./treat.js";
 import { buddy, createScene, peek, portrait, trio } from "./scene.js";
 
 const $ = (id) => document.getElementById(id);
@@ -66,7 +66,7 @@ const slip = (card, ...extra) => h("article", { className: "slip" }, h("p", { te
 
 const scene = createScene($("scene"));
 let drawAt = Infinity; // коли відкриється шапка поточного столу
-let store, me, tables, cats = new Map(); // який у кого кіт
+let store, me, tables, storage = null, cats = new Map(); // який у кого кіт
 function seatFriends(people) { cats = pickCats(people); scene.setPeople(people.filter((p) => p.id !== me), cats); }
 let cleanup = []; // таймери та підписки поточного екрана
 const leave = () => { cleanup.forEach((f) => f()); cleanup = []; $("panel").hidden = $("alone").hidden = $("test").hidden = true; $("clock").textContent = ""; note(); nav(); $("bars").replaceChildren(); $("big").className = ""; $("panel").className = ""; scene.calmDown(); scene.stage("empty"); };
@@ -338,7 +338,16 @@ function showBoard(room, hands, steps) {
         cards.length ? h("div", { className: "slips" }, cards.map((c) => slip(c))) : h("p", { textContent: "Цього разу побажань не вистачило." }))), h("div", { className: "bottom" }, ...(steps.length ? [button("Подивитися ще раз", () => play(room, hands, steps), "main")] : []), button("Мої столи", () => (location.hash = ""))));
   };
   board();
-  if (steps.length) cleanup.push(mountTreat($("panel"))); // котик-розробник визирає згори
+  // Котик-розробник визирає згори. Його таємне побажання лягає до ваших і лишається в цьому браузері
+  const gift = (text) => {
+    const paper = slip({ text, signature: "котика-розробника" }); paper.classList.add("gift");
+    const mine = $("pbody").querySelector(".me"), list = mine?.querySelector(".slips");
+    if (list) return list.append(paper);
+    mine?.querySelector("p")?.remove();
+    if (mine) mine.append(h("div", { className: "slips" }, paper)); else $("pbody").prepend(h("section", { className: "me" }, h("h3", { textContent: "Подарунок котика" }), h("div", { className: "slips" }, paper)));
+  };
+  giftsOf(storage, room.id).forEach(gift);
+  if (steps.length) cleanup.push(mountTreat($("panel"), (text) => { if (giftsOf(storage, room.id).includes(text)) return; keepGift(storage, room.id, text); gift(text); }));
 }
 
 /* ---------- Запуск ---------- */
@@ -363,7 +372,6 @@ try {
   const { createStore } = await import(firebaseConfig ? "./store-firebase.js" : "./store-demo.js");
   store = await createStore(firebaseConfig);
   me = await store.init();
-  let storage = null;
   try { if (!store.demo) storage = localStorage; } catch { /* браузер заборонив сховище */ }
   tables = createTables(storage);
   addEventListener("hashchange", () => route().catch(crash));

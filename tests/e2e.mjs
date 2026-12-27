@@ -75,8 +75,10 @@ try {
     await new Promise((r) => setTimeout(r, 1500)); await look("8b-treat-deer"); await until(() => document.querySelector("#treat .t-jar.hit")); await look("8c-treat-jar");
     await page.keyboard.press("Escape"); await inTreat(".t-ask.on"); assert.equal(await page.$eval("#panel", (e) => e.hidden), false, "Escape сховав результати"); await look("8d-treat-ask");
     await tap(".t-ask button"); await until(() => document.querySelector("#treat .t-say").textContent === "Ех…");
-    await tap(".t-cat"); await until(() => document.querySelector("#treat .t-jar.hit")); await tap(".t-card a.t-main"); await inTreat(".t-pick"); await look("8e-treat-pick"); await tap(".t-pick button"); await inTreat(".t-wish"); await tap(".t-card button.t-main"); await until(() => !document.querySelector("#treat.open"));
-    await click("Подивитися ще раз"); await slide(1); assert.equal(await page.$("#treat"), null, "котик лишився поверх показу");
+    await tap(".t-cat"); await until(() => document.querySelector("#treat .t-jar.hit")); await tap(".t-card a.t-main"); await inTreat(".t-pick"); await look("8e-treat-pick"); await tap(".t-pick button"); await inTreat(".t-wish"); const secret = await page.$eval("#treat .t-wish", (e) => e.firstChild.textContent); await tap(".t-card button.t-main"); await until(() => !document.querySelector("#treat.open"));
+    // Таємне побажання лягає до власних і лишається після повторного показу
+    const gifts = () => page.$$eval(".me .slip.gift", (e) => e.map((x) => x.innerText)); assert.equal((await gifts()).length, 1); assert.ok((await gifts())[0].includes(secret) && (await gifts())[0].includes("Від: котика-розробника")); await new Promise((r) => setTimeout(r, 2500)); await look("8f-gift");
+    await click("Подивитися ще раз"); await slide(1); assert.equal(await page.$("#treat"), null, "котик лишився поверх показу"); await click("Усі результати"); await has("Кому що дісталося"); assert.equal((await gifts()).length, 1); await click("Подивитися ще раз"); await slide(1);
     // Мої столи: назва вгорі повертає до списку, новий стіл питає назву, з нового стола можна повернутися
     await page.locator("#title").click(); await has("Мої столи"); await has("Шапку відкрито, є результати");
     await click("Новий стіл"); await has("Як назвемо?"); await look("7b-new"); await click("Назад"); await has("Мої столи"); await click("Новий стіл");

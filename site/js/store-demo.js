@@ -23,11 +23,20 @@ export function createStore() {
     w();
     return () => r.watchers.delete(w);
   };
-  return {
+  const store = {
     demo: true,
     now: () => Date.now() + shift,
     fastForward: (to) => { shift = to - Date.now(); },
-    init: async () => ME,
+    // Демо одразу відкривається за столом, де вже сидять друзі. Щоб побачити першу сторінку: ?start (або ?at=…) в адресі
+    async init() {
+      const old = location.hash.slice(1), query = new URLSearchParams(location.search), year = new Date().getFullYear() + 1;
+      if ((!old || old.startsWith("demo-")) && !query.has("start") && !query.has("at")) {
+        const id = await store.createRoom({ title: `Новий рік ${year}`, drawAt: new Date(year, 0, 1).getTime() });
+        await store.join(id, "Ярик", "000001");
+        history.replaceState(null, "", "#" + id);
+      }
+      return ME;
+    },
     async createRoom({ title, drawAt }) {
       const id = "demo-" + uid();
       rooms.set(id, {
@@ -52,4 +61,5 @@ export function createStore() {
       return { participants: people(r), cards: [...r.cards.values()] };
     },
   };
+  return store;
 }

@@ -30,7 +30,10 @@ try {
     };
     const slide = (n) => page.waitForFunction((t) => document.getElementById("title").textContent === t && !document.getElementById("note").hidden, { timeout: 15000 }, `${n} із 13`);
     const panelHas = (t) => page.waitForFunction((t) => document.getElementById("pbody").innerText.includes(t), { timeout: 5000 }, t);
+    // Демо без ?start відкривається одразу за столом із друзями, також після оновлення сторінки
     await page.goto("http://localhost:8099/", { waitUntil: "domcontentloaded" });
+    await has("Друзі: 6"); await has("Ваше побажання"); await look("0-demo"); await page.reload({ waitUntil: "domcontentloaded" }); await has("Друзі: 6");
+    await page.goto("http://localhost:8099/?start", { waitUntil: "domcontentloaded" });
     await has("Капелюх побажань:"); await look("1-home"); await click("Почати гру");
     await has("Зберіть свого котика"); await has("Як тебе звати?"); await has("1 січня о 00:00"); assert.equal(await page.$("input[type=datetime-local]"), null); await look("2-maker");
     await click("Сісти за стіл"); await has("Спершу напиши ім'я!");
@@ -72,7 +75,7 @@ try {
     await page.locator(`::-p-xpath(//li//button[contains(., "Родина")])`).click(); await has("Ваше побажання");
     await page.goto("http://localhost:8099/#nema", { waitUntil: "domcontentloaded" }); await page.reload(); await has("Такого столу немає");
     // Друзів немає: на столі велика кнопка «Запросити друзів»
-    await page.goto("http://localhost:8099/", { waitUntil: "domcontentloaded" }); await page.reload(); await click("Почати гру"); await page.waitForSelector("#name"); await page.type("#name", "Ярик"); await click("Сісти за стіл"); await click("Друзі: 6");
+    await page.goto("http://localhost:8099/?start", { waitUntil: "domcontentloaded" }); await page.reload(); await click("Почати гру"); await page.waitForSelector("#name"); await page.type("#name", "Ярик"); await click("Сісти за стіл"); await click("Друзі: 6");
     for (let i = 0; i < 6; i++) { await click("Прибрати"); await click("Точно прибрати?"); }
     await click("Закрити"); await has("За столом поки тільки ви"); await look("6-alone"); assert.ok(await page.$eval("#alone button", (b) => b.textContent === "Запросити друзів"));
     // Запрошення: текст із назвою столу й часом, посилання окремим рядком

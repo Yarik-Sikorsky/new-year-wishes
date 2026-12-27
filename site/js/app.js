@@ -28,7 +28,9 @@ function toast(text) {
 }
 function explain(e) {
   console.error(e);
-  toast(e?.code === "permission-denied" ? "Не вдалося: можливо, розподіл уже відбувся. Оновіть сторінку." : "Не вдалося. Перевірте інтернет і спробуйте ще раз.");
+  if (e?.code !== "permission-denied") return toast("Не вдалося. Перевірте інтернет і спробуйте ще раз.");
+  // База відмовила. Після часу розподілу так і має бути, а до нього це означає старі правила в консолі Firebase
+  toast(store.now() < drawAt - 60000 ? "Гра ще налаштовується й поки не пускає за стіл. Спробуйте трохи пізніше." : "Шапку вже відкрито, змінити нічого не можна. Оновіть сторінку.");
 }
 // На час запиту блокує кнопку, щоб подвійний дотик не створив дві картки.
 const submit = (form, action) => (form.onsubmit = async (e) => {
@@ -61,6 +63,7 @@ const when = (ms) => new Date(ms).toLocaleString("uk-UA", { day: "numeric", mont
 const slip = (card, ...extra) => h("article", { className: "slip" }, h("p", { textContent: card.text }), card.signature ? h("small", { textContent: "Від: " + card.signature }) : null, ...extra);
 
 const scene = createScene($("scene"));
+let drawAt = Infinity; // коли відкриється шапка поточного столу
 let store, me, tables, cats = new Map(); // який у кого кіт
 function seatFriends(people) { cats = pickCats(people); scene.setPeople(people.filter((p) => p.id !== me), cats); }
 let cleanup = []; // таймери та підписки поточного екрана
@@ -123,6 +126,7 @@ async function startGame(b, title) {
 function showRoom(room) {
   let people = [], cards = [], editing = null, view = null; // view: який листочок зараз видно, intro, maker чи table
   const mine = () => people.find((p) => p.id === me);
+  drawAt = room.drawAt;
   $("title").textContent = room.title;
 
   const tick = () => {

@@ -6,11 +6,12 @@ import { extname } from "node:path";
 import assert from "node:assert/strict";
 
 const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2", ".png": "image/png" };
+let full = false; // чи віддавати демо, у якому за столом уже 20 чужих котиків
 const server = createServer(async (q, r) => {
   try {
     const p = new URL(q.url, "http://x").pathname.replace(/\/$/, "/index.html");
     // Тест завжди в демо-режимі, щоб не писати у справжню базу
-    const body = p === "/js/config.js" ? "export const firebaseConfig = null;" : await readFile("site" + p);
+    const body = p === "/js/config.js" ? "export const firebaseConfig = null;" : full && p === "/js/store-demo.js" ? (await readFile("site" + p, "utf8")).replace("let shift = 0;", 'for (let i = 7; i <= 20; i++) friends["f" + i] = { name: "Котик " + i };\nlet shift = 0;').replace("ownerId: ME }", 'ownerId: "olia1" }') : await readFile("site" + p);
     r.writeHead(200, { "content-type": types[extname(p)] }).end(body);
   } catch { r.writeHead(404).end(); }
 }).listen(8099);
@@ -86,6 +87,16 @@ try {
     const og = await page.$eval('meta[property="og:image"]', (m) => m.content); assert.equal((await fetch(`http://localhost:8099/${og.split("/").pop()}`)).status, 200);
     await page.goto("http://localhost:8099/?at=2020-01-01T00:00", { waitUntil: "domcontentloaded" }); await click("Почати гру"); await has("Час репетиції");
     await page.goto(`http://localhost:8099/?at=${new Date().getFullYear() + 1}-03-05T20:30`, { waitUntil: "domcontentloaded" }); await click("Почати гру"); await has("Репетиція"); await has("5 березня о 20:30");
+    // Повний стіл: двадцять перший бачить повідомлення й накриває власний
+    full = true;
+    const guest = await (await browser.createBrowserContext()).newPage();
+    guest.on("pageerror", (e) => errors.push(e.message));
+    await guest.setViewport({ width, height: 800 });
+    const says = (t) => guest.waitForFunction((t) => document.body.innerText.includes(t), { timeout: 5000 }, t), press = (t) => guest.locator(`::-p-xpath(//button[contains(., "${t}")])`).click();
+    await guest.goto("http://localhost:8099/?start", { waitUntil: "domcontentloaded" }); await press("Почати гру");
+    await says("Місць уже немає"); await says("уже сидять 20 котиків"); await new Promise((r) => setTimeout(r, 600)); await guest.screenshot({ path: `shots/8-full-${width}.png` });
+    await press("Створити свій стіл"); await says("Як назвемо?");
+    full = false;
     assert.deepEqual(errors, []);
     console.log(`ширина ${width}: усе пройшло`);
   }

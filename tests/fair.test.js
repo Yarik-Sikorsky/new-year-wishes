@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { MAX_CARDS, freeSlot, honestCards } from "../site/js/fair.js";
+import { MAX_CARDS, MAX_CATS, isFull, freeSlot, honestCards } from "../site/js/fair.js";
 
 const people = [{ id: "a", name: "Оля" }, { id: "b", name: "Тарас" }];
 const card = (id, authorId, signature) => ({ id, authorId, text: "x", signature });
@@ -20,4 +20,11 @@ test("вільний номер не затирає наявну картку, �
 test("правила бази приймають рівно стільки номерів, скільки видає гра", () => {
   const re = new RegExp(`^me${readFileSync("firestore.rules", "utf8").match(/me\(\) \+ '([^']+)'/)[1]}$`);
   for (let i = 0; i < 40; i++) assert.equal(re.test(`me_${i}`), i < MAX_CARDS, `номер ${i}`);
+});
+test("двадцять перший не сяде, але той, хто вже за столом, і організатор мають місце", () => {
+  const cats = Array.from({ length: MAX_CATS }, (_, i) => ({ id: "p" + i, name: "К" + i }));
+  assert.equal(isFull(cats, "new", "p0"), true);
+  assert.equal(isFull(cats.slice(1), "new", "p1"), false);
+  assert.equal(isFull(cats, "p5", "p0"), false);
+  assert.equal(isFull(cats, "host", "host"), false);
 });

@@ -1,7 +1,7 @@
 // Хід гри: створити стіл, сісти, написати, опівночі тягнути по черзі.
 import { firebaseConfig } from "./config.js";
 import { distribute, revealOrder } from "./distribute.js";
-import { MAX_CARDS, honestCards } from "./fair.js";
+import { MAX_CARDS, MAX_CATS, honestCards, isFull } from "./fair.js";
 import { fromCode, hash, lookOf, pickCats, randomCat, toCode } from "./cats.js";
 import { createMaker } from "./maker.js";
 import { createTables } from "./tables.js";
@@ -79,7 +79,9 @@ const edge = () => ($("note").hidden ? lastEdge || innerHeight * 0.68 : (lastEdg
 const steps = () => h("ol", {}, h("li", {}, "Пишемо побажання й кидаємо в шапку"), h("li", {}, "Опівночі шапка роздає їх навмання"), h("li", {}, "Дивимося, кому що дісталося"));
 /** Вітання для друга, який відкрив посилання. */
 const intro = (title, lead) => [h("h1", { textContent: title }), h("p", { className: "lead", textContent: lead }), steps()];
+let askName = false; // прийшли з повного столу по новий
 function showHome() {
+  if (askName) { askName = false; return showNewTable(); }
   const list = tables.list(store.now());
   tone(list.length ? "tables" : "home");
   if (list.length) return note(h("div", { className: "stack" }, h("h1", { textContent: "Мої столи" }), h("ul", { className: "tables" }, list.map(tableRow)), button("Новий стіл", showNewTable, "main")));
@@ -125,7 +127,7 @@ async function startGame(b, title) {
 
 /* ---------- 3. За столом до розподілу ---------- */
 function showRoom(room) {
-  let people = [], cards = [], editing = null, view = null; // view: який листочок зараз видно, intro, maker чи table
+  let people = [], cards = [], editing = null, view = null; // view: який листочок зараз видно, intro, maker, table чи full
   const mine = () => people.find((p) => p.id === me);
   drawAt = room.drawAt;
   $("title").textContent = room.title;
@@ -146,12 +148,19 @@ function showRoom(room) {
 
   // Друг за посиланням спершу бачить пояснення, організатор уже бачив його на першій сторінці
   const introCard = h("div", { className: "stack" }, ...intro(room.title, `Друзі чекають вас за столом! Шапку відкриємо ${when(room.drawAt)}.`), button("Зібрати котика", () => show("maker"), "main"));
+  // Усі місця зайняті: кличемо накрити власний стіл
+  const fullCard = h("div", { className: "stack" }, h("h1", { textContent: "Місць уже немає" }), h("p", { className: "lead", textContent: `За столом «${room.title}» уже сидять ${MAX_CATS} котиків. Але ти можеш створити свій стіл і запросити своїх котиків!` }),
+    button("Створити свій стіл", (e) => {
+      if (!tables.list(store.now()).length) return startGame(e.currentTarget);
+      askName = true; location.hash = ""; // столи вже є, тому новий спершу питає назву
+    }, "main"));
   // Зібрати котика й сісти за стіл. Пізніше тим самим екраном котика можна змінити
   const maker = createMaker(h, (cat) => { if (view === "maker") scene.make(lookOf(cat), { edge, head: () => document.querySelector("header").getBoundingClientRect().bottom + maker.ask.offsetHeight + 34, place: (up, look, s) => maker.place(up, edge(), look, s) }); });
   submit(maker.form, async () => {
     const n = maker.name.value.trim(), first = !mine();
     if (!n) return maker.miss();
     if (people.some((p) => p.id !== me && p.name.toLowerCase() === n.toLowerCase())) return toast("Таке ім'я вже є. Додайте першу літеру прізвища.");
+    if (isFull(people, me, room.ownerId)) return show("full"); // останнє місце щойно зайняли
     await store.join(room.id, n, toCode(maker.cat));
     show("table");
     if (first) toast("Ви за столом! Потім відкривайте гру в цьому ж браузері, щоб вона вас упізнала.");
@@ -160,9 +169,9 @@ function showRoom(room) {
   function show(next) {
     view = next;
     const p = mine();
-    tone({ intro: "home", maker: "make", table: "table" }[next], next !== "intro");
+    tone({ intro: "home", maker: "make", table: "table", full: "table" }[next], next !== "intro");
     $("title").textContent = next === "maker" ? "Зберіть свого котика" : room.title;
-    note({ intro: introCard, maker: maker.form, table: cardForm }[next]);
+    note({ intro: introCard, maker: maker.form, table: cardForm, full: fullCard }[next]);
     if (next === "maker") maker.open(p && { name: p.name, cat: fromCode(p.cat) }, p ? "Готово" : "Сісти за стіл");
     tick();
     update();
@@ -235,6 +244,9 @@ function showRoom(room) {
     if (isIn) tables.remember(room); // стіл друга потрапляє в «Мої столи», щойно людина сіла
     // Перше завантаження або організатор прибрав вас зі столу
     if (view === "table" && !isIn && room.ownerId !== me) tables.forget(room.id);
+    const full = isFull(people, me, room.ownerId);
+    if (full && view !== "full" && view !== "maker") return show("full");
+    if (view === "full" && !full) return show(isIn ? "table" : "intro"); // місце звільнилося
     if (!view || (view === "table" && !isIn)) return show(isIn ? "table" : room.ownerId === me ? "maker" : "intro");
     const atTable = view === "table";
     if (isIn) myCat.replaceChildren(buddy(cats.get(me)));

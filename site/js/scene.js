@@ -1,12 +1,14 @@
 // Жива сцена: хто де сидить, куди дивиться, як летить листочок. Не знає правил гри і не чіпає базу.
 import { on, ALARM, ARM_TOP, ARM_WIDTH, ARMS, CAT, SCALE, catSide, drawAlarm, drawArm, drawBursts, drawCat, drawFace, drawFireworks, drawFluff, drawGarland, drawHeart, drawHat, drawHatTop, drawHug, drawPaw, drawSlip, drawTable, drawTree, drawWindow, garland, glow, nameLift, pawAt, sparkle, tableEdge, treeAt, windowsAt } from "./paint.js";
 import { hash } from "./cats.js";
+import { MAX_CATS } from "./fair.js";
 import { hiss, meow, startPurr, stopPurr } from "./sound.js";
 
 const H = 844; // висота сцени в умовних одиницях, ширина залежить від екрана
 const HAT = 544;
 const BIG = 1.22; // розмір лап на першій сторінці
 const HELLO = ["Няв!", "Няв?", "Мур?", "Привіт!"], SCOLD = ["Шшш!", "Ей, не туди!", "Проти шерсті?!", "Фррр!"], ENOUGH = "Досить лоскотати!";
+const TIGHT = ["Тісно!", "Посунься!", "Ой, лапа!", "Мій хвіст!", "Вдихни!", "Не штовхайся!"]; // за повним столом
 const TOGETHER = ["laugh", "love", "laugh", "cool", "wink", "meow", "laugh"]; // як підхоплює стіл
 const REACTIONS = ["laugh", "love", "laugh", "cool", "laugh", "cry", "grump"]; // радісних більше
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -99,6 +101,33 @@ export function createScene(canvas) {
         const trio = line.length % 2 === 1 && i >= line.length - 3, j = trio ? i - (line.length - 3) : i % 2, friend = line.length < 2 ? null : trio ? (j === 1 ? null : line[line.length - 2]) : line[j ? i - 1 : i + 1];
         s.dir = friend ? Math.sign(friend.x - s.x) : 0; s.gap = friend ? Math.abs(friend.x - s.x) : 0; s.both = trio ? 0.5 : 1; s.near = Math.min(22 * s.s + Math.max(0, s.gap - 300 * s.s) * 0.4, s.gap * 0.3);
       });
+    }
+  }
+  /* Повний стіл: котам тісно. Хтось штовхається ліктем, і поштовх іде рядом, як хвиля. push: зсув, flat: наскільки кота сплюснуло */
+  let shove = null, nextShove = 0, tight = 0;
+  function squeeze(now, on) {
+    tight += ((on ? 1 : 0) - tight) * 0.08;
+    if (!on) { shove = null; nextShove = now + 900; }
+    else if (!shove && now > nextShove) {
+      const who = [any(seats), any(seats)].sort((a, b) => a.row - b.row)[0], line = seats.filter((s) => s.row === who.row).sort((a, b) => a.x - b.x), i = line.indexOf(who), dir = i === 0 ? 1 : i === line.length - 1 ? -1 : Math.random() < 0.5 ? 1 : -1;
+      shove = { who, line, i, dir, born: now };
+      if (words.length < 3) say(who, any(TIGHT));
+    }
+    if (shove && now - shove.born > 2300) { shove = null; nextShove = now + 300 + Math.random() * 900; }
+    for (const s of seats) {
+      s.push = s.flat = s.lean = 0; s.crush = null;
+      if (tight < 0.01) continue;
+      const sec = now / 1000;
+      s.push = Math.sin(sec * 2.6 + s.phase * 1.7) * 15 * s.s * tight; // соваються на місці
+      s.flat = (0.07 + 0.04 * Math.sin(sec * 3.1 + s.phase)) * tight;
+      s.lean = Math.sin(sec * 2.6 + s.phase * 1.7) * 0.035 * tight;
+      const at = shove ? shove.line.indexOf(s) : -1, far = at < 0 ? -1 : (at - shove.i) * shove.dir;
+      if (far < 0) continue;
+      const t = (now - shove.born) / 1000 - far * 0.13, wave = t <= 0 ? 0 : Math.exp(-t * 1.9) * Math.sin(Math.min(t * 7, Math.PI * 3)) * 0.82 ** far;
+      s.push += shove.dir * wave * 125 * s.s * tight;
+      s.flat += Math.abs(wave) * (far ? 0.36 : 0.1) * tight;
+      s.lean += shove.dir * wave * 0.17 * tight;
+      if (t > 0 && t < 1.5) s.crush = far ? (far === 1 ? "grump" : "wide") : "hiss";
     }
   }
   const pick = (o) => (o ? { mood: o.mood, next: o.next, pet: o.pet, taps: o.taps } : {});
@@ -238,6 +267,7 @@ export function createScene(canvas) {
       for (const x of windowsAt(W)) at0 >= 0 ? drawAlarm(x, 113, at0, alarmSide) : drawFireworks(x, 113, calm ? 1.9 : sec + x);
       treeLights.forEach((b, i) => sparkle(b, calm ? 0.7 : 0.5 + 0.5 * Math.sin(sec * 2.3 + i * 1.7)));
     });
+    squeeze(now, stage === "table" && seats.length >= MAX_CATS - 1 && last60 === null && at0 < 0 && !calm);
     const arms = (row) => on(view, null, () => { if (hug > 0.25) for (const s of seats) if (s.row === row && s.dir) { view.save(); view.translate(s.x + s.dir * hug * s.near, s.t - s.hop); view.scale(s.s, s.s); drawHug(s.look, s.dir, 66 + (s.gap / s.s - 2 * s.near * s.both / s.s - 106) * hug, s.dir > 0 ? 190 : 232); view.restore(); } });
     let row = null;
     for (const s of [...seats].sort((a, b) => b.row - a.row || Math.abs(b.x - W / 2) - Math.abs(a.x - W / 2))) {
@@ -245,10 +275,11 @@ export function createScene(canvas) {
       row = s.row;
       if (now > s.next + 140) s.next = now + 2200 + Math.random() * 4500;
       const up = s.hop + (calm ? 0 : Math.sin(sec * 1.3 + s.phase) * 0.8), at = at0 >= 0 && at0 < ALARM.calm ? [W / 2, 195] : target && target !== s ? [target.x, target.t] : [W / 2, mine ? 760 : HAT], dx = at[0] - s.x, dy = at[1] - s.t - s.s * 70, d = Math.hypot(dx, dy) || 1;
-      const pet = s.pet && now < s.pet.until ? s.pet : null, mood = pet ? pet.mood : at0 >= 0 ? (at0 < 0.7 ? null : at0 < ALARM.calm ? "wide" : at0 < ALARM.end - 0.6 ? "purr" : null) : last60 !== null && last60 <= 10 ? "wide" : s.mood;
+      const pet = s.pet && now < s.pet.until ? s.pet : null, mood = pet ? pet.mood : at0 >= 0 ? (at0 < 0.7 ? null : at0 < ALARM.calm ? "wide" : at0 < ALARM.end - 0.6 ? "purr" : null) : last60 !== null && last60 <= 10 ? "wide" : s.crush ?? s.mood;
       if (!pet) s.pet = null;
       s.puff = (s.puff ?? 0) + ((pet?.mood === "hiss" ? 1 : 0) - (s.puff ?? 0)) * 0.3;
-      view.save(); view.translate(s.x + (pet && !calm ? (pet.mood === "purr" ? Math.sin(sec * 70) * 0.7 : pet.mood === "hiss" ? Math.sin(sec * 55) * 0.9 : 0) : 0) + (s.dir ?? 0) * hug * (s.near ?? 0), s.t - up);
+      view.save(); view.translate(s.x + (pet && !calm ? (pet.mood === "purr" ? Math.sin(sec * 70) * 0.7 : pet.mood === "hiss" ? Math.sin(sec * 55) * 0.9 : 0) : 0) + (s.dir ?? 0) * hug * (s.near ?? 0) + s.push, s.t - up);
+      if (s.flat) { view.translate(0, 300 * s.s); view.rotate(s.lean); view.scale(1 - s.flat, 1 + s.flat * 0.55); view.translate(0, -300 * s.s); } // сплюснуло з боків, тож витягся вгору
       if (s.dir && hug) { view.translate(0, 300 * s.s); view.rotate(s.dir * hug * 0.07); view.translate(0, -300 * s.s); }
       if (s.puff > 0.02) { view.save(); view.scale(s.s, s.s); on(view, null, () => drawFluff(s.look, s.puff)); view.restore(); }
       view.drawImage(s.sprite, -CAT.half * s.s, -CAT.top * s.s, 2 * CAT.half * s.s, s.height + CAT.top * s.s);
@@ -257,9 +288,9 @@ export function createScene(canvas) {
       view.restore();
     }
     if (row !== null) arms(row);
-    for (const s of [...seats].sort((a, b) => b.row - a.row)) label(s.dir && hug ? { ...s, x: s.x + s.dir * hug * s.near * 1.6 } : s);
+    for (const s of [...seats].sort((a, b) => b.row - a.row)) label(s.dir && hug ? { ...s, x: s.x + s.dir * hug * s.near * 1.6 } : s.push ? { ...s, x: s.x + s.push * 1.5, hop: s.hop + s.flat * 165 * s.s } : s);
     view.drawImage(table, 0, 0, W, H);
-    on(view, null, () => { for (const s of seats) if (s.row === 0) for (const q of [-1, 1]) if (!(hug > 0.25 && s.dir === q)) drawPaw(s.look, ...pawAt(W, s, q), s.s); });
+    on(view, null, () => { for (const s of seats) if (s.row === 0) for (const q of [-1, 1]) if (!(hug > 0.25 && s.dir === q)) drawPaw(s.look, ...pawAt(W, s.push ? { ...s, x: s.x + s.push * 0.6 } : s, q), s.s); });
     // Опівночі світло гасне, як у першому варіанті: лишаються шапка, гірлянда й салют
     dark += ((stage === "night" ? 0.74 : last60 !== null && last60 <= 10 ? 0.3 : 0) - dark) * 0.14;
     if (dark > 0.01) { view.fillStyle = `rgba(20,12,52,${dark})`; view.fillRect(0, 0, W, H); }

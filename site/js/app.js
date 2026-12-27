@@ -5,6 +5,7 @@ import { MAX_CARDS, honestCards } from "./fair.js";
 import { fromCode, hash, lookOf, pickCats, randomCat, toCode } from "./cats.js";
 import { createMaker } from "./maker.js";
 import { createTables } from "./tables.js";
+import { mountTreat } from "./treat.js";
 import { buddy, createScene, peek, portrait, trio } from "./scene.js";
 
 const $ = (id) => document.getElementById(id);
@@ -325,6 +326,7 @@ function showBoard(room, hands, steps) {
         cards.length ? h("div", { className: "slips" }, cards.map((c) => slip(c))) : h("p", { textContent: "Цього разу побажань не вистачило." }))), h("div", { className: "bottom" }, ...(steps.length ? [button("Подивитися ще раз", () => play(room, hands, steps), "main")] : []), button("Мої столи", () => (location.hash = ""))));
   };
   board();
+  if (steps.length) cleanup.push(mountTreat($("panel"))); // котик-розробник визирає згори
 }
 
 /* ---------- Запуск ---------- */

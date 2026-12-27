@@ -66,7 +66,16 @@ try {
     await click("Усі результати"); await has("Кому що дісталося"); await look("5-board");
     assert.equal(await page.$$eval(".slip", (e) => e.length), 13);
     assert.equal(await page.$$eval("img", (e) => e.length), 0, "HTML у картці виконався");
-    await click("Подивитися ще раз"); await slide(1);
+    // Котик-розробник: підказка, спуск до банки, відмова з перепитуванням, донат і побажання. Саму банку тест не відкриває
+    const until = (f, ms = 12000, ...a) => page.waitForFunction(f, { timeout: ms }, ...a), inTreat = (q) => page.waitForSelector(`#treat ${q}`, { visible: true, timeout: 12000 }), tap = async (q) => { await inTreat(q); await page.$eval(`#treat ${q}`, (e) => e.click()); };
+    await page.evaluate(() => document.addEventListener("click", (e) => { if (e.target.closest?.("a")) e.preventDefault(); }));
+    await inTreat(".t-tip.on"); await has("А це котик, який створив цю гру"); await look("8-treat-tip"); await tap(".t-tip");
+    await inTreat(".t-card a.t-main"); assert.equal(await page.$eval("#treat .t-card a.t-main", (e) => e.href + e.target + e.rel), "https://send.monobank.ua/jar/8hN4oJRtaH_blanknoopener");
+    await new Promise((r) => setTimeout(r, 1500)); await look("8b-treat-deer"); await until(() => document.querySelector("#treat .t-jar.hit")); await look("8c-treat-jar");
+    await page.keyboard.press("Escape"); await inTreat(".t-ask.on"); assert.equal(await page.$eval("#panel", (e) => e.hidden), false, "Escape сховав результати"); await look("8d-treat-ask");
+    await tap(".t-ask button"); await until(() => document.querySelector("#treat .t-say").textContent === "Ех…");
+    await tap(".t-cat"); await until(() => document.querySelector("#treat .t-jar.hit")); await tap(".t-card a.t-main"); await inTreat(".t-pick"); await look("8e-treat-pick"); await tap(".t-pick button"); await inTreat(".t-wish"); await tap(".t-card button.t-main"); await until(() => !document.querySelector("#treat.open"));
+    await click("Подивитися ще раз"); await slide(1); assert.equal(await page.$("#treat"), null, "котик лишився поверх показу");
     // Мої столи: назва вгорі повертає до списку, новий стіл питає назву, з нового стола можна повернутися
     await page.locator("#title").click(); await has("Мої столи"); await has("Шапку відкрито, є результати");
     await click("Новий стіл"); await has("Як назвемо?"); await look("7b-new"); await click("Назад"); await has("Мої столи"); await click("Новий стіл");

@@ -107,3 +107,10 @@ ol{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:10px;font
 @media(max-height:760px){.voices .pic{gap:3px}.wave{height:26px}}@media(max-width:380px){.tab{font-size:13px;padding:0 4px}}
 .board .slip.gift{position:relative;grid-column:1/-1;margin-top:58px;padding:18px;border:3px solid var(--ink);border-radius:14px;background:#7a5cff;color:#fff;box-shadow:5px 6px 0 var(--ink)}.board .slip.gift p{font-size:25px;line-height:1.1;font-weight:900;letter-spacing:-.02em}.board .slip.gift small{color:#fff;margin-top:10px}
 .gift b{display:block;font-size:14px;margin-bottom:8px;color:#ffd95c}.gift .peeker{position:absolute;right:14px;top:-72px;width:150px;height:92px}
+/* Котик пропонує накрити стіл для своїх */
+.offer{position:absolute;right:0;bottom:calc(100% + 78px);width:min(292px,100%);background:#fff;border:3px solid var(--ink);border-radius:22px;padding:15px 16px 14px;z-index:2}.offer[hidden]{display:none}
+.offer b{display:block;font-weight:900;font-size:20px;line-height:1.2;letter-spacing:-.02em;white-space:nowrap}.offer p{margin:4px 0 12px;font-size:16px;line-height:1.3;font-weight:500;white-space:nowrap}.offer .main{width:100%;min-height:48px;padding:0 10px;font-size:16px;border-radius:16px}
+.offer .close{position:absolute;right:4px;top:4px;width:44px;height:44px;min-height:0;padding:0;background:none;font-size:22px}
+.offer::after{content:"";position:absolute;right:62px;bottom:-12px;width:18px;height:18px;background:#fff;border:solid var(--ink);border-width:0 3px 3px 0;rotate:45deg}
+.own{width:100%;background:#fff;margin:14px 0}
+.typing .offer{display:none}

@@ -81,7 +81,7 @@ export function giftCat() {
 export function mountTreat(host, onWish, canWish) {
   const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
   const root = el("div"), stage = el("div", "t-stage"), dim = el("div", "t-dim"), fxEl = el("canvas", "t-fx"), say = el("p", "t-say"), tip = el("button", "t-tip", "А це котик, який створив цю гру", open), jar = el("button", "t-jar", "", () => stage.querySelector("a.t-main")?.click()), cat = el("button", "t-cat", "", open), skin = el("canvas"), card = el("div", "t-card"), x = el("button", "t-x", "×", close), ask = el("div", "t-ask");
-  root.id = "treat"; tip.append(el("b", "", "Натисни на нього!")); jar.innerHTML = JAR_SVG; jar.ariaLabel = "Банка: пригостити котика"; cat.ariaLabel = "Котик, який створив гру"; x.ariaLabel = "Закрити"; say.ariaHidden = "true";
+  root.id = "treat"; tip.append(el("b", "", "Натисни на нього!")); jar.innerHTML = JAR_SVG; jar.ariaLabel = "Банка: пригостити котика"; cat.ariaLabel = "Котик, який створив гру"; x.innerHTML = document.getElementById("pclose").innerHTML; x.classList.add("round"); x.ariaLabel = "Закрити"; say.ariaHidden = "true";
   card.role = ask.role = "dialog"; card.ariaLabel = "Пригостити котика"; ask.ariaLabel = "Може, передумаєш?";
   ask.append(el("b", "", "Може, передумаєш?"), link("Гаразд, пригощу", treat), el("button", "", "Іншим разом", leave));
   skin.width = 960; skin.height = 740; cat.append(skin); stage.append(say, tip, jar, cat, ask, card, x); root.append(dim, fxEl, stage); host.append(root);

@@ -54,7 +54,7 @@ export function quietScene() { if (!scene) return; scene.all.forEach((p) => { tr
 // Порядок не змінюй: у базі лежить номер мелодії. Нові додавай у кінець
 export const SONGS = [["jazz", "джаз"], ["jingle", "«Джингл белз»"], ["merry", "«Мері крісмес»"]];
 let radio = null, song = 0; // radio: { on, heard } поки приймач увімкнено; heard: скільки мелодій уже перемкнули
-const LOUD = 0.55;
+const LOUD = 0.34; // тихо, як тло: розмова за столом важливіша
 export const radioOn = () => !!radio;
 const duck = (k) => { if (radio?.on) radio.on.out.gain.setTargetAtTime(LOUD * k, ctx.currentTime, 0.5); };
 const hushSong = (p) => { if (p) { p.src.onended = null; p.stop(0.4); } };

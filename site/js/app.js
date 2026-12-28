@@ -5,7 +5,8 @@ import { MAX_CARDS, MAX_CATS, honestCards, isFull } from "./fair.js";
 import { fromCode, hash, lookOf, pickCats, randomCat, toCode } from "./cats.js";
 import { createMaker } from "./maker.js";
 import { createTables } from "./tables.js";
-import { giftsOf, keepGift, mountTreat } from "./treat.js";
+import { WISHES, keepGift, myGift } from "./gifts.js";
+import { giftCat, mountTreat } from "./treat.js";
 import { buddy, createScene, peek, portrait, trio } from "./scene.js";
 
 const $ = (id) => document.getElementById(id);
@@ -86,7 +87,7 @@ function showHome() {
   const list = tables.list(store.now());
   tone(list.length ? "tables" : "home");
   if (list.length) return note(h("div", { className: "stack" }, h("h1", { textContent: "Мої столи" }), h("ul", { className: "tables" }, list.map(tableRow)), button("Новий стіл", showNewTable, "main")));
-  note(h("div", { className: "stack" }, h("h1", { textContent: "Капелюх побажань:" }), steps(), button("Почати гру", (e) => startGame(e.currentTarget), "main")));
+  note(h("div", { className: "stack" }, h("h1", { textContent: "Котошапка" }), steps(), button("Почати гру", (e) => startGame(e.currentTarget), "main")));
 }
 const tableRow = (t) => h("li", {}, h("button", { type: "button", onclick: () => (location.hash = t.id) },
   h("b", { textContent: t.title }), h("small", { textContent: t.drawAt > store.now() ? `Відкриємо ${when(t.drawAt)}` : "Шапку відкрито, є результати" }), trio([1, 2, 3].map((i) => { let n = hash(t.id + i); return lookOf(randomCat(() => ((n = Math.imul(n ^ (n >>> 13), 1540483477) >>> 0) / 4294967296))); }))));
@@ -225,7 +226,7 @@ function showRoom(room) {
     const text = `Запрошую тебе за наш новорічний стіл «${room.title}»! Збери свого котика й кинь побажання в шапку. ${when(room.drawAt)} дізнаємося, кому що дісталося. Встановлювати нічого не треба:`;
     // На телефоні відкриваємо звичне меню «Поділитися», на комп'ютері копіюємо.
     if (navigator.share && matchMedia("(pointer: coarse)").matches) {
-      try { return await navigator.share({ title: "Шапка побажань", text, url }); } catch (e) { if (e.name === "AbortError") return; }
+      try { return await navigator.share({ title: "Котошапка", text, url }); } catch (e) { if (e.name === "AbortError") return; }
     }
     try { await navigator.clipboard.writeText(`${text}\n${url}`); toast("Запрошення скопійовано. Надішліть його друзям."); } catch { toast("Скопіюйте адресу з рядка браузера."); }
   }, "main");
@@ -334,20 +335,27 @@ function showBoard(room, hands, steps) {
     const sorted = [...hands].sort((a, b) => (b.participant.id === me) - (a.participant.id === me));
     $("panel").className = "board";
     panel("Кому що дісталося", ...(steps.length ? [] : [h("p", { textContent: "Шапка виявилася порожньою: ніхто не встиг написати побажання." })]),
-      ...sorted.map(({ participant: p, cards }) => h("section", { className: p.id === me ? "me" : "" }, h("h3", {}, portrait(cats.get(p.id)), p.id === me ? `${p.name}, це ваше` : p.name),
+      ...sorted.map(({ participant: p, cards }) => h("section", { id: "of-" + p.id, className: p.id === me ? "me" : "" }, h("h3", {}, portrait(cats.get(p.id)), p.id === me ? `${p.name}, це ваше` : p.name),
         cards.length ? h("div", { className: "slips" }, cards.map((c) => slip(c))) : h("p", { textContent: "Цього разу побажань не вистачило." }))), h("div", { className: "bottom" }, ...(steps.length ? [button("Подивитися ще раз", () => play(room, hands, steps), "main")] : []), button("Мої столи", () => (location.hash = ""))));
   };
   board();
-  // Котик-розробник визирає згори. Його таємне побажання лягає до ваших і лишається в цьому браузері
-  const gift = (text) => {
-    const paper = slip({ text, signature: "котика-розробника" }); paper.classList.add("gift");
-    const mine = $("pbody").querySelector(".me"), list = mine?.querySelector(".slips");
-    if (list) return list.append(paper);
-    mine?.querySelector("p")?.remove();
-    if (mine) mine.append(h("div", { className: "slips" }, paper)); else $("pbody").prepend(h("section", { className: "me" }, h("h3", { textContent: "Подарунок котика" }), h("div", { className: "slips" }, paper)));
+  // Особливі побажання від котика-розробника бачить увесь стіл, щойно хтось відкрив своє
+  const gifts = new Map();
+  const add = (id, n) => {
+    const place = document.getElementById("of-" + id);
+    if (gifts.has(id) || !WISHES[n] || !place) return;
+    gifts.set(id, n);
+    if (!place.querySelector(".slips")) { place.querySelector("p")?.remove(); place.append(h("div", { className: "slips" })); }
+    place.querySelector(".slips").prepend(h("article", { className: "slip gift" }, giftCat(), h("b", { textContent: "Особливе побажання" }), h("p", { textContent: WISHES[n] }), h("small", { textContent: "Від котика, який створив цю гру" })));
   };
-  giftsOf(storage, room.id).forEach(gift);
-  if (steps.length) cleanup.push(mountTreat($("panel"), (text) => { if (giftsOf(storage, room.id).includes(text)) return; keepGift(storage, room.id, text); gift(text); }));
+  const share = (n) => store.saveGift(room.id, n).catch((e) => console.warn("Побажання лишилося тільки в цьому браузері", e));
+  const kept = myGift(storage, room.id);
+  if (kept !== null) add(me, kept);
+  cleanup.push(store.watchGifts(room.id, (list) => {
+    if (kept !== null && !list.some((g) => g.id === me)) share(kept); // минулого разу база не прийняла
+    list.forEach((g) => add(g.id, g.wish));
+  }, console.warn));
+  if (steps.length) cleanup.push(mountTreat($("panel"), (n) => { keepGift(storage, room.id, n); add(me, n); share(n); }, () => !gifts.has(me)));
 }
 
 /* ---------- Запуск ---------- */

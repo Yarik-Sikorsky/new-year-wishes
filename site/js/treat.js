@@ -2,10 +2,10 @@
 // Тут і рух, і малювання цієї сцени. Гра про неї знає лише mountTreat(). Котик власний, у конструкторі його немає.
 import { INK, drawCat, drawFace, drawPaw, on } from "./paint.js";
 import { fromCode, lookOf } from "./cats.js";
+import { WISHES } from "./gifts.js";
 
 const JAR = "https://send.monobank.ua/jar/8hN4oJRtaH"; // банка власника гри
-const TEXT = "Я котик, який розробив гру «Шапка побажань». Якщо вона потішила тебе і твоїх друзів, можеш мене пригостити.";
-const WISHES = ["Тарілка ніколи не буде порожньою. Перевірено на собі", "Хай усе працює з першого разу. Навіть борщ", "Завжди знайдеться тепле місце, де можна згорнутися клубочком", "Дев'ять життів не обіцяю, але це буде дуже смачним", "Понеділки муркотітимуть, а не шипітимуть", "Хтось почухає тебе за вушком саме тоді, коли треба"];
+const TEXT = "Я котик, який розробив гру «Котошапка». Якщо вона потішила тебе і твоїх друзів, можеш мене пригостити.";
 const LOOK = lookOf(fromCode("121500")), RED = "#b5352c", BOOT = "#7a5cff", BOOT_D = "#5638d6", SCARF = "#2fcf9a", BASE = 262, RAD = Math.PI / 180;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), soft = (t) => t * t * (3 - 2 * t), drop = (t) => t * t;
 let hinted = false, answered = false, glad = false; // до закриття сторінки: підказка один раз, після відповіді котик не кличе
@@ -66,19 +66,15 @@ const HEART = new Path2D("M0,9 C-15,-2 -8,-13 0,-5 C8,-13 15,-2 0,9Z"), FISH = n
 const el = (tag, className, text, onclick) => Object.assign(document.createElement(tag), { className, textContent: text ?? "", onclick: onclick ?? null }, tag === "button" ? { type: "button" } : {});
 const link = (text, onclick) => Object.assign(el("a", "t-main", text, onclick), { href: JAR, target: "_blank", rel: "noopener" });
 
-/** Подаровані котиком побажання: лише в цьому браузері, окремо для кожного столу. Без storage (демо) живуть до закриття сторінки. */
-const KEY = "shapka.gifts", memory = {};
-export function giftsOf(storage, room) {
-  try { const all = storage ? JSON.parse(storage.getItem(KEY)) : memory, list = all?.[room]; return Array.isArray(list) ? list.filter((t) => typeof t === "string") : []; } catch { return memory[room] ?? []; }
-}
-export function keepGift(storage, room, text) {
-  const list = giftsOf(storage, room); if (list.includes(text)) return;
-  memory[room] = [...list, text];
-  try { if (storage) storage.setItem(KEY, JSON.stringify({ ...JSON.parse(storage.getItem(KEY) ?? "{}"), [room]: memory[room] })); } catch { /* сховище недоступне: побажання проживе до закриття сторінки */ }
+/** Котик визирає з-за картки з особливим побажанням, лапки на її краю. */
+export function giftCat() {
+  const c = el("canvas", "peeker"), g = c.getContext("2d"); c.width = 450; c.height = 276; g.scale(3, 3);
+  on(g, 1, () => { g.save(); g.beginPath(); g.rect(0, 0, 150, 70); g.clip(); g.translate(75, 27); g.scale(0.5, 0.5); drawCat(LOOK); drawFace(LOOK, { look: [0, 0.3] }); g.restore(); for (const e of [-1, 1]) drawPaw(LOOK, 75 + e * 56, 72, 0.575); });
+  return c;
 }
 
-/** Показує котика поверх host. onWish(текст) викликає, коли людина відкрила листочок. Повертає функцію, яка все прибирає. */
-export function mountTreat(host, onWish) {
+/** Показує котика поверх host. onWish(номер) викликає, коли людина відкрила листочок; canWish() каже, чи вона ще не має побажання. Повертає функцію, яка все прибирає. */
+export function mountTreat(host, onWish, canWish) {
   const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
   const root = el("div"), stage = el("div", "t-stage"), dim = el("div", "t-dim"), fxEl = el("canvas", "t-fx"), say = el("p", "t-say"), tip = el("button", "t-tip", "А це котик, який створив цю гру", open), jar = el("button", "t-jar", "", () => stage.querySelector("a.t-main")?.click()), cat = el("button", "t-cat", "", open), skin = el("canvas"), card = el("div", "t-card"), x = el("button", "t-x", "×", close), ask = el("div", "t-ask");
   root.id = "treat"; tip.append(el("b", "", "Натисни на нього!")); jar.innerHTML = JAR_SVG; jar.ariaLabel = "Банка: пригостити котика"; cat.ariaLabel = "Котик, який створив гру"; x.ariaLabel = "Закрити"; say.ariaHidden = "true";
@@ -257,7 +253,8 @@ export function mountTreat(host, onWish) {
     glad = true; pose = "hug"; feel("love"); kick(-3.2); jar.classList.add("full", "hit"); later(() => jar.classList.remove("hit"), 1300); boom(60); fill(el("h2", "", "Мур! Дякую!")); later(pick, 2600);
   }
   function pick() {
-    feel("purr"); const row = el("div", "t-pick"); [...WISHES].sort(() => Math.random() - 0.5).slice(0, 3).forEach((w, i) => { const b = el("button", "", "?", () => { onWish(w); feel("love"); boom(24); const p = el("p", "t-wish", w); p.append(el("small", "", "Від: котика-розробника")); fill(p, el("button", "t-main", "Забираю!", close)); }); b.ariaLabel = `Листочок ${i + 1}`; row.append(b); });
+    feel("purr"); if (!canWish()) return fill(el("h2", "", "Мур! Дякую!"), el("p", "t-text", "Твоє особливе побажання вже у списку, його бачить увесь стіл."), el("button", "t-main", "Закрити", close));
+    const row = el("div", "t-pick"); [...WISHES].sort(() => Math.random() - 0.5).slice(0, 3).forEach((w, i) => { const b = el("button", "", "?", () => { onWish(WISHES.indexOf(w)); feel("love"); boom(24); const p = el("p", "t-wish", w); p.append(el("small", "", "Від: котика-розробника")); fill(p, el("button", "t-main", "Забираю!", close)); }); b.ariaLabel = `Листочок ${i + 1}`; row.append(b); });
     fill(el("h2", "", "Обери таємне побажання"), row);
   }
   const onKey = (e) => { if (e.key === "Escape" && isOpen()) { e.stopImmediatePropagation(); close(); } }; dim.onclick = close;

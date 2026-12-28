@@ -51,6 +51,17 @@ service cloud.firestore {
         allow update: if signedIn() && isOpen() && resource.data.authorId == me() && validCard();
         allow delete: if signedIn() && isOpen() && resource.data.authorId == me();
       }
+
+      // Особливе побажання котика-розробника: одне на людину, лише після розподілу й лише номер
+      // зі списку (site/js/gifts.js). Свій текст від імені котика не вписати, змінити чи стерти не можна
+      match /gifts/{uid} {
+        allow read: if signedIn();
+        allow create: if signedIn() && uid == me() && !isOpen()
+          && exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(me()))
+          && request.resource.data.keys().hasOnly(['wish'])
+          && request.resource.data.wish is int
+          && request.resource.data.wish >= 0 && request.resource.data.wish < 100;
+      }
     }
   }
 }

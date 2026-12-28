@@ -24,7 +24,7 @@ header h1{font-size:19px;line-height:1.15;letter-spacing:-.01em;display:-webkit-
 [data-tone=home] header,[data-tone=tables] header,[data-tone=results] header{display:none}
 [data-tone=make] header{top:20px;justify-content:center;text-align:center}[data-tone=make] header h1{font-size:clamp(22px,7.2vw,30px);letter-spacing:-.03em}[data-tone=make] #title{cursor:default;text-align:center}[data-tone=make] #clock{font-size:15px;white-space:normal;margin-top:5px}[data-tone=make] #nav{display:none}
 [data-tone=show] header{top:17px}
-#test{position:fixed;left:16px;top:max(106px,calc(120*var(--u)));min-height:44px;width:92px;padding:4px 8px;font-size:13px;line-height:1.15;border-radius:16px;background:#ffffff38;color:#fff}
+#test{position:fixed;left:8px;top:max(106px,calc(120*var(--u)));min-height:44px;width:66px;padding:4px;font-size:12px;line-height:1.15;border-radius:16px;background:#ffffff38;color:#fff}
 #big{position:fixed;left:0;right:0;top:20vh;text-align:center;font-size:min(31vw,230px);line-height:1;font-weight:900;letter-spacing:-.05em;opacity:0;pointer-events:none}#big.on{opacity:1}[data-tone=night] #big{opacity:1;color:#fff;top:calc(150*var(--u))}
 #big.count{opacity:1;top:calc(116*var(--u));font-size:calc(104*var(--u));color:#fff;-webkit-text-stroke:calc(11*var(--u)) var(--ink);paint-order:stroke fill;stroke-linejoin:round}#big.ten{top:calc(108*var(--u));font-size:calc(190*var(--u));color:var(--yellow);animation:beat .5s cubic-bezier(.2,1.5,.5,1)}@keyframes beat{from{transform:scale(1.5);opacity:.2}}
 /* Панель знизу */

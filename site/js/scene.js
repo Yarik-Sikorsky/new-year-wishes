@@ -1,6 +1,7 @@
 // Жива сцена: хто де сидить, куди дивиться, як летить листочок. Не знає правил гри і не чіпає базу.
-import { on, ALARM, ARM_TOP, ARM_WIDTH, ARMS, CAT, SCALE, catSide, drawAlarm, drawArm, drawBursts, drawCat, drawClap, drawFace, drawFireworks, drawFluff, drawGarland, drawHeart, drawHat, drawHatTop, drawHug, drawLongArm, drawPaw, drawRadio, drawSlip, drawTable, drawTree, drawWindow, garland, glow, nameLift, pawAt, radioAt, sparkle, tableEdge, treeAt, windowsAt } from "./paint.js";
+import { on, ALARM, ARM_TOP, ARM_WIDTH, ARMS, CAT, SCALE, catSide, drawArm, drawBursts, drawCat, drawClap, drawFace, drawFluff, drawGarland, drawHeart, drawHat, drawHatTop, drawHug, drawLongArm, drawPaw, drawRadio, drawSlip, drawTable, drawTree, garland, glow, nameLift, pawAt, radioAt, sparkle, tableEdge, treeAt } from "./paint.js";
 import { drawSparks, drawWand, waveAt } from "./sparkler.js";
+import { drawOutside, drawSash, drawSky, windowAt } from "./view.js";
 import { hash } from "./cats.js";
 import { SONGS, alarmSound, applause, hiss, meow, purrPitch, quietScene, radioOn, startPurr, stopPurr, stopRadio, toggleRadio } from "./sound.js";
 
@@ -152,7 +153,7 @@ export function visit(canvas, look, friend, kind, text, born = performance.now()
 
 export function createScene(canvas) {
   const view = canvas.getContext("2d");
-  let W = 390, k = 1, room, lights, table, hat, count = 0, seats = [], people = [], key = "", focus = null, shake = 0, dark = 0, last60 = null;
+  let W = 390, k = 1, room, front, pane, lights, table, hat, count = 0, seats = [], people = [], key = "", focus = null, shake = 0, dark = 0, last60 = null;
   let hint = null, onTouch = () => {}, onSong = () => {}, borrowed = 0; // borrowed: коли друг узяв приймач зі столу, щоб показати вам
   let alarm = 0, nextAlarm = 0, alarmSide = 1; // тривога за вікном: коли почалася й коли наступна
   let low = 0, lit = 0, since = 0; // остання хвилина: наскільки присів повний стіл, коли запалили вогники, коли почалася секунда
@@ -170,7 +171,9 @@ export function createScene(canvas) {
     canvas.width = Math.round(W * k); canvas.height = Math.round(H * k);
     document.documentElement.style.setProperty("--u", `${scale}px`);
     lights = garland(W, Math.max(62, 66 / scale));
-    room = layer(W, H, 29, () => { for (const x of windowsAt(W)) drawWindow(x, 113); drawGarland(lights); treeLights = drawTree(treeAt(W), W > 700 ? 150 : 128, W > 700 ? 1.5 : 1); });
+    pane = windowAt(W, lights.y);
+    room = layer(W, H, 29, (g) => drawOutside(g, pane)); // небо й місто, поверх них салют, потім front
+    front = layer(W, H, 29, (g) => { drawSash(g, pane); drawGarland(lights); treeLights = drawTree(treeAt(W), W > 700 ? 150 : 128, W > 700 ? 1.5 : 1); });
     welcome = big = null;
     key = ""; setPeople(people, looks); setCount(count, true);
   }
@@ -357,7 +360,7 @@ export function createScene(canvas) {
     const c0 = clap ? (now - clap) / CLAP : 1, bravo = c0 < 1 && !hug && stage === "table" ? ramp(c0, 0, 0.14) * (1 - ramp(c0, 0.84, 1)) : 0;
     if (c0 >= 1) clap = 0;
     on(view, null, () => {
-      for (const x of windowsAt(W)) at0 >= 0 ? drawAlarm(x, 113, at0, alarmSide) : drawFireworks(x, 113, calm ? 1.9 : sec + x);
+      drawSky(view, pane, calm ? 1.9 : sec, calm, at0, alarmSide); view.drawImage(front, 0, 0, W, H);
       treeLights.forEach((b, i) => sparkle(b, calm ? 0.7 : 0.5 + 0.5 * Math.sin(sec * 2.3 + i * 1.7)));
     });
     const arms = (row) => on(view, null, () => { if (hug > 0.25) for (const s of seats) if (s.row === row && s.dir) { view.save(); view.translate(s.x + s.dir * hug * s.near, s.t - s.hop); view.scale(s.s, s.s); drawHug(s.look, s.dir, 66 + (s.gap / s.s - 2 * s.near * s.both / s.s - 106) * hug, s.dir > 0 ? 190 : 232); view.restore(); } });

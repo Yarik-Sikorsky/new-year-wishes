@@ -133,7 +133,8 @@ export function drawPaw(c, x, y, s) { at(x, y, 0, () => { E(0, 0, 29, 22, c.bib 
 
 /* ---------- Кімната і стіл ---------- */
 export const SCALE = 0.359; // предмети намальовано у великих одиницях
-const FRAME = "#e2ddd4", PANE = "M-183,71 H183 V334 H-183Z";
+const FRAME = "#e2ddd4";
+const PANE = "M-183,71 H183 V334 H-183Z";
 export function drawWindow(x, y) {
   at(x, y, 0, () => {
     P("M-203,52 H202 V340 H-203Z", FRAME, 8); P(PANE, "#26475a");
@@ -143,10 +144,6 @@ export function drawWindow(x, y) {
     });
     P("M-9,71 H7 V334 H-9Z M-183,201 H183 V217 H-183Z", FRAME, 6); P("M-6,196 H4 V222 H-6Z", FRAME); P(PANE, null, 7); P("M-215,334 H216 V356 H-215Z", FRAME, 8);
   }, SCALE);
-}
-export function drawRoom(W, H) {
-  g.fillStyle = "#8fb5ad"; g.fillRect(0, 0, W, H);
-  for (const x of windowsAt(W)) drawWindow(x, 113);
 }
 const SPRUCE = "M0,0 C24,48 54,88 92,116 Q72,132 50,124 C76,176 116,214 152,238 Q122,256 90,244 C118,306 164,352 206,380 Q166,402 130,388 C160,462 208,514 256,546 Q130,592 0,588 Q-130,592 -256,546 C-208,514 -160,462 -130,388 Q-166,402 -206,380 C-164,352 -118,306 -90,244 Q-122,256 -152,238 C-116,214 -76,176 -50,124 Q-72,132 -92,116 C-54,88 -24,48 0,0Z";
 const TREE_LIGHTS = [[-28, 96], [34, 88], [-64, 208], [8, 176], [72, 196], [-108, 344], [-30, 300], [54, 318], [120, 340], [-176, 508], [-86, 456], [10, 440], [96, 470], [186, 512]];
@@ -168,23 +165,6 @@ export function sparkle({ x, y, col }, power) {
   const q = g.createRadialGradient(x, y, 0.5, x, y, 9); q.addColorStop(0, col); q.addColorStop(1, col + "00"); g.fillStyle = q; g.fillRect(x - 9, y - 9, 18, 18);
   E(x, y, 2, 2, mix(col, "#ffffff", 0.5 * power)); g.restore();
 }
-const SPARKS = ["#ffd34d", "#ff6f61", "#7fe0d4", "#ff9fd0", "#fff3cf", "#9fc4ff"];
-/** Феєрверк за вікном: sec час у секундах, кожен залп летить угору й розсипається. */
-export function drawFireworks(x, y, sec) {
-  at(x, y, 0, () => {
-    g.beginPath(); for (const [a, b, w, h] of [[-179, 75, 166, 122], [11, 75, 168, 122], [-179, 221, 166, 109], [11, 221, 168, 109]]) g.rect(a, b, w, h); g.clip();
-    for (let i = 0; i < 5; i++) {
-      const len = 2.6 + i * 0.23, n = Math.floor((sec + i * 1.7) / len), t = ((sec + i * 1.7) % len) / len, q = Math.abs(Math.sin((n + 1) * 91.7 + i * 47.3)), a = -150 + 300 * ((q * 7.13) % 1), b = 100 + 74 * ((q * 13.7) % 1), col = SPARKS[Math.floor(q * 997) % SPARKS.length];
-      if (t < 0.28) { const e = t / 0.28; P(`M${a},${340 - (340 - b) * e} v${26 * (1 - e) + 5}`.replace(/(\.\d)\d+/g, "$1"), null, 4, "#fff3cf"); continue; }
-      const e = (t - 0.28) / 0.72, r = 82 * (1 - (1 - e) ** 3), fall = 26 * e * e; g.globalAlpha = Math.max(0, 1 - e * e);
-      const halo = g.createRadialGradient(a, b, 2, a, b, 80); halo.addColorStop(0, col + "88"); halo.addColorStop(1, col + "00"); g.fillStyle = halo; g.fillRect(a - 80, b - 80, 160, 160);
-      g.strokeStyle = col; g.lineCap = "round"; g.lineWidth = 6.5;
-      for (let j = 0; j < 12; j++) { const w = (j * Math.PI) / 6, c = Math.cos(w), s = Math.sin(w); g.beginPath(); g.moveTo(a + c * r * 0.55, b + s * r * 0.55 + fall * 0.5); g.lineTo(a + c * r, b + s * r + fall); g.stroke(); E(a + Math.cos(w + 0.26) * r * 0.62, b + Math.sin(w + 0.26) * r * 0.62 + fall, 4, 4, "#ffffff"); }
-      g.globalAlpha = 1;
-    }
-  }, SCALE);
-}
-export const windowsAt = (W) => (W > 900 ? [W / 2, W / 2 - 330, W / 2 + 330] : [W / 2]);
 const BULBS = ["#cb4a3b", "#e8b23c", "#f3ecd9", "#227f7e"];
 /** Гірлянда під стелею. */
 export function garland(W, y) {
@@ -299,10 +279,10 @@ export function drawBursts(W, sec, calm, big = 1) {
 /* ---------- Ніч в Україні: за вікном збивають шахеди ---------- */
 export const ALARM = { hit: 3.1, calm: 5.2, end: 9 }; // секунди: влучання, видих, кінець
 const DRONE = "M-30,14 L0,-34 L30,14 L10,9 L0,17 L-10,9Z";
-/** Вікно під час тривоги: прожектори шукають, ціль падає. Без звуку й різких спалахів. */
-export function drawAlarm(x, y, t, side) {
+export const ALARM_TOP = 75; // верх видимого неба в одиницях drawAlarm
+/** Небо під час тривоги: прожектори шукають, ціль падає. Без різких спалахів. Межі вікна дає той, хто малює. */
+export function drawAlarm(x, y, t, side, size) {
   at(x, y, 0, () => {
-    g.beginPath(); for (const [a, b, w, h] of [[-179, 75, 166, 122], [11, 75, 168, 122], [-179, 221, 166, 109], [11, 221, 168, 109]]) g.rect(a, b, w, h); g.clip();
     const go = Math.min(t, ALARM.hit) / ALARM.hit, a = side * (-150 + 215 * go), b = 108 + 26 * go, fade = Math.max(0, Math.min(1, t * 2, (ALARM.calm + 1.6 - t) / 1.4));
     for (const [base, sway] of [[-125, 0.9], [120, -0.7]]) {
       const lock = Math.min(1, Math.max(0, (t - 1.1) / 1.2)), free = base + 120 * Math.sin(t * 1.5 * sway + base), aim = free + (a - free) * lock;
@@ -313,11 +293,11 @@ export function drawAlarm(x, y, t, side) {
     else {
       const e = t - ALARM.hit, r = 74 * (1 - Math.exp(-e * 3.4)), glow = Math.max(0, 1 - e / 1.7), smoke = Math.max(0, Math.min(1, e * 2, (4 - e) / 2.6));
       for (const [sx, sy, sr] of [[-20, 0, 26], [16, -10, 32], [2, 14, 24], [34, 8, 20]]) E(a + sx * (1 + e * 0.25), b + sy - e * 9, sr * (0.7 + e * 0.16), sr * (0.6 + e * 0.14), `rgba(150,156,170,${0.42 * smoke})`);
-      const halo = g.createRadialGradient(a, b, 3, a, b, r * 1.9 + 1); halo.addColorStop(0, `rgba(255,214,120,${0.95 * glow})`); halo.addColorStop(0.4, `rgba(255,120,50,${0.6 * glow})`); halo.addColorStop(1, "rgba(255,90,40,0)"); g.fillStyle = halo; g.fillRect(-190, 60, 380, 290);
+      const halo = g.createRadialGradient(a, b, 3, a, b, r * 1.9 + 1); halo.addColorStop(0, `rgba(255,214,120,${0.95 * glow})`); halo.addColorStop(0.4, `rgba(255,120,50,${0.6 * glow})`); halo.addColorStop(1, "rgba(255,90,40,0)"); g.fillStyle = halo; g.fillRect(-400, -60, 800, 500);
       for (let i = 0; i < 7; i++) { const w = i * 0.9 + 0.3, sp = 46 + (i % 3) * 22; g.globalAlpha = Math.max(0, 1 - e / 2.1); E(a + Math.cos(w) * sp * e, b + Math.sin(w) * sp * 0.6 * e + 46 * e * e, 5, 5, i % 2 ? "#ffb14a" : "#ff7a3a"); }
       g.globalAlpha = 1;
     }
-  }, SCALE);
+  }, size);
 }
 /** Лапа, що обіймає сусіда: dir куди тягнеться, reach як далеко, low на якій висоті. */
 export function drawHug(c, dir, reach, low) {

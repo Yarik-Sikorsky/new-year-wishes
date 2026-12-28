@@ -12,6 +12,7 @@ export async function createStore(config) {
   const roomRef = (id) => fs.doc(db, "rooms", id);
   const people = (id) => fs.collection(db, "rooms", id, "participants");
   const cards = (id) => fs.collection(db, "rooms", id, "cards");
+  const gifts = (id) => fs.collection(db, "rooms", id, "gifts");
   const myCards = (id) => fs.query(cards(id), fs.where("authorId", "==", me));
   const used = new Map(); // стіл → номери моїх карток, щоб нова не затерла наявну
   const rows = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -45,6 +46,9 @@ export async function createStore(config) {
       return fs.setDoc(fs.doc(cards(id), slot), { text, signature, authorId: me });
     },
     deleteCard: (id, cardId) => fs.deleteDoc(fs.doc(cards(id), cardId)),
+    // Особливі побажання: по одному на людину, лише номер зі списку в gifts.js
+    watchGifts: (id, cb, fail) => fs.onSnapshot(gifts(id), (s) => cb(rows(s)), fail),
+    saveGift: (id, wish) => fs.setDoc(fs.doc(gifts(id), me), { wish }),
     // Саме з сервера, щоб у всіх був однаковий повний набір карток.
     async getDraw(id) {
       const [p, c] = await Promise.all([fs.getDocsFromServer(people(id)), fs.getDocsFromServer(cards(id))]);

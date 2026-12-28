@@ -35,7 +35,7 @@ try {
     await page.goto("http://localhost:8099/", { waitUntil: "domcontentloaded" });
     await has("Друзі: 6"); await has("Ваше побажання"); await look("0-demo"); await page.reload({ waitUntil: "domcontentloaded" }); await has("Друзі: 6");
     await page.goto("http://localhost:8099/?start", { waitUntil: "domcontentloaded" });
-    await has("Капелюх побажань:"); await look("1-home"); await click("Почати гру");
+    await has("Котошапка"); await look("1-home"); await click("Почати гру");
     await has("Зберіть свого котика"); await has("Як тебе звати?"); await has("1 січня о 00:00"); assert.equal(await page.$("input[type=datetime-local]"), null); await look("2-maker");
     await click("Сісти за стіл"); await has("Спершу напиши ім'я!");
     // Збираємо котика: кожна вкладка працює, вибране позначено
@@ -65,7 +65,8 @@ try {
     await new Promise((r) => setTimeout(r, 700)); await look("4-reveal");
     await click("Пауза"); await has("Продовжити"); await click("Далі"); await slide(2);
     await click("Усі результати"); await has("Кому що дісталося"); await look("5-board");
-    assert.equal(await page.$$eval(".slip", (e) => e.length), 13);
+    assert.equal(await page.$$eval(".slip:not(.gift)", (e) => e.length), 13);
+    assert.equal(await page.$$eval("#of-taras1 .gift", (e) => e.length), 1, "побажання котика в друга не видно");
     assert.equal(await page.$$eval("img", (e) => e.length), 0, "HTML у картці виконався");
     // Котик-розробник: підказка, спуск до банки, відмова з перепитуванням, донат і побажання. Саму банку тест не відкриває
     const until = (f, ms = 12000, ...a) => page.waitForFunction(f, { timeout: ms }, ...a), inTreat = (q) => page.waitForSelector(`#treat ${q}`, { visible: true, timeout: 12000 }), tap = async (q) => { await inTreat(q); await page.$eval(`#treat ${q}`, (e) => e.click()); };
@@ -79,9 +80,11 @@ try {
     // Картка стала нижчою: котик опускається разом із нею, а не висить у повітрі
     await page.bringToFront(); await page.waitForFunction(() => { const y = +document.querySelector(".t-cat").style.transform.match(/,\s*(-?[\d.]+)px/)[1]; return document.querySelector(".t-card h2")?.textContent === "Біжу до банки!" && Math.abs(y - 5 - parseFloat(document.querySelector(".t-card").style.top)) < 2; }, { timeout: 5000 });
     await inTreat(".t-pick"); await look("8e-treat-pick"); await tap(".t-pick button"); await inTreat(".t-wish"); const secret = await page.$eval("#treat .t-wish", (e) => e.firstChild.textContent); await tap(".t-card button.t-main"); await until(() => !document.querySelector("#treat.open"));
-    // Таємне побажання лягає до власних і лишається після повторного показу
-    const gifts = () => page.$$eval(".me .slip.gift", (e) => e.map((x) => x.innerText)); assert.equal((await gifts()).length, 1); assert.ok((await gifts())[0].includes(secret) && (await gifts())[0].includes("Від: котика-розробника")); await new Promise((r) => setTimeout(r, 2500)); await look("8f-gift");
-    await click("Подивитися ще раз"); await slide(1); assert.equal(await page.$("#treat"), null, "котик лишився поверх показу"); await click("Усі результати"); await has("Кому що дісталося"); assert.equal((await gifts()).length, 1); await click("Подивитися ще раз"); await slide(1);
+    // Особливе побажання лягає першим до власних, лишається після повторного показу, друге не видають
+    const gifts = () => page.$$eval(".me .slips > :first-child.gift", (e) => e.map((x) => x.innerText)); assert.equal((await gifts()).length, 1); assert.ok((await gifts())[0].includes(secret) && (await gifts())[0].includes("Від котика, який створив цю гру")); await new Promise((r) => setTimeout(r, 2500)); await look("8f-gift");
+    await page.$eval("#of-taras1", (e) => e.scrollIntoView()); await page.screenshot({ path: `shots/8g-gift-friend-${width}.png` });
+    await tap(".t-cat"); await until(() => document.querySelector("#treat.open .t-jar.hit")); await tap(".t-card a.t-main"); await has("вже у списку"); assert.equal(await page.$("#treat .t-pick"), null); await tap(".t-card button.t-main");
+    await click("Подивитися ще раз"); await slide(1); assert.equal(await page.$("#treat"), null, "котик лишився поверх показу"); await click("Усі результати"); await has("Кому що дісталося"); assert.equal((await gifts()).length, 1); assert.equal(await page.$$eval(".gift", (e) => e.length), 2); await click("Подивитися ще раз"); await slide(1);
     // Мої столи: назва вгорі повертає до списку, новий стіл питає назву, з нового стола можна повернутися
     await page.locator("#title").click(); await has("Мої столи"); await has("Шапку відкрито, є результати");
     await click("Новий стіл"); await has("Як назвемо?"); await look("7b-new"); await click("Назад"); await has("Мої столи"); await click("Новий стіл");

@@ -99,3 +99,5 @@ ol{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:10px;font
 @media(max-height:640px){[data-tone=make] header{top:8px;min-height:0}[data-tone=make] #clock{display:none}#ask{padding:8px 14px 11px}#ask span{font-size:16px;margin-bottom:6px}#ask input{height:42px;font-size:20px}.options{--h:116px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:385px){.paper .row{gap:6px 8px}.paper .check{gap:7px}.paper .row .main{padding:6px 14px;font-size:16px}}
+.board .slip.gift{position:relative;grid-column:1/-1;margin-top:58px;padding:18px;border:3px solid var(--ink);border-radius:14px;background:#7a5cff;color:#fff;box-shadow:5px 6px 0 var(--ink)}.board .slip.gift p{font-size:25px;line-height:1.1;font-weight:900;letter-spacing:-.02em}.board .slip.gift small{color:#fff;margin-top:10px}
+.gift b{display:block;font-size:14px;margin-bottom:8px;color:#ffd95c}.gift .peeker{position:absolute;right:14px;top:-72px;width:150px;height:92px}

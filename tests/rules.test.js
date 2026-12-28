@@ -98,3 +98,21 @@ test("інших місць у базі не існує", async () => {
   await assertFails(setDoc(doc(db("taras"), "junk/1"), { a: 1 }));
   await assertFails(setDoc(doc(db("taras"), "rooms/open/junk/1"), { a: 1 }));
 });
+
+/* ---------- Особливе побажання котика ---------- */
+test("особливе побажання учасник додає собі після 00:00, і його бачить увесь стіл", async () => {
+  await assertSucceeds(setDoc(doc(db("taras"), "rooms/done/gifts/taras"), { wish: 1 }));
+  await assertSucceeds(getDocs(collection(db("olia"), "rooms/done/gifts")));
+  await assertFails(getDocs(collection(env.unauthenticatedContext().firestore(), "rooms/done/gifts")));
+});
+test("атака: від імені котика не вписати свій текст, не подарувати за іншого, не змінити й не стерти", async () => {
+  const mine = doc(db("taras"), "rooms/done/gifts/taras");
+  for (const bad of [{ wish: "Мій текст" }, { wish: 1, text: "Мій текст" }, { text: "Мій текст" }, {}, { wish: -1 }, { wish: 100 }, { wish: 1.5 }, { wish: null }]) await assertFails(setDoc(mine, bad));
+  await assertFails(setDoc(doc(db("taras"), "rooms/done/gifts/olia"), { wish: 1 }));
+  await assertFails(setDoc(doc(db("stranger"), "rooms/done/gifts/stranger"), { wish: 1 }));
+  await assertFails(setDoc(doc(db("taras"), "rooms/open/gifts/taras"), { wish: 1 })); // ще до 00:00
+  await assertSucceeds(setDoc(mine, { wish: 1 }));
+  await assertFails(setDoc(mine, { wish: 2 }));
+  await assertFails(deleteDoc(mine));
+  await assertFails(deleteDoc(doc(db("host"), "rooms/done/gifts/taras")));
+});

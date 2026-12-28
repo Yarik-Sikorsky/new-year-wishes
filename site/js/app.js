@@ -6,6 +6,7 @@ import { fromCode, hash, lookOf, pickCats, randomCat, toCode } from "./cats.js";
 import { createMaker } from "./maker.js";
 import { createTables } from "./tables.js";
 import { buddy, createScene, peek, portrait, thinker, thought, trio, visit as touchMe } from "./scene.js";
+import { holdWand } from "./sparkler.js";
 import { SONGS, friendSong, mute, preload, wake } from "./sound.js";
 import { WISHES, keepGift, myGift } from "./gifts.js";
 import { giftCat, mountTreat } from "./treat.js";
@@ -148,9 +149,12 @@ function showRoom(room) {
   drawAt = room.drawAt;
   $("title").textContent = room.title;
 
+  let wand = null; // вогник у лапці вашого котика
+  const dropWand = () => { wand?.(); wand = null; };
   const tick = () => {
     const s = Math.ceil((room.drawAt - store.now()) / 1000);
     if (s <= 0) return showDraw(room);
+    if (view === "maker") { dropWand(); document.body.removeAttribute("data-final"); }
     if (view === "maker") return ($("clock").textContent = `${room.title}: ${when(room.drawAt)}`);
     const p = (n) => String(n).padStart(2, "0"), d = Math.floor(s / 86400);
     // Остання хвилина: великі цифри над столом, останні десять секунд найбільші
@@ -160,6 +164,10 @@ function showRoom(room) {
     $("test").textContent = s <= 61 ? "Тест: 00:00" : "Тест: хвилина";
     if (last === null) big.className = "";
     else if (big.textContent !== String(s) || !big.className) { big.textContent = s; big.className = ""; void big.offsetWidth; big.className = s <= 10 ? "count ten" : "count"; }
+    // За повним столом цифри піднімаються, щоб не закривати імен
+    const spot = last === null ? null : scene.countPlace(last); big.style.top = spot ? `calc(${spot[0]} * var(--u))` : ""; big.style.fontSize = spot ? `calc(${spot[1]} * var(--u))` : "";
+    document.body.toggleAttribute("data-final", Boolean(spot) && last <= 10);
+    if (last === null) dropWand(); else if (!wand && myCat.firstChild) wand = holdWand(myCat, cats.get(me), () => (room.drawAt - store.now()) / 1000, matchMedia("(prefers-reduced-motion: reduce)").matches);
     $("clock").textContent = last !== null ? "Остання хвилина!" : `через ${d ? days(d) + " " : ""}${p(Math.floor(s / 3600) % 24)}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`;
   };
 
@@ -279,7 +287,7 @@ function showRoom(room) {
     if (view === "full" && !full) return show(isIn ? "table" : "intro"); // місце звільнилося
     if (!view || (view === "table" && !isIn)) return show(isIn ? "table" : room.ownerId === me ? "maker" : "intro");
     const atTable = view === "table";
-    if (isIn) myCat.replaceChildren(buddy(cats.get(me)));
+    if (isIn) { dropWand(); myCat.replaceChildren(buddy(cats.get(me))); }
     const friends = people.filter((p) => p.id !== me).length;
     nav(...(atTable && friends ? [button(`Друзі: ${friends}`, showPeople)] : []));
     $("alone").hidden = !atTable || friends > 0;
@@ -345,7 +353,7 @@ function showRoom(room) {
   cleanup.push(store.watchParticipants(room.id, (v) => { people = v; update(); }, fail));
   cleanup.push(store.watchMyCards(room.id, (v) => { cards = v; if (view) update(); }, fail));
   const timer = setInterval(tick, 500);
-  cleanup.push(() => clearInterval(timer));
+  cleanup.push(() => { clearInterval(timer); dropWand(); document.body.removeAttribute("data-final"); $("big").style.top = $("big").style.fontSize = ""; });
   tick();
 }
 

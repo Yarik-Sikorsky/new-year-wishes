@@ -10,8 +10,8 @@
   "background_color": "#ffc93c",
   "theme_color": "#0f0e0f",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-mask-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icons/paws-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/paws-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/paws-mask-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

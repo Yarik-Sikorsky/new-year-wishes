@@ -24,7 +24,8 @@ function h(tag, props = {}, ...children) {
   return el;
 }
 const button = (textContent, onclick, className = "") => h("button", { type: "button", textContent, onclick, className });
-const note = (...children) => { $("note").replaceChildren(...children); $("note").className = children[0]?.classList.contains("sticker") ? "paper" : ""; $("note").hidden = !children.length; };
+const loaded = () => { if ("ready" in document.body.dataset) return; document.body.dataset.ready = ""; setTimeout(() => $("load").remove(), 400); }; // перший екран готовий, завантаження більше не потрібне
+const note = (...children) => { if (children.length) loaded(); $("note").replaceChildren(...children); $("note").className = children[0]?.classList.contains("sticker") ? "paper" : ""; $("note").hidden = !children.length; };
 const nav = (...buttons) => $("nav").replaceChildren(...buttons);
 
 let toastTimer;
@@ -375,7 +376,7 @@ async function showDraw(room) {
   $("title").textContent = room.title;
   let alive = true;
   cleanup.push(() => { alive = false; $("big").className = ""; });
-  tone("night");
+  tone("night"); loaded();
   $("big").textContent = "00:00"; $("big").className = "on";
   const pause = wait(1800);
   // База мовчить довше, ніж зазвичай: котик пояснює, щоб ніхто не закрив гру. Щойно вона відповість, листочок зникне сам

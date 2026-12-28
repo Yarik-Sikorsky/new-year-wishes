@@ -124,3 +124,6 @@ ol{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:10px;font
 #share{position:fixed;top:0;right:0;bottom:0;left:0;z-index:4;background:#0f0e0f;display:grid;place-items:center;padding:14px 18px;overflow:auto}#share[hidden]{display:none}
 .sheet{display:grid;gap:12px;width:min(100%,400px);color:#fff;text-align:center;justify-items:center}.sheet>img{display:block;width:min(100%,400px,(100vh - 232px)*.8);width:min(100%,400px,(100dvh - 232px)*.8);height:auto;aspect-ratio:4/5;border-radius:14px;background:#2b2a2b}.sheet p{font-size:14px}.sheet .duo{width:100%}.sheet .duo button{background:#fff}.sheet .duo .main{background:var(--yellow);color:var(--ink)}
 .looks{display:flex;gap:12px}.looks button{width:62px;height:77px;min-height:0;padding:0;border-radius:10px;overflow:hidden;background:#333;opacity:.6}.looks img{display:block;width:100%;height:100%}.looks img:not([src]),.sheet>img:not([src]){visibility:hidden}.looks button[aria-pressed=true]{opacity:1;box-shadow:0 0 0 3px #0f0e0f,0 0 0 6px var(--yellow)}
+/* Остання хвилина: вогник у вашого котика; за повним столом угорі лише цифри */
+#mycat .wand{position:absolute;left:-86px;bottom:-14px;width:180px;height:210px;pointer-events:none}
+header{transition:opacity .4s}body[data-final] header{opacity:0;pointer-events:none}

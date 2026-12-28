@@ -42,7 +42,7 @@ textarea{resize:none;height:76px;display:block}::placeholder{color:var(--soft);o
 .row{display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:space-between;align-items:center}.row.top{flex-wrap:nowrap}.row.top label{flex:1;font-size:21px;font-weight:900;letter-spacing:-.02em}
 .duo{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:4px}.duo button{min-height:56px;padding:6px 8px;border-radius:20px}
 .check{display:flex;align-items:center;gap:10px;min-height:46px;font-weight:500}.check input{width:24px;height:24px;margin:0;accent-color:var(--ink)}
-.hint,.from{color:var(--soft)}.lead{font-size:17px}.wish{font-size:clamp(20px,6.6vw,27px);line-height:1.08;letter-spacing:-.025em;font-weight:900;max-height:34vh;overflow:auto}
+.hint,.from{color:var(--soft)}.lead{font-size:17px}.wish{font-size:clamp(20px,6.6vw,27px);line-height:1.08;letter-spacing:-.025em;font-weight:900;max-height:34vh;overflow:auto;padding-bottom:2px;margin-bottom:-2px}
 /* Ваш котик визирає з-за стікера, дотик відкриває конструктор */
 #mycat{position:absolute;right:14px;bottom:calc(100% - 12px);width:116px;height:86px;min-height:0;padding:0;border-radius:14px;background:none}#mycat canvas{display:block;width:116px;height:86px}.row.top{min-height:44px}
 ol{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:10px;font-size:clamp(14px,3.85vw,15px)}ol li{counter-increment:n;display:grid;grid-template-columns:19px 1fr;align-items:baseline}ol li::before{content:counter(n);font-size:18px;font-weight:900}

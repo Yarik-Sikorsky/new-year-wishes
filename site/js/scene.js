@@ -162,14 +162,14 @@ export function createScene(canvas) {
   const pick = (o) => (o ? { mood: o.mood, next: o.next, trip: o.trip, away: o.away, pet: o.pet, taps: o.taps } : {});
   function setCount(n, force) { if (n === count && !force) return; count = n; hat = layer(170, 110, 77, () => drawHat(85, 45, n)); }
 
-  // Ім'я на білій плашці
+  // Ім'я на білій плашці. Без roundRect: на iPhone з iOS 15 його немає, і зникав увесь стіл
   function label(s, size = Math.max(13, (13 * H) / innerHeight)) {
     const max = Math.max(60, 262 * s.s);
     let text = s.name;
     view.font = `700 ${size}px Rubik, sans-serif`;
     if (view.measureText(text).width > max) { while (text.length > 2 && view.measureText(text + "…").width > max) text = text.slice(0, -1); text += "…"; }
     const w = view.measureText(text).width + size * 1.4, h = size * 1.6, y = s.t - (nameLift(s.look) - 6) * s.s - s.hop - h;
-    view.textAlign = "center"; view.fillStyle = focus !== null && s.id === focus ? "#ffc93c" : "#ffffff"; view.beginPath(); view.roundRect(s.x - w / 2, y, w, h, h / 2); view.fill(); view.fillStyle = "#0f0e0f"; view.fillText(text, s.x, y + size * 1.16);
+    view.textAlign = "center"; view.fillStyle = focus !== null && s.id === focus ? "#ffc93c" : "#ffffff"; view.beginPath(); view.arc(s.x - w / 2 + h / 2, y + h / 2, h / 2, Math.PI / 2, Math.PI * 1.5); view.arc(s.x + w / 2 - h / 2, y + h / 2, h / 2, -Math.PI / 2, Math.PI / 2); view.fill(); view.fillStyle = "#0f0e0f"; view.fillText(text, s.x, y + size * 1.16);
   }
   // Лапи з усіх боків тягнуться до шапки, дехто вже тримає листочок
   function buildWelcome() {

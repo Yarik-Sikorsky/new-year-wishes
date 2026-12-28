@@ -36,7 +36,8 @@ try {
     await has("Друзі: 6"); await has("Ваше побажання"); await look("0-demo"); await page.reload({ waitUntil: "domcontentloaded" }); await has("Друзі: 6");
     // Друг приходить погладити вашого котика (перший раз приблизно через 16 секунд) і повертається на місце
     const visitor = () => page.$eval("#guest", (e) => getComputedStyle(e).visibility); assert.equal(await visitor(), "hidden");
-    await page.waitForFunction(() => { const c = document.getElementById("above"); return new Uint32Array(c.getContext("2d").getImageData(0, 0, c.width, c.height).data.buffer).some(Boolean); }, { timeout: 12000 }); await look("0b-hint");
+    await page.evaluate(() => { const draw = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { if (t === "Погладь мене") window.hinted = true; return draw.call(this, t, ...a); }; });
+    await page.waitForFunction(() => window.hinted, { timeout: 12000 }); await look("0b-hint");
     await page.waitForFunction(() => getComputedStyle(document.getElementById("guest")).visibility === "visible", { timeout: 26000 }); await new Promise((r) => setTimeout(r, 2300)); await look("0c-visit");
     await page.waitForFunction(() => getComputedStyle(document.getElementById("guest")).visibility === "hidden", { timeout: 8000 });
     // Вимикачі пам'ятає цей телефон

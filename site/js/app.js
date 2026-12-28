@@ -274,7 +274,7 @@ function showRoom(room) {
   }
   // Підказка з'являється, коли людина нічого не робить, щонайбільше тричі й лише поки вона сама не торкнулася кота
   let touched = !store.demo && saved("petted", false), shown = 0;
-  const suggest = () => { if (!touched && shown < 3 && view === "table" && $("panel").hidden && document.activeElement !== text && !text.value && people.length > 1) { if (scene.hint(cats.get(me), () => { const r = myCat.getBoundingClientRect(); return [r.right - 58, r.bottom - 49]; })) shown++; } };
+  const suggest = () => { if (!touched && shown < 3 && view === "table" && $("panel").hidden && document.activeElement !== text && !text.value && people.length > 1) { if (scene.hint(cats.get(me))) shown++; } };
   const hints = [setTimeout(suggest, 2500), setInterval(suggest, 26000)];
   // Ви торкнулися чужого котика: його власник це побачить
   scene.onTouch((id, kind) => {

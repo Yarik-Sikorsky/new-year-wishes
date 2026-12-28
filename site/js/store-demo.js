@@ -65,7 +65,7 @@ export function createStore() {
       r.touched = (from, kind, at = store.now()) => { if (from && r.people.has(from)) cb({ from, kind, at }); };
       const later = (ms) => { timer = setTimeout(() => { if (!document.hidden) r.touched(some()[0], Math.random() < 0.7 ? "pet" : "poke"); later(30000 + Math.random() * 20000); }, ms); };
       later(16000);
-      const away = () => { if (document.hidden) return (left = store.now()); if (left && store.now() - left > 4000) { const at = left + 1000; setTimeout(() => some().slice(0, 2).forEach((p) => r.touched(p, "pet", at)), 300); } left = 0; };
+      const away = () => { if (document.hidden) return (left = store.now()); if (left && store.now() - left > 4000) { const at = left + 1000; setTimeout(() => some().slice(0, 2).forEach((p, i) => r.touched(p, "pet", at + i)), 300); } left = 0; };
       document.addEventListener("visibilitychange", away);
       return () => { clearTimeout(timer); clearTimeout(r.reply); r.touched = null; document.removeEventListener("visibilitychange", away); };
     },

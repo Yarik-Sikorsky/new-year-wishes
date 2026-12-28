@@ -8,7 +8,7 @@ const H = 844; // висота сцени в умовних одиницях, ш
 const HAT = 544;
 const BIG = 1.22; // розмір лап на першій сторінці
 const HELLO = ["Няв!", "Няв?", "Мур?", "Привіт!"], SCOLD = ["Шшш!", "Ей, не туди!", "Проти шерсті?!", "Фррр!"], ENOUGH = "Досить лоскотати!";
-const TIGHT = ["Тісно!", "Посунься!", "Ой, лапа!", "Мій хвіст!", "Вдихни!", "Не штовхайся!"]; // за повним столом
+const TIGHT = ["Тіснувато…", "Дихаємо по черзі", "Фух…", "Чия це лапа?", "Зате тепло!", "Втягни пузо!"]; // за повним столом
 const TOGETHER = ["laugh", "love", "laugh", "cool", "wink", "meow", "laugh"]; // як підхоплює стіл
 const REACTIONS = ["laugh", "love", "laugh", "cool", "laugh", "cry", "grump"]; // радісних більше
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -103,31 +103,32 @@ export function createScene(canvas) {
       });
     }
   }
-  /* Повний стіл: котам тісно. Хтось штовхається ліктем, і поштовх іде рядом, як хвиля. push: зсув, flat: наскільки кота сплюснуло */
-  let shove = null, nextShove = 0, tight = 0;
+  /* Повний стіл: котам тісно, але ніхто не штовхається. Вони втиснуті боками й дихають по черзі: один роздувся,
+     сусідів сплюснуло. Інколи хтось витягується вгору ковтнути повітря. push: зсув, flat: сплюснуло, rise: витягнувся */
+  let gulp = null, nextGulp = 0, tight = 0;
   function squeeze(now, on) {
-    tight += ((on ? 1 : 0) - tight) * 0.08;
-    if (!on) { shove = null; nextShove = now + 900; }
-    else if (!shove && now > nextShove) {
-      const who = [any(seats), any(seats)].sort((a, b) => a.row - b.row)[0], line = seats.filter((s) => s.row === who.row).sort((a, b) => a.x - b.x), i = line.indexOf(who), dir = i === 0 ? 1 : i === line.length - 1 ? -1 : Math.random() < 0.5 ? 1 : -1;
-      shove = { who, line, i, dir, born: now };
+    tight += ((on ? 1 : 0) - tight) * 0.06;
+    if (!on) { gulp = null; nextGulp = now + 1500; }
+    else if (!gulp && now > nextGulp) {
+      const who = [any(seats), any(seats)].sort((a, b) => a.row - b.row)[0];
+      gulp = { who, born: now };
       if (words.length < 3) say(who, any(TIGHT));
     }
-    if (shove && now - shove.born > 2300) { shove = null; nextShove = now + 300 + Math.random() * 900; }
-    for (const s of seats) {
-      s.push = s.flat = s.lean = 0; s.crush = null;
-      if (tight < 0.01) continue;
-      const sec = now / 1000;
-      s.push = Math.sin(sec * 2.6 + s.phase * 1.7) * 15 * s.s * tight; // соваються на місці
-      s.flat = (0.07 + 0.04 * Math.sin(sec * 3.1 + s.phase)) * tight;
-      s.lean = Math.sin(sec * 2.6 + s.phase * 1.7) * 0.035 * tight;
-      const at = shove ? shove.line.indexOf(s) : -1, far = at < 0 ? -1 : (at - shove.i) * shove.dir;
-      if (far < 0) continue;
-      const t = (now - shove.born) / 1000 - far * 0.13, wave = t <= 0 ? 0 : Math.exp(-t * 1.9) * Math.sin(Math.min(t * 7, Math.PI * 3)) * 0.82 ** far;
-      s.push += shove.dir * wave * 125 * s.s * tight;
-      s.flat += Math.abs(wave) * (far ? 0.36 : 0.1) * tight;
-      s.lean += shove.dir * wave * 0.17 * tight;
-      if (t > 0 && t < 1.5) s.crush = far ? (far === 1 ? "grump" : "wide") : "hiss";
+    if (gulp && now - gulp.born > 2600) { gulp = null; nextGulp = now + 900 + Math.random() * 1800; }
+    for (const s of seats) { s.push = s.flat = s.lean = s.rise = 0; s.crush = null; }
+    if (tight < 0.01) return;
+    for (const r of new Set(seats.map((s) => s.row))) {
+      const line = seats.filter((s) => s.row === r).sort((a, b) => a.x - b.x), up = gulp && line.includes(gulp.who) ? line.indexOf(gulp.who) : -1;
+      const pull = up < 0 ? 0 : Math.sin(Math.PI * Math.min(1, (now - gulp.born) / 2600)) ** 0.7;
+      line.forEach((s, i) => {
+        const breath = Math.sin(now / 760 + r * 1.3 + i * Math.PI); // сусіди дихають навпаки
+        s.flat = -0.05 - 0.13 * breath; // менше нуля: роздувся й притис сусідів
+        s.push = (W / 2 - s.x) * 0.1;
+        s.lean = (i % 2 ? -1 : 1) * 0.045 + 0.012 * breath; // голова до голови
+        if (i === up) { s.rise = 62 * pull; s.flat += (0.28 - s.flat) * pull; s.lean *= 1 - pull; s.crush = "meow"; }
+        else if (up >= 0 && Math.abs(i - up) === 1) { s.push += (i - up) * -9 * s.s * pull; s.crush = "purr"; }
+        s.push *= tight; s.flat *= tight; s.lean *= tight; s.rise *= tight * s.s;
+      });
     }
   }
   const pick = (o) => (o ? { mood: o.mood, next: o.next, pet: o.pet, taps: o.taps } : {});
@@ -278,7 +279,7 @@ export function createScene(canvas) {
       const pet = s.pet && now < s.pet.until ? s.pet : null, mood = pet ? pet.mood : at0 >= 0 ? (at0 < 0.7 ? null : at0 < ALARM.calm ? "wide" : at0 < ALARM.end - 0.6 ? "purr" : null) : last60 !== null && last60 <= 10 ? "wide" : s.crush ?? s.mood;
       if (!pet) s.pet = null;
       s.puff = (s.puff ?? 0) + ((pet?.mood === "hiss" ? 1 : 0) - (s.puff ?? 0)) * 0.3;
-      view.save(); view.translate(s.x + (pet && !calm ? (pet.mood === "purr" ? Math.sin(sec * 70) * 0.7 : pet.mood === "hiss" ? Math.sin(sec * 55) * 0.9 : 0) : 0) + (s.dir ?? 0) * hug * (s.near ?? 0) + s.push, s.t - up);
+      view.save(); view.translate(s.x + (pet && !calm ? (pet.mood === "purr" ? Math.sin(sec * 70) * 0.7 : pet.mood === "hiss" ? Math.sin(sec * 55) * 0.9 : 0) : 0) + (s.dir ?? 0) * hug * (s.near ?? 0) + s.push, s.t - up - (s.rise ?? 0));
       if (s.flat) { view.translate(0, 300 * s.s); view.rotate(s.lean); view.scale(1 - s.flat, 1 + s.flat * 0.55); view.translate(0, -300 * s.s); } // сплюснуло з боків, тож витягся вгору
       if (s.dir && hug) { view.translate(0, 300 * s.s); view.rotate(s.dir * hug * 0.07); view.translate(0, -300 * s.s); }
       if (s.puff > 0.02) { view.save(); view.scale(s.s, s.s); on(view, null, () => drawFluff(s.look, s.puff)); view.restore(); }
@@ -288,7 +289,7 @@ export function createScene(canvas) {
       view.restore();
     }
     if (row !== null) arms(row);
-    for (const s of [...seats].sort((a, b) => b.row - a.row)) label(s.dir && hug ? { ...s, x: s.x + s.dir * hug * s.near * 1.6 } : s.push ? { ...s, x: s.x + s.push * 1.5, hop: s.hop + s.flat * 165 * s.s } : s);
+    for (const s of [...seats].sort((a, b) => b.row - a.row)) label(s.dir && hug ? { ...s, x: s.x + s.dir * hug * s.near * 1.6 } : s.push ? { ...s, x: s.x + s.push + s.lean * 330 * s.s, hop: s.hop + s.flat * 165 * s.s + s.rise } : s);
     view.drawImage(table, 0, 0, W, H);
     on(view, null, () => { for (const s of seats) if (s.row === 0) for (const q of [-1, 1]) if (!(hug > 0.25 && s.dir === q)) drawPaw(s.look, ...pawAt(W, s.push ? { ...s, x: s.x + s.push * 0.6 } : s, q), s.s); });
     // Опівночі світло гасне, як у першому варіанті: лишаються шапка, гірлянда й салют

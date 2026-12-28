@@ -29,6 +29,25 @@ export function stopPurr() {
   out.gain.cancelScheduledValues(t); out.gain.setValueAtTime(out.gain.value, t); out.gain.linearRampToValueAtTime(0, t + 0.4);
   for (const n of all) n.stop(t + 0.45);
 }
+/** Готує звук під час дотику: iPhone не дає ввімкнути його згодом. */
+export function wake() { if (!muted) try { start(); } catch { /* без звуку теж добре */ } }
+/** Оплески м'якими лапками: багато коротких глухих ударів, густіше посередині. cats: скільки котів плеще. */
+export function applause(cats = 3) {
+  if (muted) return;
+  try {
+    start(); const t = ctx.currentTime + 0.05, out = node("Gain", { gain: 0.5 }), hands = Math.min(9, 2 + cats);
+    out.connect(ctx.destination); out.gain.setValueAtTime(0.5, t + 1); out.gain.linearRampToValueAtTime(0.08, t + 1.75);
+    for (let c = 0; c < hands; c++) {
+      const beat = 0.17 + Math.random() * 0.06, tone = 750 + Math.random() * 900;
+      for (let at = Math.random() * 0.2; at < 1.7; at += beat * (0.9 + Math.random() * 0.2)) {
+        const src = node("BufferSource", { buffer: noise }), band = node("BiquadFilter", { type: "bandpass", frequency: tone, Q: 1.1 }), hit = node("Gain", { gain: 0 }), s = t + at;
+        chain(src, band, hit, out);
+        hit.gain.setValueAtTime(0, s); hit.gain.linearRampToValueAtTime(0.5 + Math.random() * 0.4, s + 0.004); hit.gain.exponentialRampToValueAtTime(0.001, s + 0.07);
+        src.start(s, Math.random()); src.stop(s + 0.08);
+      }
+    }
+  } catch { /* без звуку теж добре */ }
+}
 /** Шипіння: короткий різкий шум. */
 export function hiss(pitch = 1) {
   if (muted) return;

@@ -123,6 +123,12 @@ export function drawFluff(c, amount) {
     g.restore(); });
 }
 export function drawHeart(x, y, s, alpha) { g.save(); g.globalAlpha = alpha; at(x, y, 0, () => P("M0,10 C-17,-2 -9,-14 0,-5 C9,-14 17,-2 0,10Z", "#d8392f", 2.6), s); g.restore(); }
+/** Котик плеще лапками перед грудьми. open: 0 лапки разом, 1 розведені; up: наскільки підняті. */
+export function drawClap(c, open, up) {
+  const y = 330 - 150 * up;
+  both((k) => drawLongArm(c, [k * 92, 350], [k * (24 + 42 * open), y], -10, 0.95));
+  if (open < 0.3 && up > 0.8) both((k) => { g.save(); g.scale(k, 1); P(`M34,${Math.round(y - 42)} l12,-20 M58,${Math.round(y - 26)} l22,-10`, null, 6); g.restore(); });
+}
 export function drawPaw(c, x, y, s) { at(x, y, 0, () => { E(0, 0, 29, 22, c.bib ?? c.col, 7.5); P("M-8,5 v12 M8,5 v12", null, 4.5); }, s); }
 
 /* ---------- Кімната і стіл ---------- */

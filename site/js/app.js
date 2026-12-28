@@ -6,7 +6,7 @@ import { fromCode, hash, lookOf, pickCats, randomCat, toCode } from "./cats.js";
 import { createMaker } from "./maker.js";
 import { createTables } from "./tables.js";
 import { buddy, createScene, peek, portrait, thinker, thought, trio, visit as touchMe } from "./scene.js";
-import { mute } from "./sound.js";
+import { mute, wake } from "./sound.js";
 import { WISHES, keepGift, myGift } from "./gifts.js";
 import { giftCat, mountTreat } from "./treat.js";
 
@@ -210,6 +210,7 @@ function showRoom(room) {
   }
   submit(cardForm, async () => {
     if (!text.value.trim()) return toast("Спершу напишіть побажання.");
+    wake();
     const was = editing, count = cards.length + 1;
     if (!was && cards.length >= MAX_CARDS) return toast(`У шапці вже ${MAX_CARDS} ваших побажань. Щоб додати нове, змініть або видаліть старе.`);
     await store.saveCard(room.id, { id: was?.id, text: text.value.trim(), signature: sign.checked ? mine().name : null });
@@ -217,6 +218,7 @@ function showRoom(room) {
     text.blur();
     if (was) return toast("Зміни збережено.");
     await scene.throwIn();
+    scene.applaud();
     if (offered || count < 3 || room.drawAt - store.now() < 90000) return toast("Побажання в котошапці! Пишіть ще.");
     offered = true; keep("offered", true); offer.hidden = false;
   });

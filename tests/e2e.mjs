@@ -6,12 +6,12 @@ import { extname } from "node:path";
 import assert from "node:assert/strict";
 
 const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2", ".png": "image/png" };
-let full = false; // чи віддавати демо, у якому за столом уже 20 чужих котиків
+let full = false, asSite = false; // чи віддавати демо, у якому за столом уже 20 чужих котиків
 const server = createServer(async (q, r) => {
   try {
     const p = new URL(q.url, "http://x").pathname.replace(/\/$/, "/index.html");
     // Тест завжди в демо-режимі, щоб не писати у справжню базу
-    const body = p === "/js/config.js" ? "export const firebaseConfig = null;" : full && p === "/js/store-demo.js" ? (await readFile("site" + p, "utf8")).replace("let shift = 0;", 'for (let i = 7; i <= 20; i++) friends["f" + i] = { name: "Котик " + i };\nlet shift = 0;').replace("ownerId: ME }", 'ownerId: "olia1" }') : await readFile("site" + p);
+    const body = p === "/js/config.js" ? `export const firebaseConfig = ${asSite ? '{ projectId: "fake" }' : "null"};` : full && p === "/js/store-demo.js" ? (await readFile("site" + p, "utf8")).replace("let shift = 0;", 'for (let i = 7; i <= 20; i++) friends["f" + i] = { name: "Котик " + i };\nlet shift = 0;').replace("ownerId: ME }", 'ownerId: "olia1" }') : await readFile("site" + p);
     r.writeHead(200, { "content-type": types[extname(p)] }).end(body);
   } catch { r.writeHead(404).end(); }
 }).listen(8099);
@@ -130,6 +130,16 @@ try {
     await says("Місць уже немає"); await says("уже сидять 20 котиків"); await new Promise((r) => setTimeout(r, 600)); await guest.screenshot({ path: `shots/8-full-${width}.png` });
     await press("Створити свій стіл"); await says("Як назвемо?");
     full = false;
+    // Адреса з ?demo на сайті зі справжньою базою: вигадані друзі, до бази жодного запиту
+    asSite = true;
+    const trial = await (await browser.createBrowserContext()).newPage(), asked = [];
+    trial.on("pageerror", (e) => errors.push(e.message)); trial.on("request", (q) => asked.push(q.url()));
+    await trial.setViewport({ width, height: 800 }); await trial.goto("http://localhost:8099/?demo", { waitUntil: "domcontentloaded" });
+    const shows = (t) => trial.waitForFunction((t) => document.body.innerText.includes(t), { timeout: 5000 }, t);
+    await shows("Друзі: 6"); await shows("Тест: хвилина"); assert.equal(await trial.title(), "Котошапка: тестова гра");
+    await trial.reload({ waitUntil: "domcontentloaded" }); await shows("Друзі: 6"); await trial.screenshot({ path: `shots/9-demo-${width}.png` });
+    assert.ok(asked.length && asked.every((u) => u.startsWith("http://localhost:8099/") && !u.includes("store-firebase")), "демо звернулося до бази");
+    asSite = false;
     assert.deepEqual(errors, []);
     console.log(`ширина ${width}: усе пройшло`);
   }

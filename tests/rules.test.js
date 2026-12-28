@@ -2,7 +2,7 @@
 import test, { before, after, beforeEach } from "node:test";
 import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
-import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, collectionGroup, getCountFromServer, query, where, Timestamp } from "firebase/firestore";
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, collectionGroup, getCountFromServer, query, where, Timestamp, serverTimestamp } from "firebase/firestore";
 
 let env;
 const at = (min) => Timestamp.fromMillis(Date.now() + min * 60000);
@@ -41,11 +41,11 @@ test("після 00:00 нічого не змінити", async () => {
   await assertFails(deleteDoc(doc(db("olia"), "rooms/done/cards/c1")));
   await assertFails(setDoc(doc(db("late"), "rooms/done/participants/late"), { name: "Пізній" }));
 });
-test("котик зберігається лише свій і лише як шість цифр", async () => {
+test("котик зберігається лише свій і лише як шість чи сім цифр", async () => {
   const me = doc(db("taras"), "rooms/open/participants/taras");
   await assertSucceeds(setDoc(me, { name: "Тарас", cat: "202201" }));
-  await assertSucceeds(setDoc(me, { name: "Тарас", cat: "111033" })); // передумав
-  for (const cat of ["20220", "2022011", "<img>1", 202201, { hat: 1 }]) await assertFails(setDoc(me, { name: "Тарас", cat }));
+  await assertSucceeds(setDoc(me, { name: "Тарас", cat: "1110332" })); // передумав, тепер із голосом
+  for (const cat of ["20220", "20220111", "<img>1", 202201, { hat: 1 }]) await assertFails(setDoc(me, { name: "Тарас", cat }));
   await assertFails(setDoc(doc(db("taras"), "rooms/open/participants/olia"), { name: "Оля", cat: "202201" }));
   await assertFails(setDoc(doc(db("taras"), "rooms/done/participants/taras"), { name: "Тарас", cat: "202201" }));
 });
@@ -97,6 +97,28 @@ test("стіл не видалити, не присвоїти й не створ
 test("інших місць у базі не існує", async () => {
   await assertFails(setDoc(doc(db("taras"), "junk/1"), { a: 1 }));
   await assertFails(setDoc(doc(db("taras"), "rooms/open/junk/1"), { a: 1 }));
+});
+
+/* ---------- Дотики до котиків ---------- */
+const touch = (to, kind = "pet", at = serverTimestamp()) => ({ to, kind, at });
+test("дотик бачить лише той, кого торкнулися", async () => {
+  await assertSucceeds(setDoc(doc(db("taras"), "rooms/open/touches/taras"), touch("olia")));
+  await assertSucceeds(getDocs(query(collection(db("olia"), "rooms/open/touches"), where("to", "==", "olia"))));
+  await assertFails(getDocs(collection(db("olia"), "rooms/open/touches")));
+  await assertFails(getDocs(query(collection(db("host"), "rooms/open/touches"), where("to", "==", "olia"))));
+});
+test("атака: дотиками не засипати, не вдати іншого, не вписати текст, не торкнутися з-поза столу", async () => {
+  const mine = doc(db("taras"), "rooms/open/touches/taras");
+  for (const bad of [touch("olia", "kick"), touch("olia", "<b>"), { ...touch("olia"), text: "Привіт" }, touch("taras"), touch("stranger"), touch(5), touch("olia", "pet", at(-5)), touch("olia", "pet", at(60)), { to: "olia", kind: "pet" }]) await assertFails(setDoc(mine, bad));
+  await assertFails(setDoc(doc(db("taras"), "rooms/open/touches/host"), touch("olia")));
+  await assertFails(setDoc(doc(db("taras"), "rooms/open/touches/taras_2"), touch("olia")));
+  await assertFails(setDoc(doc(db("stranger"), "rooms/open/touches/stranger"), touch("olia")));
+  await assertFails(setDoc(doc(db("taras"), "rooms/done/touches/taras"), touch("olia"))); // після 00:00
+  await assertSucceeds(setDoc(mine, touch("olia")));
+  await assertFails(setDoc(mine, touch("host"))); // одразу вдруге
+  await assertFails(deleteDoc(mine)); // стерти й почати спочатку теж не можна
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "rooms/open/touches/taras"), touch("olia", "pet", at(-1))));
+  await assertSucceeds(setDoc(mine, touch("host", "poke"))); // минув час
 });
 
 /* ---------- Особливе побажання котика ---------- */

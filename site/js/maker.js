@@ -1,11 +1,14 @@
 // Екран «Зберіть свого котика»: ім'я, вкладки з рисами й кубик. Не знає про стіл і базу.
 import { PARTS, lookOf, randomCat, swatch } from "./cats.js";
 import { pawPair, thumb } from "./scene.js";
+import { meow } from "./sound.js";
 
-const TABS = { size: "Фігура", color: "Колір", eyes: "Очі", whisk: "Вуса", hat: "Шапка" };
+const TABS = { size: "Фігура", color: "Колір", eyes: "Очі", whisk: "Вуса", hat: "Шапка", voice: "Голос" };
+// Хвилька показує характер голосу
+const WAVES = [[6, 12, 18, 13, 7], [20, 28, 32, 27, 18], [7, 21, 8, 18, 6], [26, 10, 29, 9, 22], [8, 18, 29, 18, 8, 18, 29], [6, 11, 17, 24, 32]];
 
 /** h: створює елемент. onChange(риси) викликається після кожної зміни. */
-export function createMaker(h, onChange) {
+export function createMaker(h, onChange, onSing = () => {}) {
   let cat = randomCat(), tab = "hat";
   const name = h("input", { id: "name", maxLength: 30, autocomplete: "given-name", placeholder: "Ваше ім'я", oninput: () => greet() });
   // Котик питає сам: хмаринка з полем висить над його головою
@@ -23,11 +26,16 @@ export function createMaker(h, onChange) {
     return b;
   };
   const pictures = (key) => h("div", { className: "pics " + key }, PARTS[key].map((_, i) => choice(key, i, "pic", thumb(lookOf({ ...cat, [key]: i }), key))));
+  const voices = () => h("div", { className: "pics voices" }, PARTS.voice.map((title, i) => {
+    const b = choice("voice", i, "pic", h("span", { className: "wave" }, WAVES[i].map((v) => { const bar = h("i"); bar.style.height = `${v}px`; return bar; })), h("span", { textContent: title }));
+    const pick = b.onclick; b.onclick = () => { pick(); meow(i); onSing(); };
+    return b;
+  }));
   function draw(focus) {
     tabs.replaceChildren(...Object.entries(TABS).map(([key, title]) => h("button", { type: "button", className: "tab", textContent: title, ariaPressed: String(key === tab), onclick: () => { tab = key; draw(".tab[aria-pressed=true]"); } })));
     options.replaceChildren(...(tab === "color"
       ? [h("div", { className: "dots" }, PARTS.color.map((_, i) => { const dot = h("i"); dot.style.background = swatch(i); return choice("color", i, "dot", dot); })), pictures("coat")]
-      : [pictures(tab)]));
+      : tab === "voice" ? [voices()] : [pictures(tab)]));
     if (focus) form.querySelector(focus)?.focus({ preventScroll: true }); // кнопки щойно перемальовано, повертаємо місце для клавіатури
     greet();
     onChange(cat);
@@ -44,6 +52,6 @@ export function createMaker(h, onChange) {
     miss() { question.textContent = "Спершу напиши ім'я!"; ask.classList.remove("miss"); void ask.offsetWidth; ask.classList.add("miss"); name.focus(); },
     get cat() { return cat; },
     /** Показати котика, якого вже зібрали раніше, або нового. */
-    open(person, button) { if (person) { name.value = person.name; cat = person.cat ?? cat; } go.textContent = button; draw(); },
+    open(person, button, at) { if (at) tab = at; if (person) { name.value = person.name; cat = person.cat ?? cat; } go.textContent = button; draw(); },
   };
 }

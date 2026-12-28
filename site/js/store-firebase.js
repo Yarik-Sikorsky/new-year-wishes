@@ -13,8 +13,10 @@ export async function createStore(config) {
   const people = (id) => fs.collection(db, "rooms", id, "participants");
   const cards = (id) => fs.collection(db, "rooms", id, "cards");
   const gifts = (id) => fs.collection(db, "rooms", id, "gifts");
+  const touches = (id) => fs.collection(db, "rooms", id, "touches");
   const myCards = (id) => fs.query(cards(id), fs.where("authorId", "==", me));
   const used = new Map(); // стіл → номери моїх карток, щоб нова не затерла наявну
+  let lastTouch = 0;
   const rows = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 
   return {
@@ -38,7 +40,11 @@ export async function createStore(config) {
     watchParticipants: (id, cb, fail) => fs.onSnapshot(people(id), (s) => cb(rows(s)), fail),
     watchMyCards: (id, cb, fail) =>
       fs.onSnapshot(myCards(id), (s) => { used.set(id, s.docs.map((d) => d.id)); cb(rows(s)); }, fail),
-    join: (id, name, cat) => fs.setDoc(fs.doc(people(id), me), { name, cat }),
+    async join(id, name, cat) {
+      const put = (code) => fs.setDoc(fs.doc(people(id), me), { name, cat: code });
+      // Поки власник не опублікував правила з голосом, база приймає лише шість цифр: сідаємо без голосу
+      try { await put(cat); } catch (e) { if (e?.code !== "permission-denied") throw e; await put(cat.slice(0, 6)); }
+    },
     removeParticipant: (id, who) => fs.deleteDoc(fs.doc(people(id), who)),
     async saveCard(id, { id: cardId, text, signature }) {
       const slot = cardId ?? freeSlot(me, used.get(id) ?? (await fs.getDocsFromServer(myCards(id))).docs.map((d) => d.id));
@@ -49,6 +55,14 @@ export async function createStore(config) {
     // Особливі побажання: по одному на людину, лише номер зі списку в gifts.js
     watchGifts: (id, cb, fail) => fs.onSnapshot(gifts(id), (s) => cb(rows(s)), fail),
     saveGift: (id, wish) => fs.setDoc(fs.doc(gifts(id), me), { wish }),
+    // Дотики: в кожного один запис, новий затирає старий. Частіше ніж раз на 8 секунд не пишемо, щоб берегти ліміт бази
+    async touch(id, to, kind) {
+      if (Date.now() - lastTouch < 8000) return;
+      lastTouch = Date.now();
+      await fs.setDoc(fs.doc(touches(id), me), { to, kind, at: fs.serverTimestamp() });
+    },
+    watchTouches: (id, cb) => fs.onSnapshot(fs.query(touches(id), fs.where("to", "==", me)),
+      (s) => s.docChanges().forEach((c) => { const t = c.doc.data(); if (c.type !== "removed" && t.at) cb({ from: c.doc.id, kind: t.kind, at: t.at.toMillis() }); }), console.warn),
     // Саме з сервера, щоб у всіх був однаковий повний набір карток.
     async getDraw(id) {
       const [p, c] = await Promise.all([fs.getDocsFromServer(people(id)), fs.getDocsFromServer(cards(id))]);

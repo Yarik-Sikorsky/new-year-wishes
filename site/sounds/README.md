@@ -13,5 +13,5 @@
 Зроблено для гри: `purr.mp3`, `alarm.mp3`, `puff.mp3`.
 
 Музика приймача: старі мелодії (суспільне надбання), аранжування зроблено для гри:
-`song1` Щедрик, `song2` Jingle Bells, `song3` Тиха ніч, `song4` We Wish You a Merry Christmas, `song5` Deck the Halls (джаз).
+`jazz` Deck the Halls (джаз), `jingle` Jingle Bells, `merry` We Wish You a Merry Christmas.
 Інструменти: FluidR3 GM Soundfont (Frank Wen), CC BY 3.0, https://github.com/gleitz/midi-js-soundfonts

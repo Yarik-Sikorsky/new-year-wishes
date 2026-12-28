@@ -66,6 +66,20 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(request.resource.data.to));
       }
 
+      // Приймач на столі: один запис «now», хто яку мелодію ввімкнув. Лише за столом, до розподілу,
+      // від власного імені й не частіше ніж раз на 5 секунд на весь стіл
+      match /radio/now {
+        allow get: if signedIn();
+        allow create, update: if signedIn() && isOpen()
+          && request.resource.data.keys().hasOnly(['by', 'song', 'at'])
+          && request.resource.data.by == me()
+          && request.resource.data.song is int
+          && request.resource.data.song >= 0 && request.resource.data.song < 20
+          && request.resource.data.at == request.time
+          && (resource == null || request.time > resource.data.at + duration.value(5, 's'))
+          && exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(me()));
+      }
+
       // Особливе побажання котика-розробника: одне на людину, лише після розподілу й лише номер
       // зі списку (site/js/gifts.js). Свій текст від імені котика не вписати, змінити чи стерти не можна
       match /gifts/{uid} {

@@ -77,7 +77,7 @@ try {
     await page.mouse.move(cx, cy - 30); await page.mouse.down(); for (let i = 0; i < 8; i++) await page.mouse.move(cx, cy - 30 + i * 8); await look("4b-purr");
     for (let i = 8; i >= 0; i--) await page.mouse.move(cx, cy - 30 + i * 8); await look("4c-hiss"); await page.mouse.up(); await page.mouse.click(cx, cy);
     // Остання хвилина: великий відлік, листочок лишається, потім північ
-    await page.type("#text", "чернетка"); await click("Тест: хвилина"); await has("Остання хвилина!"); await page.waitForFunction(() => document.querySelector("#big.count") && +document.getElementById("big").textContent <= 60); assert.equal(await page.$eval("#text", (e) => e.value), "чернетка"); await look("3b-minute");
+    await page.type("#text", "чернетка"); await click("Тест: хвилина"); await has("Остання хвилина!"); await page.waitForFunction(() => document.querySelector("#big.count") && +document.getElementById("big").textContent <= 60); assert.equal(await page.$eval("#text", (e) => e.value), "чернетка"); await page.waitForSelector("#mycat .wand"); await new Promise((r) => setTimeout(r, 4500)); await look("3b-minute");
     await click("Тест: 00:00"); await page.waitForFunction(() => document.getElementById("big").textContent === "00:00"); await look("3c-midnight"); await slide(1);
     assert.equal(await page.$eval("#big", (e) => getComputedStyle(e).opacity), "0", "00:00 лишилося поверх показу");
     await new Promise((r) => setTimeout(r, 700)); await look("4-reveal");

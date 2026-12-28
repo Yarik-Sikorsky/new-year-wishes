@@ -2,7 +2,7 @@
 import { on, ALARM, ARM_TOP, ARM_WIDTH, ARMS, CAT, SCALE, catSide, drawAlarm, drawArm, drawBursts, drawCat, drawClap, drawFace, drawFireworks, drawFluff, drawGarland, drawHeart, drawHat, drawHatTop, drawHug, drawLongArm, drawPaw, drawRadio, drawSlip, drawTable, drawTree, drawWindow, garland, glow, nameLift, pawAt, radioAt, sparkle, tableEdge, treeAt, windowsAt } from "./paint.js";
 import { drawSparks, drawWand, waveAt } from "./sparkler.js";
 import { hash } from "./cats.js";
-import { alarmSound, applause, hiss, meow, purrPitch, quietScene, radioOn, startPurr, stopPurr, stopRadio, toggleRadio } from "./sound.js";
+import { SONGS, alarmSound, applause, hiss, meow, purrPitch, quietScene, radioOn, startPurr, stopPurr, stopRadio, toggleRadio } from "./sound.js";
 
 const H = 844; // висота сцени в умовних одиницях, ширина залежить від екрана
 const HAT = 544;
@@ -114,19 +114,20 @@ export function visit(canvas, look, friend, kind, text, born = performance.now()
   const cx = w - 72, edge = h - 11, s = 0.3, fx = cx - 88; // edge: край стікера, fx: місце друга
   const step = (now) => {
     if (canvas.turn !== turn) return;
-    const t = (now - born) / life, sec = (now - born) / 1000;
+    const t = (now - born) / life, sec = (now - born) / 1000, song = kind === "radio", beat = song && !calm ? Math.sin(sec * 5.2) * hereAt(t) : 0; // з приймачем обоє гойдаються в такт
     if (t >= 1 || !canvas.isConnected) { canvas.style.visibility = "hidden"; own.style.opacity = ""; return; }
     requestAnimationFrame(step);
-    const here = friend ? hereAt(t) : 0, arm = friend ? ramp(t, 0.26, 0.34) * (1 - ramp(t, 0.73, 0.79)) : 0, felt = arm > 0.9, shown = friend ? here : Math.min(1, t * 8, (1 - t) * 8);
+    const here = friend ? hereAt(t) : 0, arm = friend && !song ? ramp(t, 0.26, 0.34) * (1 - ramp(t, 0.73, 0.79)) : 0, felt = arm > 0.9, shown = friend ? here : Math.min(1, t * 8, (1 - t) * 8);
     g.setTransform(q, 0, 0, q, 0, 0); g.clearRect(0, 0, w, h);
     const cy = h - 49 - 22 * ramp(t, 0, 0.12) * (1 - ramp(t, 0.9, 1)), fy = h + 81 - 152 * here; // ваш трохи підводиться, друг виринає з-за стікера
     const poke = kind === "poke" ? Math.max(0, Math.sin(sec * 7)) ** 3 : 0, m = calm ? 0 : Math.sin(sec * 4.2);
-    const mood = !friend ? (kind === "pet" ? "love" : "meow") : felt ? (kind === "pet" ? "purr" : "meow") : null;
+    const mood = song ? (hereAt(t) > 0.9 ? "purr" : null) : !friend ? (kind === "pet" ? "love" : "meow") : felt ? (kind === "pet" ? "purr" : "meow") : null;
     on(g, 3, () => {
       g.save(); g.beginPath(); g.rect(0, -400, w, edge + 400); g.clip();
-      if (here > 0) { g.save(); g.translate(fx + 8 * arm, fy); g.rotate(0.06 * arm); g.scale(s, s); drawCat(friend); drawFace(friend, { mood: felt ? (kind === "pet" ? "love" : "wink") : null, look: [0.9, 0.1] }); g.restore(); }
-      g.save(); g.translate(cx + (felt && !calm ? (kind === "pet" ? Math.sin(sec * 60) * 0.7 : poke * 6) : 0), cy); if (kind === "pet") g.rotate(-0.05 * arm); g.scale(s, s); drawCat(look);
+      if (here > 0) { g.save(); g.translate(fx + 8 * arm, fy); g.rotate(0.06 * arm + 0.05 * beat); g.scale(s, s); drawCat(friend); drawFace(friend, { mood: song ? (here > 0.9 ? "laugh" : null) : felt ? (kind === "pet" ? "love" : "wink") : null, look: [0.9, 0.1] }); g.restore(); }
+      g.save(); g.translate(cx + (felt && !calm ? (kind === "pet" ? Math.sin(sec * 60) * 0.7 : poke * 6) : 0), cy); g.rotate((kind === "pet" ? -0.05 * arm : 0) - 0.05 * beat); g.scale(s, s); drawCat(look);
       drawFace(look, { mood, look: friend ? [-0.9, 0] : [-0.6, -0.8] }); g.restore();
+      if (song && here > 0) drawRadio(fx - 76, edge - 17 + 70 * (1 - here), true, calm ? 0.4 : sec, 0.8);
       if (arm > 0.02) {
         const from = [fx + 26, fy + 56], to = kind === "pet" ? [cx - 8 + m * 9, cy + 2 + Math.abs(m) * 4] : [cx - 34 + poke * 9, cy + 34];
         drawLongArm(friend, from, [from[0] + (to[0] - from[0]) * arm, from[1] + (to[1] - from[1]) * arm], kind === "pet" ? 26 * arm : -14, s);
@@ -138,13 +139,13 @@ export function visit(canvas, look, friend, kind, text, born = performance.now()
     });
     // Підпис: така сама хмаринка, як у котів за столом. Друг поруч: вона над ним, інакше збоку від вашого котика
     g.globalAlpha = friend ? Math.min(1, Math.max(0, here - 0.7) * 5) : shown; g.font = "700 16px Rubik, sans-serif"; g.textAlign = "left";
-    const tw = Math.min(g.measureText(text).width, 196), r = 12, right = friend ? Math.max(tw / 2 + 16, fx - 34) + tw / 2 + 12 : cx - 48, a = right - tw - 24, b = friend ? 26 : 146, d = b + 36;
+    const tw = Math.min(g.measureText(text).width, 236), r = 12, right = friend ? Math.max(tw / 2 + 16, fx - 34) + tw / 2 + 12 : cx - 48, a = right - tw - 24, b = friend ? 26 : 146, d = b + 36;
     g.beginPath(); g.moveTo(a + r, b); g.arcTo(right, b, right, d, r);
     if (!friend) { g.lineTo(right, b + 13); g.lineTo(right + 10, b + 23); g.lineTo(right - 1, b + 27); }
     g.arcTo(right, d, a, d, r);
     if (friend) { g.lineTo(fx + 8, d); g.lineTo(fx, d + 11); g.lineTo(fx - 8, d); }
     g.arcTo(a, d, a, b, r); g.arcTo(a, b, right, b, r); g.closePath();
-    g.lineJoin = "round"; g.strokeStyle = "#0f0e0f"; g.lineWidth = 5; g.fillStyle = "#fff"; g.stroke(); g.fill(); g.fillStyle = "#0f0e0f"; g.fillText(text, a + 12, b + 24, 196); g.globalAlpha = 1;
+    g.lineJoin = "round"; g.strokeStyle = "#0f0e0f"; g.lineWidth = 5; g.fillStyle = "#fff"; g.stroke(); g.fill(); g.fillStyle = "#0f0e0f"; g.fillText(text, a + 12, b + 24, 236); g.globalAlpha = 1;
   };
   requestAnimationFrame(step);
 }
@@ -152,7 +153,7 @@ export function visit(canvas, look, friend, kind, text, born = performance.now()
 export function createScene(canvas) {
   const view = canvas.getContext("2d");
   let W = 390, k = 1, room, lights, table, hat, count = 0, seats = [], people = [], key = "", focus = null, shake = 0, dark = 0, last60 = null;
-  let hint = null, onTouch = () => {};
+  let hint = null, onTouch = () => {}, onSong = () => {}, borrowed = 0; // borrowed: коли друг узяв приймач зі столу, щоб показати вам
   let alarm = 0, nextAlarm = 0, alarmSide = 1; // тривога за вікном: коли почалася й коли наступна
   let low = 0, lit = 0, since = 0; // остання хвилина: наскільки присів повний стіл, коли запалили вогники, коли почалася секунда
   let turn = 0; // який листочок зараз показуємо
@@ -294,7 +295,12 @@ export function createScene(canvas) {
   }
   /** Чи палець на приймачі: зона трохи більша за малюнок, щоб легко влучити. */
   const onRadio = ([x, y]) => { const [a, b] = radioAt(W); return !star && (stage === "table" || stage === "show") && Math.abs(x - a) < 42 && y > b - 46 && y < b + 32; };
-  canvas.addEventListener("pointerdown", (e) => { const p = place(e); if (onRadio(p)) return toggleRadio(); const s = catAt(p); if (!s) return; hint = null; if (s !== star) onTouch(s.id); hand = { cat: s, y: p[1], sum: 0, moved: false, id: e.pointerId }; canvas.setPointerCapture?.(e.pointerId); });
+  canvas.addEventListener("pointerdown", (e) => { const p = place(e); if (onRadio(p)) {
+    const n = toggleRadio(), [a, b] = radioAt(W);
+    for (let i = words.length - 1; i >= 0; i--) if (words[i].id === "radio") words.splice(i, 1);
+    words.push({ id: "radio", text: n === null ? "Тиша" : SONGS[n][1][0].toUpperCase() + SONGS[n][1].slice(1), x: a, y: b - 50, born: performance.now(), life: 1900 });
+    return onSong(n);
+  } const s = catAt(p); if (!s) return; hint = null; if (s !== star) onTouch(s.id); hand = { cat: s, y: p[1], sum: 0, moved: false, id: e.pointerId }; canvas.setPointerCapture?.(e.pointerId); });
   canvas.addEventListener("pointermove", (e) => {
     const p = place(e);
     if (!hand || hand.id !== e.pointerId) { if (e.pointerType === "mouse") canvas.style.cursor = onRadio(p) ? "pointer" : catAt(p) ? "grab" : ""; return; }
@@ -387,7 +393,7 @@ export function createScene(canvas) {
     if (!final) names();
     view.drawImage(table, 0, 0, W, H);
     on(view, null, () => { for (const s of seats) if (s.row === 0) for (const q of [-1, 1]) if (s.arm !== q && !(hug > 0.25 && s.dir === q) && s.away < 0.1 && bravo < 0.05) drawPaw(s.look, ...pawAt(W, s, q), s.s); });
-    { const [a, b] = radioAt(W); on(view, null, () => drawRadio(a, b, radioOn(), calm ? 0.4 : sec, 0.92)); }
+    if (!(borrowed && now - borrowed > TRIP * 0.13 && now - borrowed < TRIP * 0.89)) { const [a, b] = radioAt(W); on(view, null, () => drawRadio(a, b, radioOn(), calm ? 0.4 : sec, 0.92)); }
     // Опівночі світло гасне, як у першому варіанті: лишаються шапка, гірлянда й салют
     dark += ((stage === "night" ? 0.74 : final ? (last60 <= 10 ? 0.42 : 0.2) : 0) - dark) * 0.14;
     if (dark > 0.01) { view.fillStyle = `rgba(20,12,52,${dark})`; view.fillRect(0, 0, W, H); }
@@ -445,11 +451,13 @@ export function createScene(canvas) {
     /** Показати, що котів можна гладити. look: ваш котик, бо лапа ваша. */
     hint(look) { const s = seats.filter((x) => x.row === 0).sort((a, b) => Math.abs(a.x - W / 2) - Math.abs(b.x - W / 2))[0]; if (!s || hint || s.trip || star || alarm || last60 !== null) return false; hint = { id: s.id, look, born: performance.now() }; say(s, "Погладь мене"); words[words.length - 1].life = 3800; return true; },
     onTouch(f) { onTouch = f; },
+    /** Ви перемкнули приймач: номер мелодії або null, коли вимкнули. */
+    onSong(f) { onSong = f; },
     /** Кіт друга йде до вашого: пірнає під стіл. Повертає час початку або null, якщо зараз не може: ви саме гладите його або всі обіймаються. */
-    leaveSeat(id) {
+    leaveSeat(id, withRadio) {
       const s = seats.find((x) => x.id === id), now = performance.now();
       if (!s || alarm || hint || hand?.cat.id === id) return null;
-      nextAlarm = Math.max(nextAlarm, now + TRIP + 4000); s.pet = null; s.trip = now;
+      nextAlarm = Math.max(nextAlarm, now + TRIP + 4000); s.pet = null; s.trip = now; if (withRadio) borrowed = now;
       for (let i = words.length - 1; i >= 0; i--) if (words[i].id === id) words.splice(i, 1);
       return now;
     },

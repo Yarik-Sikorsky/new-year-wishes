@@ -51,20 +51,29 @@ export function alarmSound(name) {
 export function quietScene() { if (!scene) return; scene.all.forEach((p) => { try { p.stop(0.6); } catch { /* уже скінчився */ } }); scene = null; duck(1); }
 
 /* ---------- Приймач ---------- */
-const SONGS = ["song5", "song1", "song2", "song3", "song4"];
-let radio = null, song = -1; // radio: { on } поки приймач увімкнено
+// Порядок не змінюй: у базі лежить номер мелодії. Нові додавай у кінець
+export const SONGS = [["jazz", "джаз"], ["jingle", "«Джингл белз»"], ["merry", "«Мері крісмес»"]];
+let radio = null, song = 0; // radio: { on, heard } поки приймач увімкнено; heard: скільки мелодій уже перемкнули
 const LOUD = 0.55;
 export const radioOn = () => !!radio;
 const duck = (k) => { if (radio?.on) radio.on.out.gain.setTargetAtTime(LOUD * k, ctx.currentTime, 0.5); };
-/** Дотик до приймача: вмикає наступну мелодію або вимикає. Мелодії йдуть одна за одною. */
-export function toggleRadio() { if (radio) return stopRadio(); radio = {}; next(radio, 0); }
-export function stopRadio() { const r = radio; radio = null; if (r?.on) { r.on.src.onended = null; r.on.stop(0.5); } }
+const hushSong = (p) => { if (p) { p.src.onended = null; p.stop(0.4); } };
+/** Дотик до приймача: вмикає, далі перемикає мелодії, після останньої вимикає. Повертає номер мелодії або null. */
+export function toggleRadio() {
+  if (radio && radio.heard >= SONGS.length) { stopRadio(); song = (song + 1) % SONGS.length; return null; }
+  tune(radio ? (song + 1) % SONGS.length : song, (radio?.heard ?? 0) + 1);
+  return song;
+}
+/** Друг перемкнув мелодію: хто слухає, чує нову, а в кого тихо, той почує її, коли ввімкне. */
+export function friendSong(n) { if (n === song || !SONGS[n]) return; if (radio) tune(n, radio.heard); else song = n; }
+export function stopRadio() { const r = radio; radio = null; hushSong(r?.on); }
+function tune(n, heard) { stopRadio(); song = n; radio = { heard }; next(radio, 0); }
 async function next(me, failed) {
-  song = (song + 1) % SONGS.length;
-  const p = await play(SONGS[song], { loud: LOUD * (scene ? 0.3 : 1), attack: 0.3, alive: () => radio === me });
+  const p = await play(SONGS[song][0], { loud: LOUD * (scene ? 0.3 : 1), attack: 0.3, alive: () => radio === me });
   if (radio !== me) return p?.stop(0.1);
-  if (!p) return failed < 2 ? next(me, failed + 1) : (radio = null); // немає інтернету: приймач сам вимикається
-  me.on = p; p.src.onended = () => { if (radio === me) next(me, 0); };
+  if (!p && failed) return (radio = null); // немає інтернету: приймач сам вимикається
+  if (p) { me.on = p; p.src.onended = () => { if (radio !== me) return; song = (song + 1) % SONGS.length; next(me, 0); }; }
+  else { song = (song + 1) % SONGS.length; next(me, 1); }
 }
 // Згорнули гру: усе замовкає, повернулися: грає далі
 globalThis.document?.addEventListener("visibilitychange", () => { if (ctx) (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => {}); });

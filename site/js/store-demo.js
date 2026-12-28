@@ -69,6 +69,14 @@ export function createStore() {
       document.addEventListener("visibilitychange", away);
       return () => { clearTimeout(timer); clearTimeout(r.reply); r.touched = null; document.removeEventListener("visibilitychange", away); };
     },
+    // Приймач: у демо друзі зрідка самі перемикають мелодію
+    async saveSong() {},
+    watchSong(id, cb) {
+      let timer, n = 0;
+      const later = (ms) => { timer = setTimeout(() => { const who = [...get(id).people.keys()].filter((p) => p !== ME); if (!document.hidden && who.length) cb({ from: who[Math.floor(Math.random() * who.length)], song: (n = (n + 1) % 3), at: store.now() }); later(55000 + Math.random() * 25000); }, ms); };
+      later(26000);
+      return () => clearTimeout(timer);
+    },
     watchGifts: (id, cb) => watch(id, (r) => [...r.gifts].map(([who, wish]) => ({ id: who, wish })), cb),
     async saveGift(id, wish) { get(id).gifts.set(ME, wish); changed(get(id)); },
     async getDraw(id) {

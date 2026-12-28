@@ -138,3 +138,25 @@ test("атака: від імені котика не вписати свій т
   await assertFails(deleteDoc(mine));
   await assertFails(deleteDoc(doc(db("host"), "rooms/done/gifts/taras")));
 });
+
+/* ---------- Приймач ---------- */
+const tuned = (by, song = 1, when = serverTimestamp()) => ({ by, song, at: when });
+test("мелодію перемикає той, хто за столом, а бачать усі", async () => {
+  await assertSucceeds(setDoc(doc(db("taras"), "rooms/open/radio/now"), tuned("taras")));
+  await assertSucceeds(getDoc(doc(db("olia"), "rooms/open/radio/now")));
+});
+test("приймач не дається стороннім, чужому імені, після 00:00 і з вигаданими даними", async () => {
+  const mine = doc(db("taras"), "rooms/open/radio/now");
+  await assertFails(setDoc(doc(db("stranger"), "rooms/open/radio/now"), tuned("stranger")));
+  await assertFails(setDoc(mine, tuned("olia")));
+  await assertFails(setDoc(doc(db("taras"), "rooms/open/radio/other"), tuned("taras")));
+  await assertFails(setDoc(doc(db("taras"), "rooms/done/radio/now"), tuned("taras")));
+  for (const bad of [tuned("taras", -1), tuned("taras", 20), tuned("taras", 1.5), tuned("taras", "джаз"), tuned("taras", 1, at(5)), { ...tuned("taras"), text: "спам" }]) await assertFails(setDoc(mine, bad));
+});
+test("приймач не засипати: раз на 5 секунд на весь стіл, стерти не можна", async () => {
+  await assertSucceeds(setDoc(doc(db("taras"), "rooms/open/radio/now"), tuned("taras")));
+  await assertFails(setDoc(doc(db("olia"), "rooms/open/radio/now"), tuned("olia", 2)));
+  await assertFails(deleteDoc(doc(db("taras"), "rooms/open/radio/now")));
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "rooms/open/radio/now"), tuned("taras", 1, at(-1))));
+  await assertSucceeds(setDoc(doc(db("olia"), "rooms/open/radio/now"), tuned("olia", 2)));
+});

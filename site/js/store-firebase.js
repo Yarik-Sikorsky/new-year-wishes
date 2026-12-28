@@ -63,6 +63,9 @@ export async function createStore(config) {
     },
     watchTouches: (id, cb) => fs.onSnapshot(fs.query(touches(id), fs.where("to", "==", me)),
       (s) => s.docChanges().forEach((c) => { const t = c.doc.data(); if (c.type !== "removed" && t.at) cb({ from: c.doc.id, kind: t.kind, at: t.at.toMillis() }); }), console.warn),
+    // Приймач: один запис на стіл, хто й що ввімкнув. База приймає не частіше ніж раз на 5 секунд
+    saveSong: (id, song) => fs.setDoc(fs.doc(db, "rooms", id, "radio", "now"), { by: me, song, at: fs.serverTimestamp() }),
+    watchSong: (id, cb) => fs.onSnapshot(fs.doc(db, "rooms", id, "radio", "now"), (s) => { const t = s.data(); if (t?.at) cb({ from: t.by, song: t.song, at: t.at.toMillis() }); }, console.warn),
     // Саме з сервера, щоб у всіх був однаковий повний набір карток.
     async getDraw(id) {
       const [p, c] = await Promise.all([fs.getDocsFromServer(people(id)), fs.getDocsFromServer(cards(id))]);

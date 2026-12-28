@@ -24,13 +24,16 @@ service cloud.firestore {
       match /participants/{uid} {
         allow read: if signedIn();
         allow create, update: if signedIn() && uid == me() && isOpen()
-          && request.resource.data.keys().hasOnly(['name', 'cat'])
+          && request.resource.data.keys().hasOnly(['name', 'cat', 'food'])
           && request.resource.data.name is string
           && request.resource.data.name.trim().size() > 0
           && request.resource.data.name.size() <= 30
           // котик: сім цифр, по одній на рису (site/js/cats.js); у зібраних ще без голосу їх шість
           && (!('cat' in request.resource.data)
-              || (request.resource.data.cat is string && request.resource.data.cat.matches('^[0-9]{6,7}$')));
+              || (request.resource.data.cat is string && request.resource.data.cat.matches('^[0-9]{6,7}$')))
+          // страва в лапці: номер зі списку (site/js/food.js), а не текст
+          && (!('food' in request.resource.data)
+              || (request.resource.data.food is int && request.resource.data.food >= 0 && request.resource.data.food < 100));
         allow delete: if signedIn() && isOpen() && (uid == me() || room().ownerId == me());
       }
 

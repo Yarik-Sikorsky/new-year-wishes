@@ -49,15 +49,18 @@ try {
     await page.goto("http://localhost:8099/?start", { waitUntil: "domcontentloaded" });
     await has("Котошапка"); await look("1-home"); await click("Почати гру");
     await has("Зберіть свого котика"); await has("Як тебе звати?"); await has("1 січня о 00:00"); assert.equal(await page.$("input[type=datetime-local]"), null); await look("2-maker");
-    await click("Сісти за стіл"); await has("Спершу напиши ім'я!");
+    await click("Далі"); await has("Спершу напиши ім'я!");
     // Збираємо котика: кожна вкладка працює, вибране позначено
     const pick = async (tab, part) => { await click(tab); await page.locator(`button[aria-label="${part}"]`).click(); assert.equal(await page.$eval(`button[aria-label="${part}"]`, (b) => b.ariaPressed), "true"); };
     await pick("Фігура", "Пухкий"); await look("2b-size"); await pick("Колір", "Рожевий"); await pick("Колір", "Плями"); await look("2c-color"); await pick("Голос", "Басок"); await look("2e-voice"); await pick("Вуса", "Козацькі"); await pick("Шапка", "Віночок"); await pick("Очі", "В окулярах"); await look("2d-eyes");
-    await page.type("#name", "Оля"); await click("Сісти за стіл"); await has("Таке ім'я вже є");
-    await page.$eval("#name", (e) => (e.value = "")); await page.type("#name", "Ярик"); await click("Сісти за стіл"); await has("Друзі: 6"); await has("Ваше побажання"); await has("Ви за столом!");
+    await page.type("#name", "Оля"); await click("Далі"); await has("Таке ім'я вже є");
+    await page.$eval("#name", (e) => (e.value = "")); await page.type("#name", "Ярик"); await click("Далі"); await has("Що береш із собою?"); assert.equal(await page.$$eval(".foods button[aria-pressed=true]", (e) => e.length), 1); await click("Піца"); await look("2f-snack"); await click("Сісти за стіл"); await has("Друзі: 6"); await has("Ваше побажання"); await has("Ви за столом!");
+    // Страва в лапці вашого котика: дотик до неї відкушує, а не відкриває конструктор
+    const bites = () => page.$eval("#snackcat", (c) => c.toDataURL()); await page.waitForSelector("#bite:not([hidden])"); const whole = await bites();
+    await page.locator("#bite").click(); await new Promise((r) => setTimeout(r, 1300)); assert.notEqual(await bites(), whole); await has("Ваше побажання"); await look("2g-bite");
     // Повертаємося змінити котика: ім'я й вибір на місці
-    await page.locator("#mycat").click(); await has("Готово"); assert.equal(await page.$eval("#name", (e) => e.value), "Ярик"); await click("Очі"); assert.equal(await page.$eval('button[aria-label="В окулярах"]', (b) => b.ariaPressed), "true");
-    await page.locator("#dice").click(); await pick("Шапка", "Корона"); await click("Готово"); await has("Ваше побажання"); await page.locator("#mycat").click(); await click("Шапка"); assert.equal(await page.$eval('button[aria-label="Корона"]', (b) => b.ariaPressed), "true"); await click("Готово"); await has("Ваше побажання");
+    await page.locator("#mycat").click(); await has("Далі"); assert.equal(await page.$eval("#name", (e) => e.value), "Ярик"); await click("Очі"); assert.equal(await page.$eval('button[aria-label="В окулярах"]', (b) => b.ariaPressed), "true");
+    await page.locator("#dice").click(); await pick("Шапка", "Корона"); await click("Далі"); await has("Готово"); assert.equal(await page.$eval(".foods button[aria-pressed=true]", (b) => b.textContent), "Піца"); await click("Готово"); await has("Ваше побажання"); await page.locator("#mycat").click(); await click("Шапка"); assert.equal(await page.$eval('button[aria-label="Корона"]', (b) => b.ariaPressed), "true"); await click("Далі"); await click("Готово"); await has("Ваше побажання");
     const evil = "<img src=x onerror=alert(1)> моє власне";
     await page.type("#text", evil); await page.click("#sign"); await look("3-write"); await click("Кинути в шапку"); await has("Мої: 1"); await has("Побажання в котошапці!");
     await click("Мої: 1"); await panelHas("Від: Ярик"); await click("Змінити"); await page.type("#text", " змінене"); await click("Зберегти"); await has("Зміни збережено.");
@@ -113,12 +116,12 @@ try {
     // Мої столи: назва вгорі повертає до списку, новий стіл питає назву, з нового стола можна повернутися
     await page.locator("#title").click(); await has("Мої столи"); await has("Шапку відкрито, є результати");
     await click("Новий стіл"); await has("Як назвемо?"); await look("7b-new"); await click("Назад"); await has("Мої столи"); await click("Новий стіл");
-    await page.type("#table", "<b>Родина</b>"); await click("Накрити стіл"); await has("Зберіть свого котика"); await page.type("#name", "Ярик"); await click("Сісти за стіл"); await has("Ваше побажання"); await look("7c-table");
+    await page.type("#table", "<b>Родина</b>"); await click("Накрити стіл"); await has("Зберіть свого котика"); await page.type("#name", "Ярик"); await click("Далі"); await has("Що береш із собою?"); await click("Сісти за стіл"); await has("Ваше побажання"); await look("7c-table");
     await page.locator("#title").click(); await has("Мої столи"); await has("<b>Родина</b>"); assert.equal(await page.$$eval(".tables li", (e) => e.length), 2); await look("7-tables");
     await page.locator(`::-p-xpath(//li//button[contains(., "Родина")])`).click(); await has("Ваше побажання");
     await page.goto("http://localhost:8099/#nema", { waitUntil: "domcontentloaded" }); await page.reload(); await has("Такого столу немає");
     // Друзів немає: на столі велика кнопка «Запросити друзів»
-    await page.goto("http://localhost:8099/?start", { waitUntil: "domcontentloaded" }); await page.reload(); await click("Почати гру"); await page.waitForSelector("#name"); await page.type("#name", "Ярик"); await click("Сісти за стіл"); await click("Друзі: 6");
+    await page.goto("http://localhost:8099/?start", { waitUntil: "domcontentloaded" }); await page.reload(); await click("Почати гру"); await page.waitForSelector("#name"); await page.type("#name", "Ярик"); await click("Далі"); await has("Що береш із собою?"); await click("Сісти за стіл"); await click("Друзі: 6");
     for (let i = 0; i < 6; i++) { await click("Прибрати"); await click("Точно прибрати?"); }
     await click("Закрити"); await has("За столом поки тільки ви"); await look("6-alone"); assert.ok(await page.$eval("#alone button", (b) => b.textContent === "Запросити друзів"));
     // Запрошення: текст із назвою столу й часом, посилання окремим рядком

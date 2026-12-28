@@ -49,6 +49,14 @@ test("котик зберігається лише свій і лише як ш�
   await assertFails(setDoc(doc(db("taras"), "rooms/open/participants/olia"), { name: "Оля", cat: "202201" }));
   await assertFails(setDoc(doc(db("taras"), "rooms/done/participants/taras"), { name: "Тарас", cat: "202201" }));
 });
+test("страва в лапці: лише своя, лише номер і лише до 00:00", async () => {
+  const me = doc(db("taras"), "rooms/open/participants/taras"), person = { name: "Тарас", cat: "1110332" };
+  for (const food of [0, 11, 99]) await assertSucceeds(setDoc(me, { ...person, food }));
+  for (const food of [-1, 100, 1.5, "0", "<img>", null, [1]]) await assertFails(setDoc(me, { ...person, food }));
+  await assertFails(setDoc(me, { ...person, food: 1, price: 5 }));
+  await assertFails(setDoc(doc(db("taras"), "rooms/open/participants/olia"), { name: "Оля", food: 1 }));
+  await assertFails(setDoc(doc(db("taras"), "rooms/done/participants/taras"), { ...person, food: 1 }));
+});
 test("чужу картку не змінити", () => assertFails(updateDoc(doc(db("taras"), "rooms/open/cards/c1"), { text: "ха" })));
 test("дату розподілу не зсунути", () => assertFails(updateDoc(doc(db("host"), "rooms/open"), { drawAt: at(-1) })));
 test("учасника прибирає лише організатор або він сам", async () => {

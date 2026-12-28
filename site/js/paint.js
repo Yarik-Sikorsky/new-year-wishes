@@ -131,6 +131,7 @@ export function drawClap(c, open, up) {
 }
 export function drawPaw(c, x, y, s) { at(x, y, 0, () => { E(0, 0, 29, 22, c.bib ?? c.col, 7.5); P("M-8,5 v12 M8,5 v12", null, 4.5); }, s); }
 
+export { P, E, at }; // для food.js
 /* ---------- Кімната і стіл ---------- */
 export const SCALE = 0.359; // предмети намальовано у великих одиницях
 const FRAME = "#e2ddd4";

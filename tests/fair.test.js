@@ -6,6 +6,10 @@ import { MAX_CARDS, MAX_CATS, isFull, freeSlot, honestCards } from "../site/js/f
 const people = [{ id: "a", name: "Оля" }, { id: "b", name: "Тарас" }];
 const card = (id, authorId, signature) => ({ id, authorId, text: "x", signature });
 
+test("сторінка заздалегідь вантажить ту саму версію Firebase, що й гра", () => {
+  const v = (f) => readFileSync(f, "utf8").match(/firebasejs\/([\d.]+)/)[1];
+  assert.equal(v("site/index.html"), v("site/js/store-firebase.js"));
+});
 test("підпис завжди справжній, а без підпису лишається таємницею", () => {
   assert.deepEqual(honestCards(people, [card("1", "b", "Оля"), card("2", "a", null)]).map((c) => c.signature), ["Тарас", null]);
 });

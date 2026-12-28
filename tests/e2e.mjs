@@ -5,7 +5,7 @@ import { readFile, mkdir } from "node:fs/promises";
 import { extname } from "node:path";
 import assert from "node:assert/strict";
 
-const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2", ".png": "image/png" };
+const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2", ".png": "image/png", ".mp3": "audio/mpeg" };
 let full = false, asSite = false; // чи віддавати демо, у якому за столом уже 20 чужих котиків
 const server = createServer(async (q, r) => {
   try {

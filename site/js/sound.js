@@ -1,4 +1,4 @@
-// Котячі звуки, зроблені прямо в браузері, без файлів. Вмикаються лише після дотику.
+// Котячі звуки, зроблені прямо в браузері; з файлу лише оплески. Вмикаються лише після дотику.
 let ctx, purr, noise, muted = false;
 /** Вимкнути всі звуки гри. */
 export const mute = (yes) => { muted = yes; if (yes) stopPurr(); };
@@ -28,6 +28,21 @@ export function stopPurr() {
   const { out, all } = purr, t = ctx.currentTime; purr = null;
   out.gain.cancelScheduledValues(t); out.gain.setValueAtTime(out.gain.value, t); out.gain.linearRampToValueAtTime(0, t + 0.4);
   for (const n of all) n.stop(t + 0.45);
+}
+let claps;
+/** Готує звук під час дотику: iPhone не дає ввімкнути його згодом. Заодно завантажує оплески. */
+export function wake() {
+  if (muted) return;
+  try {
+    start();
+    claps ??= fetch(new URL("../sounds/applause.mp3", import.meta.url)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no)?.catch(() => {}))).catch(() => (claps = null));
+  } catch { /* без звуку теж добре */ }
+}
+/** Оплески: справжній запис невеликої кімнати (звідки: sounds/README.md). Щоразу трохи інша висота, щоб не набридало. */
+export async function applause() {
+  const buffer = muted ? null : await claps;
+  if (!buffer || muted) return;
+  try { const src = node("BufferSource", { buffer, playbackRate: 0.95 + Math.random() * 0.1 }); src.connect(ctx.destination); src.start(); } catch { /* без звуку теж добре */ }
 }
 /** Шипіння: короткий різкий шум. */
 export function hiss(pitch = 1) {

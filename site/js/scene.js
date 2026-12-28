@@ -1,12 +1,13 @@
 // Жива сцена: хто де сидить, куди дивиться, як летить листочок. Не знає правил гри і не чіпає базу.
-import { on, ALARM, ARM_TOP, ARM_WIDTH, ARMS, CAT, SCALE, catSide, drawAlarm, drawArm, drawBursts, drawCat, drawFace, drawFireworks, drawFluff, drawGarland, drawHeart, drawHat, drawHatTop, drawHug, drawLongArm, drawPaw, drawSlip, drawTable, drawTree, drawWindow, garland, glow, nameLift, pawAt, sparkle, tableEdge, treeAt, windowsAt } from "./paint.js";
+import { on, ALARM, ARM_TOP, ARM_WIDTH, ARMS, CAT, SCALE, catSide, drawAlarm, drawArm, drawBursts, drawCat, drawClap, drawFace, drawFireworks, drawFluff, drawGarland, drawHeart, drawHat, drawHatTop, drawHug, drawLongArm, drawPaw, drawSlip, drawTable, drawTree, drawWindow, garland, glow, nameLift, pawAt, sparkle, tableEdge, treeAt, windowsAt } from "./paint.js";
 import { hash } from "./cats.js";
-import { hiss, meow, purrPitch, startPurr, stopPurr } from "./sound.js";
+import { applause, hiss, meow, purrPitch, startPurr, stopPurr } from "./sound.js";
 
 const H = 844; // висота сцени в умовних одиницях, ширина залежить від екрана
 const HAT = 544;
 const BIG = 1.22; // розмір лап на першій сторінці
 const HELLO = ["Няв!", "Няв?", "Мур?", "Привіт!"], SCOLD = ["Шшш!", "Ей, не туди!", "Проти шерсті?!", "Фррр!"], ENOUGH = "Досить лоскотати!";
+const CLAP = 2000, BRAVO = ["Браво!", "Оце так!", "Няв-браво!", "Гарно сказано!"];
 const TOGETHER = ["laugh", "love", "laugh", "cool", "wink", "meow", "laugh"]; // як підхоплює стіл
 const REACTIONS = ["laugh", "love", "laugh", "cool", "laugh", "cry", "grump"]; // радісних більше
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -291,7 +292,7 @@ export function createScene(canvas) {
     if (e < 0.8) s.pet = { mood: "purr", until: now + 260 };
     view.save(); view.globalAlpha = alpha; on(view, null, () => drawReach(view, hint.look, s.x + 14 * s.s, y, -0.32, s.s * 1.15)); view.restore();
   }
-  let last = 0, raids = true;
+  let last = 0, raids = true, clap = 0; // clap: коли почали плескати
   function frame(now) {
     requestAnimationFrame(frame);
     if (now - last < 30 || document.hidden) return; // близько 30 кадрів: плавно й не гріє телефон
@@ -320,6 +321,8 @@ export function createScene(canvas) {
     if (hug || seats.some((s) => s.dir)) pairUp();
     view.drawImage(room, 0, 0, W, H);
     const target = seats.find((s) => s.id === focus), sec = now / 1000;
+    const c0 = clap ? (now - clap) / CLAP : 1, bravo = c0 < 1 && !hug && stage === "table" ? ramp(c0, 0, 0.14) * (1 - ramp(c0, 0.84, 1)) : 0;
+    if (c0 >= 1) clap = 0;
     on(view, null, () => {
       for (const x of windowsAt(W)) at0 >= 0 ? drawAlarm(x, 113, at0, alarmSide) : drawFireworks(x, 113, calm ? 1.9 : sec + x);
       treeLights.forEach((b, i) => sparkle(b, calm ? 0.7 : 0.5 + 0.5 * Math.sin(sec * 2.3 + i * 1.7)));
@@ -332,7 +335,7 @@ export function createScene(canvas) {
       if (s.away >= 1) continue; // пішов: не малюємо зовсім
       if (now > s.next + 140) s.next = now + 2200 + Math.random() * 4500;
       const up = s.hop + (calm ? 0 : Math.sin(sec * 1.3 + s.phase) * 0.8), at = at0 >= 0 && at0 < ALARM.calm ? [W / 2, 195] : target && target !== s ? [target.x, target.t] : [W / 2, mine ? 760 : HAT], dx = at[0] - s.x, dy = at[1] - s.t - s.s * 70, d = Math.hypot(dx, dy) || 1;
-      const pet = s.pet && now < s.pet.until ? s.pet : null, mood = pet ? pet.mood : at0 >= 0 ? (at0 < 0.7 ? null : at0 < ALARM.calm ? "wide" : at0 < ALARM.end - 0.6 ? "purr" : null) : last60 !== null && last60 <= 10 ? "wide" : s.mood;
+      const pet = s.pet && now < s.pet.until ? s.pet : null, mood = pet ? pet.mood : at0 >= 0 ? (at0 < 0.7 ? null : at0 < ALARM.calm ? "wide" : at0 < ALARM.end - 0.6 ? "purr" : null) : last60 !== null && last60 <= 10 ? "wide" : bravo > 0.2 ? (s.phase % 3 === 0 ? "laugh" : "purr") : s.mood;
       if (!pet) s.pet = null;
       s.puff = (s.puff ?? 0) + ((pet?.mood === "hiss" ? 1 : 0) - (s.puff ?? 0)) * 0.3;
       view.save(); view.translate(s.x + (pet && !calm ? (pet.mood === "purr" ? Math.sin(sec * 70) * 0.7 : pet.mood === "hiss" ? Math.sin(sec * 55) * 0.9 : 0) : 0) + (s.dir ?? 0) * hug * (s.near ?? 0), s.t - up + s.away * (tableEdge(W)(s.x) - s.t + 140 * s.s));
@@ -341,12 +344,13 @@ export function createScene(canvas) {
       view.drawImage(s.sprite, -CAT.half * s.s, -CAT.top * s.s, 2 * CAT.half * s.s, s.height + CAT.top * s.s);
       view.scale(s.s, s.s);
       on(view, null, () => drawFace(s.look, { mood, blink: !calm && now > s.next, look: [dx / d, dy / d] }));
+      if (bravo > 0.05) on(view, null, () => drawClap(s.look, calm ? 0.2 : 0.5 + 0.5 * Math.sin(sec * 27 + s.phase * 2), bravo));
       view.restore();
     }
     if (row !== null) arms(row);
     for (const s of [...seats].sort((a, b) => b.row - a.row)) if (s.away < 0.1) label(s.dir && hug ? { ...s, x: s.x + s.dir * hug * s.near * 1.6 } : s);
     view.drawImage(table, 0, 0, W, H);
-    on(view, null, () => { for (const s of seats) if (s.row === 0) for (const q of [-1, 1]) if (!(hug > 0.25 && s.dir === q) && s.away < 0.1) drawPaw(s.look, ...pawAt(W, s, q), s.s); });
+    on(view, null, () => { for (const s of seats) if (s.row === 0) for (const q of [-1, 1]) if (!(hug > 0.25 && s.dir === q) && s.away < 0.1 && bravo < 0.05) drawPaw(s.look, ...pawAt(W, s, q), s.s); });
     // Опівночі світло гасне, як у першому варіанті: лишаються шапка, гірлянда й салют
     dark += ((stage === "night" ? 0.74 : last60 !== null && last60 <= 10 ? 0.3 : 0) - dark) * 0.14;
     if (dark > 0.01) { view.fillStyle = `rgba(20,12,52,${dark})`; view.fillRect(0, 0, W, H); }
@@ -408,6 +412,13 @@ export function createScene(canvas) {
     sing() { if (star) star.sing = performance.now() + 520; },
     /** Показувати тривогу за вікном чи ні. */
     raids(yes) { raids = yes; if (!yes) alarm = 0; },
+    /** Коти плескають тому, хто кинув записку. Лише на його екрані. */
+    applaud() {
+      const here = seats.filter((s) => !s.trip);
+      if (!here.length || stage !== "table" || last60 !== null || alarm) return;
+      hint = null; clap = performance.now(); nextAlarm = Math.max(nextAlarm, clap + CLAP + 3000); applause();
+      say(any(here.filter((s) => s.row === 0)) ?? here[0], any(BRAVO));
+    },
     rattle: () => tween(1300, (t) => { shake = 1 - t; }),
     throwIn: () => fly([W / 2, 720], [W / 2, HAT - 6], 800, 60, 11),
     calmDown() { turn++; last60 = null; star = null; focus = null; mine = false; for (const s of seats) s.mood = null; },

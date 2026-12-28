@@ -45,7 +45,7 @@ try {
     // Вимикачі пам'ятає цей телефон
     const flip = (n) => page.$$eval(".switches input", (e, n) => { e[n].click(); return e.map((x) => x.checked); }, n);
     await click("Друзі: 6"); await panelHas("Тривога за вікном"); assert.deepEqual(await flip(0), [false, true]); await page.$eval("#panel", (e) => (e.scrollTop = 9999)); await look("0d-switches"); await page.reload({ waitUntil: "domcontentloaded" });
-    await click("Друзі: 6"); await panelHas("Звуки котиків"); assert.deepEqual(await flip(1), [false, false]); await flip(0); assert.deepEqual(await flip(1), [true, true]); await click("Закрити");
+    await click("Друзі: 6"); await panelHas("Звуки котиків"); assert.deepEqual(await flip(1), [false, false]); await flip(0); assert.deepEqual(await flip(1), [true, true]); await page.locator("#pclose").click();
     await page.goto("http://localhost:8099/?start", { waitUntil: "domcontentloaded" });
     await has("Котошапка"); await look("1-home"); await click("Почати гру");
     await has("Зберіть свого котика"); await has("Як тебе звати?"); await has("1 січня о 00:00"); assert.equal(await page.$("input[type=datetime-local]"), null); await look("2-maker");
@@ -61,6 +61,12 @@ try {
     // Повертаємося змінити котика: ім'я й вибір на місці
     await page.locator("#mycat").click(); await has("Далі"); assert.equal(await page.$eval("#name", (e) => e.value), "Ярик"); await click("Очі"); assert.equal(await page.$eval('button[aria-label="В окулярах"]', (b) => b.ariaPressed), "true");
     await page.locator("#dice").click(); await pick("Шапка", "Корона"); await click("Далі"); await has("Готово"); assert.equal(await page.$eval(".foods button[aria-pressed=true]", (b) => b.textContent), "Піца"); await click("Готово"); await has("Ваше побажання"); await page.locator("#mycat").click(); await click("Шапка"); assert.equal(await page.$eval('button[aria-label="Корона"]', (b) => b.ariaPressed), "true"); await click("Далі"); await click("Готово"); await has("Ваше побажання");
+    // Вихід однаковий: стрілка веде на крок назад, а кнопка «Назад» телефона робить те саме, що стрілка й хрестик
+    const phone = () => page.evaluate(() => history.back()), at = (t) => page.waitForFunction((t) => document.getElementById("title").textContent === t, { timeout: 5000 }, t), settle = () => new Promise((r) => setTimeout(r, 250)), table = await page.evaluate(() => location.hash);
+    await page.locator("#mycat").click(); await click("Далі"); await at("Що береш із собою?"); await page.locator("#back").click(); await at("Зберіть свого котика"); await page.locator("#back").click(); await at("Новий рік " + (new Date().getFullYear() + 1)); await settle();
+    await page.locator("#mycat").click(); await click("Далі"); await at("Що береш із собою?"); await settle(); await phone(); await at("Зберіть свого котика"); await settle(); await phone(); await has("Ваше побажання"); await settle();
+    await click("Друзі: 6"); await panelHas("Звуки котиків"); await settle(); await phone(); await page.waitForFunction(() => document.getElementById("panel").hidden); await settle();
+    await click("Друзі: 6"); await settle(); await page.locator("#pclose").click(); await settle(); assert.equal(await page.evaluate(() => location.hash), table); assert.equal(await page.evaluate(() => Boolean(history.state?.step)), false, "зайвий запис лишився в історії");
     const evil = "<img src=x onerror=alert(1)> моє власне";
     await page.type("#text", evil); await page.click("#sign"); await look("3-write"); await click("Кинути в шапку"); await has("Мої: 1"); await has("Побажання в котошапці!");
     await click("Мої: 1"); await panelHas("Від: Ярик"); await click("Змінити"); await page.type("#text", " змінене"); await click("Зберегти"); await has("Зміни збережено.");
@@ -72,9 +78,9 @@ try {
     await click("Мої: 3"); await panelHas("змінене");
     await page.evaluate(() => [...document.querySelectorAll(".slip")].find((s) => s.innerText.includes("зайве")).querySelectorAll("button")[1].click()); await has("Мої: 2");
     await page.evaluate(() => [...document.querySelectorAll(".slip")].find((s) => s.innerText.includes("зайве")).querySelectorAll("button")[1].click());
-    await has("Мої: 1"); await click("Закрити");
-    await click("Друзі: 6"); await panelHas("Створити свій стіл"); await page.locator("#pbody .own").click(); await has("Як назвемо?"); await page.goBack(); await has("Мої: 1");
-    await click("Друзі: 6"); await panelHas("Ярик (ви)"); assert.equal(await page.$$eval(".face", (e) => e.length), 7); await click("Закрити");
+    await has("Мої: 1"); await page.locator("#pclose").click();
+    await click("Друзі: 6"); await panelHas("Створити свій стіл"); await page.locator("#pbody .own").click(); await has("Як назвемо?"); await settle(); await phone(); await has("Мої столи"); await settle(); await phone(); await has("Мої: 1");
+    await click("Друзі: 6"); await panelHas("Ярик (ви)"); assert.equal(await page.$$eval(".face", (e) => e.length), 7); await page.locator("#pclose").click();
     // Котів можна гладити: сцена змінюється, гра не падає
     const [cx, cy] = await page.evaluate(() => [innerWidth / 2 + (innerWidth > 700 ? innerHeight * 0.08 : 0), innerHeight * 0.5]);
     await page.mouse.move(cx, cy - 30); await page.mouse.down(); for (let i = 0; i < 8; i++) await page.mouse.move(cx, cy - 30 + i * 8); await look("4b-purr");
@@ -111,11 +117,11 @@ try {
     const ready = (n) => page.waitForFunction((n) => document.querySelector(`.looks button:nth-child(${n})`)?.getAttribute("aria-pressed") === "true" && document.querySelector(".sheet > img").naturalWidth === 1080 && document.querySelectorAll(".looks img[src]").length === 3, { timeout: 15000 }, n);
     await page.locator(".me .shr").click(); await ready(1); await look("5b-share"); await page.locator('button[aria-label="Картинка 3"]').click(); await ready(3); await new Promise((r) => setTimeout(r, 700)); await look("5c-share3"); await click("Надіслати"); await page.waitForFunction(() => window.sent);
     const sent = await page.evaluate(() => window.sent); assert.equal(sent.name, "kotoshapka.png"); assert.ok(sent.size > 20000); assert.match(sent.text, /instagram\.com\/kotoshapka\.ua/); assert.ok(!sent.text.includes("#"), "посилання на стіл потрапило в текст"); assert.ok(!["Оля", "Тарас", "Іра", "Макс", "Софія", "Денис"].some((n) => sent.text.includes(n)));
-    assert.ok(await page.$eval(".sheet > img", (e) => Math.abs(e.clientWidth / e.clientHeight - 0.8) < 0.02), "картинка сплющена"); await page.locator("#share .duo button").click(); assert.equal(await page.$eval("#share", (e) => e.hidden), true); await page.locator(".me .shr").click(); await ready(3); await page.keyboard.press("Escape"); assert.equal(await page.$eval("#share", (e) => e.hidden), true); assert.equal(await page.$eval("#panel", (e) => e.hidden), false, "Escape сховав і результати");
+    assert.ok(await page.$eval(".sheet > img", (e) => Math.abs(e.clientWidth / e.clientHeight - 0.8) < 0.02), "картинка сплющена"); await page.locator("#share .shut").click(); assert.equal(await page.$eval("#share", (e) => e.hidden), true); await page.locator(".me .shr").click(); await ready(3); await page.keyboard.press("Escape"); assert.equal(await page.$eval("#share", (e) => e.hidden), true); assert.equal(await page.$eval("#panel", (e) => e.hidden), false, "Escape сховав і результати");
     await click("Подивитися ще раз"); await slide(1); assert.equal(await page.$("#treat"), null, "котик лишився поверх показу"); await click("Усі результати"); await has("Кому що дісталося"); assert.equal((await gifts()).length, 1); assert.equal(await page.$$eval(".gift", (e) => e.length), 2); await click("Подивитися ще раз"); await slide(1);
     // Мої столи: назва вгорі повертає до списку, новий стіл питає назву, з нового стола можна повернутися
     await page.locator("#title").click(); await has("Мої столи"); await has("Шапку відкрито, є результати");
-    await click("Новий стіл"); await has("Як назвемо?"); await look("7b-new"); await click("Назад"); await has("Мої столи"); await click("Новий стіл");
+    await click("Новий стіл"); await has("Як назвемо?"); await look("7b-new"); await page.locator("#back").click(); await has("Мої столи"); await click("Новий стіл");
     await page.type("#table", "<b>Родина</b>"); await click("Накрити стіл"); await has("Зберіть свого котика"); await page.type("#name", "Ярик"); await click("Далі"); await has("Що береш із собою?"); await click("Сісти за стіл"); await has("Ваше побажання"); await look("7c-table");
     await page.locator("#title").click(); await has("Мої столи"); await has("<b>Родина</b>"); assert.equal(await page.$$eval(".tables li", (e) => e.length), 2); await look("7-tables");
     await page.locator(`::-p-xpath(//li//button[contains(., "Родина")])`).click(); await has("Ваше побажання");
@@ -123,7 +129,7 @@ try {
     // Друзів немає: на столі велика кнопка «Запросити друзів»
     await page.goto("http://localhost:8099/?start", { waitUntil: "domcontentloaded" }); await page.reload(); await click("Почати гру"); await page.waitForSelector("#name"); await page.type("#name", "Ярик"); await click("Далі"); await has("Що береш із собою?"); await click("Сісти за стіл"); await click("Друзі: 6");
     for (let i = 0; i < 6; i++) { await click("Прибрати"); await click("Точно прибрати?"); }
-    await click("Закрити"); await has("За столом поки тільки ви"); await look("6-alone"); assert.ok(await page.$eval("#alone button", (b) => b.textContent === "Запросити друзів"));
+    await page.locator("#pclose").click(); await has("За столом поки тільки ви"); await look("6-alone"); assert.ok(await page.$eval("#alone button", (b) => b.textContent === "Запросити друзів"));
     // Запрошення: текст із назвою столу й часом, посилання окремим рядком
     await page.evaluate(() => { window.copied = ""; Object.defineProperty(navigator, "share", { value: undefined, configurable: true }); Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => { window.copied = t; } }, configurable: true }); });
     await click("Запросити друзів"); await has("Запрошення скопійовано");

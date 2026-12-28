@@ -25,8 +25,8 @@ export function createShare(box, { h, button, toast, pick }) {
       const url = URL.createObjectURL(file); h("a", { href: url, download: file.name }).click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
       toast("Картинку збережено. Якщо не знайдете, натисніть на неї тут і утримуйте.");
     };
-    const shut = button("Закрити", close);
-    box.replaceChildren(h("div", { className: "sheet" }, big, h("p", { textContent: "Оберіть картинку. Імен друзів на ній немає" }), h("div", { className: "looks" }, ...small), h("div", { className: "duo" }, shut, button("Надіслати", send, "main"))));
+    const shut = document.getElementById("pclose").cloneNode(true); shut.id = ""; shut.classList.add("shut"); shut.onclick = close;
+    box.replaceChildren(shut, h("div", { className: "sheet" }, big, h("p", { textContent: "Оберіть картинку. Імен друзів на ній немає" }), h("div", { className: "looks" }, ...small), button("Надіслати", send, "main")));
     back = document.activeElement; box.hidden = false; shut.focus({ preventScroll: true });
     await draw(pick.get());
     for (const [i, b] of small.entries()) { const c = await postcard(look, text, i + 1); if (mine !== turn) return; b.firstChild.src = c.toDataURL("image/jpeg", 0.5); }

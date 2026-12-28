@@ -19,10 +19,10 @@ button.link{background:none;min-height:44px;padding:4px 6px;text-decoration:unde
 /* Верхній рядок */
 header{position:fixed;inset:12px 20px auto;display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:46px;color:var(--on)}
 header h1{font-size:19px;line-height:1.15;letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
-#title{display:inline;font-size:inherit;font-weight:900;line-height:inherit;text-align:left;color:inherit;background:none;border-radius:4px;min-height:0;padding:0}[data-tone=table] #title::before{content:"‹ "}
+#title{display:inline;font-size:inherit;font-weight:900;line-height:inherit;text-align:left;color:inherit;background:none;border-radius:4px;min-height:0;padding:0}
 #clock{white-space:nowrap;font-variant-numeric:tabular-nums}#nav{flex:none}#nav button{background:#fff;border-radius:99px;min-height:44px;font-size:15px}
 [data-tone=home] header,[data-tone=tables] header,[data-tone=results] header{display:none}
-[data-tone=make] header{top:20px;justify-content:center;text-align:center}[data-tone=make] header h1{font-size:clamp(22px,7.2vw,30px);letter-spacing:-.03em}[data-tone=make] #title{cursor:default;text-align:center}[data-tone=make] #clock{font-size:15px;white-space:normal;margin-top:5px}[data-tone=make] #nav{display:none}
+[data-tone=make] header h1{font-size:clamp(20px,6.3vw,28px);letter-spacing:-.03em}[data-tone=make] #title{cursor:default}[data-tone=make] #clock{font-size:15px}[data-tone=make] #nav{display:none}
 [data-tone=show] header{top:17px}
 #test{position:fixed;left:8px;top:max(106px,calc(120*var(--u)));min-height:44px;width:66px;padding:4px;font-size:12px;line-height:1.15;border-radius:16px;background:#ffffff38;color:#fff}
 #big{position:fixed;left:0;right:0;top:20vh;text-align:center;font-size:min(31vw,230px);line-height:1;font-weight:900;letter-spacing:-.05em;opacity:0;pointer-events:none}#big.on{opacity:1}[data-tone=night] #big{opacity:1;color:#fff;top:calc(150*var(--u))}
@@ -96,7 +96,7 @@ ol{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:10px;font
 #toast{position:fixed;left:50%;top:70px;translate:-50% 0;background:var(--ink);color:#fff;padding:12px 20px;border-radius:20px;width:max-content;max-width:calc(100vw - 28px);z-index:5}#toast:empty{display:none}
 @media(max-height:760px){#note{bottom:calc(10px + var(--kb));padding:16px 18px 14px}form,.stack{gap:10px}ol{gap:6px}.options{--h:132px}button.main{min-height:50px}}
 @media(max-height:700px){#note.paper{padding:8px 14px 10px}.paper form,.paper .stack{gap:4px}.paper textarea{height:60px;min-height:0;font-size:18px}.row.top{min-height:36px}.paper .main,.paper .duo button{min-height:46px}.who .face{width:34px;height:34px}.wish,.wish.small{font-size:19px}.wish.tiny{font-size:16px;max-height:68px}}
-@media(max-height:640px){[data-tone=make] header{top:8px;min-height:0}[data-tone=make] #clock{display:none}#ask{padding:8px 14px 11px}#ask span{font-size:16px;margin-bottom:6px}#ask input{height:42px;font-size:20px}.options{--h:116px}}
+@media(max-height:640px){#ask{padding:8px 14px 11px}#ask span{font-size:16px;margin-bottom:6px}#ask input{height:42px;font-size:20px}.options{--h:116px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:385px){.paper .row{gap:6px 8px}.paper .check{gap:7px}.paper .row .main{padding:6px 14px;font-size:16px}}
 .voices .pic{display:grid;place-items:center;align-content:center;gap:7px;font-size:14px}.wave{display:flex;align-items:center;gap:4px;height:32px}.wave i{width:6px;border-radius:3px;background:var(--ink)}
@@ -133,3 +133,12 @@ header{transition:opacity .4s}body[data-final] header{opacity:0;pointer-events:n
 .foods{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 -6px}.foods button{display:grid;justify-items:center;align-content:center;gap:1px;min-height:94px;padding:4px 0 6px;border-radius:16px;font-size:12.5px;letter-spacing:-.02em}.foods canvas{width:62px;height:62px}.foods button[aria-pressed=true]{background:var(--yellow);box-shadow:0 0 0 3px var(--ink)}
 @media(max-height:700px){.foods button{min-height:76px}.foods canvas{width:48px;height:48px}}
 #snackcat{position:absolute;right:0;bottom:calc(100% - 12px);width:340px;height:220px;pointer-events:none;visibility:hidden}#bite{position:absolute;right:88px;bottom:calc(100% - 10px);width:50px;height:54px;min-height:0;padding:0;border-radius:14px;background:none;z-index:1}
+
+/* Вихід однаковий усюди: стрілка «назад» зліва вгорі, хрестик вікна справа вгорі */
+.round{display:grid;place-items:center;width:46px;height:46px;min-height:0;padding:0;border-radius:50%;background:#fff;color:var(--ink);flex:none}.round svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+#back{position:fixed;left:16px;top:12px;z-index:1}#back:not([hidden])+header{left:74px;right:16px}[data-tone=show] #back{top:20px}[data-tone=show] header{top:20px}body[data-final] #back{opacity:0;pointer-events:none}
+#panel:not(.board){padding-top:0}#panel:not(.board) .head{position:sticky;top:0;z-index:1;margin:0 0 8px;padding:12px 0;background:var(--violet)}
+.round.out{position:fixed;left:16px;top:12px;z-index:1;border:3px solid var(--ink)}.board .mark{left:74px;top:20px}#panel.board{padding-top:76px}
+.shut,.t-stage .t-x{position:absolute;right:16px;top:12px;width:46px;height:46px}.sheet .main{width:100%;background:var(--yellow);color:var(--ink)}
+#share{padding-top:70px}.sheet>img{width:min(100%,400px,(100vh - 290px)*.8);width:min(100%,400px,(100dvh - 290px)*.8)}[data-tone=show] #title{white-space:nowrap}
+@media(max-width:400px){.board .mark canvas{display:none}[data-tone=show] #nav button{font-size:14px;padding:6px 14px}[data-tone=show] header{gap:8px}[data-tone=show] header h1{font-size:18px}}

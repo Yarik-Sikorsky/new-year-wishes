@@ -4,6 +4,7 @@ import { distribute, revealOrder } from "./distribute.js";
 import { MAX_CARDS, MAX_CATS, honestCards, isFull } from "./fair.js";
 import { fromCode, hash, lookOf, pickCats, randomCat, toCode } from "./cats.js";
 import { createMaker } from "./maker.js";
+import { phoneBack } from "./back.js";
 import { isFood } from "./food.js";
 import { createSnack, mountBite } from "./snack.js";
 import { createTables } from "./tables.js";
@@ -82,7 +83,12 @@ let drawAt = Infinity; // коли відкриється шапка поточ�
 let store, me, tables, storage = null, cats = new Map(); // який у кого кіт
 function seatFriends(people) { cats = pickCats(people); scene.setPeople(people.filter((p) => p.id !== me), cats); }
 let cleanup = []; // таймери та підписки поточного екрана
-const leave = () => { cleanup.forEach((f) => f()); cleanup = []; $("panel").hidden = $("alone").hidden = $("test").hidden = true; $("clock").textContent = ""; note(); nav(); $("bars").replaceChildren(); $("big").className = ""; $("panel").className = ""; scene.calmDown(); scene.stage("empty"); };
+// Один вихід на всю гру: стрілка зліва вгорі веде на крок назад, хрестик справа вгорі закриває вікно
+let goBack = null;
+const exit = (f = null) => { goBack = f; $("back").hidden = !f; };
+$("back").onclick = () => goBack?.();
+const toTables = () => { location.hash = ""; };
+const leave = () => { exit(); cleanup.forEach((f) => f()); cleanup = []; $("panel").hidden = $("alone").hidden = $("test").hidden = true; $("clock").textContent = ""; note(); nav(); $("bars").replaceChildren(); $("big").className = ""; $("panel").className = ""; scene.calmDown(); scene.stage("empty"); };
 // Кожен екран має свій колір: його задає data-tone у стилях
 function tone(name, low) { $("toast").textContent = ""; document.body.dataset.tone = name; scene.stage(name, low); }
 /** Де починається панель знизу. Поки її немає, пам'ятаємо попереднє місце. */
@@ -96,6 +102,7 @@ const intro = (title, lead) => [h("h1", { textContent: title }), h("p", { classN
 let askName = false; // прийшли з повного столу по новий
 function showHome() {
   if (askName) { askName = false; return showNewTable(); }
+  exit();
   const list = tables.list(store.now());
   tone(list.length ? "tables" : "home");
   if (list.length) return note(h("div", { className: "stack" }, h("h1", { textContent: "Мої столи" }), h("ul", { className: "tables" }, list.map(tableRow)), button("Новий стіл", showNewTable, "main")));
@@ -110,7 +117,8 @@ function showNewTable() {
   const { drawAt } = nextGame();
   const form = h("form", {}, h("h1", { textContent: "Новий стіл" }), h("label", {}, "Як назвемо?", name),
     drawAt > store.now() ? h("p", { className: "hint", textContent: `Шапку відкриємо ${when(drawAt)}.` }) : null,
-    h("button", { type: "submit", className: "main", textContent: "Накрити стіл" }), button("Назад", showHome));
+    h("button", { type: "submit", className: "main", textContent: "Накрити стіл" }));
+  exit(showHome);
   form.onsubmit = (e) => {
     e.preventDefault();
     const title = name.value.trim();
@@ -206,12 +214,13 @@ function showRoom(room) {
   });
   const myCat = h("button", { type: "button", id: "mycat", ariaLabel: "Мій котик: змінити", onclick: () => show("maker") });
   function show(next) {
+    const was = view, p = mine();
     view = next;
-    const p = mine();
+    exit(next === "snack" ? () => show("maker") : next === "maker" && p ? () => show("table") : next === "maker" && room.ownerId !== me ? () => show("intro") : next === "intro" && !tables.list(store.now()).length ? null : toTables);
     tone({ intro: "home", maker: "make", snack: "make", table: "table", full: "table" }[next], next !== "intro");
     $("title").textContent = next === "maker" ? "Зберіть свого котика" : next === "snack" ? "Що береш із собою?" : room.title;
     note({ intro: introCard, maker: maker.form, snack: snack.form, table: cardForm, full: fullCard }[next]);
-    if (next === "maker") maker.open(p && { name: p.name, cat: fromCode(p.cat) }, "Далі");
+    if (next === "maker") maker.open(was !== "snack" && p && { name: p.name, cat: fromCode(p.cat) }, "Далі");
     if (next === "snack") snack.open(myFood(), p ? "Готово" : "Сісти за стіл");
     tick();
     update();
@@ -415,13 +424,14 @@ async function showDraw(room) {
   if (steps.length) play(room, hands, steps); else showBoard(room, hands, steps);
 }
 
-async function play(room, hands, steps) {
+async function play(room, hands, steps, again) {
   leave();
   $("title").textContent = room.title;
   let alive = true, go = () => {}, timer = null;
   cleanup.push(() => { alive = false; clearTimeout(timer); go(); });
   const all = () => showBoard(room, hands, steps);
   tone("show");
+  exit(again ? all : toTables);
   await scene.rattle();
   if (!alive) return;
   nav(button("Усі результати", all));
@@ -460,11 +470,12 @@ function showBoard(room, hands, steps) {
     $("panel").className = "board";
     panel("Кому що дісталося", ...(steps.length ? [] : [h("p", { textContent: "Шапка виявилася порожньою: ніхто не встиг написати побажання." })]),
       ...sorted.map(({ participant: p, cards }) => h("section", { id: "of-" + p.id, className: p.id === me ? "me" : "" }, h("h3", {}, portrait(cats.get(p.id)), p.id === me ? `${p.name}, це ваше` : p.name),
-        cards.length ? h("div", { className: "slips" }, cards.map((c) => slip(c, p.id === me ? shareIcon(cats.get(me), c.text) : null))) : h("p", { textContent: "Цього разу побажань не вистачило." }))), h("div", { className: "bottom" }, ...(steps.length ? [button("Подивитися ще раз", () => play(room, hands, steps), "main")] : []), button("Мої столи", () => (location.hash = ""))));
+        cards.length ? h("div", { className: "slips" }, cards.map((c) => slip(c, p.id === me ? shareIcon(cats.get(me), c.text) : null))) : h("p", { textContent: "Цього разу побажань не вистачило." }))), h("div", { className: "bottom" }, ...(steps.length ? [button("Подивитися ще раз", () => play(room, hands, steps, true), "main")] : [])));
   };
   board();
-  $("panel").querySelector(".head").prepend(mark());
-  cleanup.push(() => $("panel").querySelector(".mark")?.remove(), sharing.close);
+  const out = $("back").cloneNode(true); out.id = ""; out.hidden = false; out.classList.add("out"); out.onclick = toTables;
+  $("panel").querySelector(".head").prepend(out, mark());
+  cleanup.push(() => { out.remove(); $("panel").querySelector(".mark")?.remove(); }, sharing.close);
   // Особливі побажання від котика-розробника бачить увесь стіл, щойно хтось відкрив своє
   const gifts = new Map();
   const add = (id, n) => {
@@ -512,6 +523,13 @@ try {
   try { if (!store.demo) storage = localStorage; } catch { /* браузер заборонив сховище */ }
   tables = createTables(storage);
   addEventListener("hashchange", () => route().catch(crash));
+  phoneBack(() => {
+    const cat = document.querySelector("#treat.open .t-x");
+    if (cat) return () => cat.click();
+    if (!$("share").hidden) return sharing.close;
+    if (!$("panel").hidden) return $("panel").className === "board" ? null : closePanel;
+    return goBack === toTables ? null : goBack; // до «Моїх столів» телефон повертає сам
+  });
   addEventListener("pointerup", wake); // iPhone дозволяє звук лише після дотику
   preload();
   await route();

@@ -108,7 +108,7 @@ export function mountTreat(host, onWish) {
   }
   /** Картка стоїть унизу, банка на її верхньому краю. */
   function stand() { if (card.offsetHeight) ground = H - 16 - card.offsetHeight; card.style.top = `${ground}px`; jar.style.top = `${ground - 164}px`; ask.style.top = `${HALF().y + 16}px`; }
-  function fill(...parts) { card.replaceChildren(...parts); stand(); if (isOpen() && pose === "sit") move(SIT(), 260); if (pose === "hug") move(HUG(), 260); }
+  function fill(...parts) { card.replaceChildren(...parts); stand(); if (isOpen() && (pose === "sit" || pose === "wait")) move(SIT(), 260); if (pose === "hug") move(HUG(), 260); }
 
   /* ---------- Фізика: пружність тіла, шарф, сніг ---------- */
   function physics(dt, t) {

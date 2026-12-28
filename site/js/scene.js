@@ -50,6 +50,24 @@ export const buddy = (look) => picture(116, 86, "", (g) => {
   g.save(); g.beginPath(); g.rect(0, 0, 116, 74); g.clip(); whole(g, look, 58, 37, 0.3, [-0.4, -0.6]); g.restore();
   for (const k of [-1, 1]) drawPaw(look, 58 + k * 25, 75, 0.33); // лапки лежать на краю стікера
 });
+/** Замислений котик спирається на стікер і чухає підборіддя. */
+export const thinker = (look) => picture(190, 168, "", (g) => {
+  const x = 95, y = 62, s = 0.5;
+  g.save(); g.beginPath(); g.rect(0, 0, 190, 156); g.clip();
+  g.translate(x, y); g.rotate(0.07); g.scale(s, s); drawCat(look); drawFace(look, { look: [-0.75, -1] });
+  g.lineCap = "round"; g.strokeStyle = "#0f0e0f"; g.lineWidth = 8; g.beginPath(); g.moveTo(28, 26); g.quadraticCurveTo(52, 6, 78, 20); g.stroke(); // здивована брова
+  g.restore();
+  g.save(); g.beginPath(); g.rect(0, 0, 190, 156); g.clip(); drawLongArm(look, [x + 33, 176], [x + 13, y + 63], -44, 0.5); g.restore();
+  drawPaw(look, x - 44, 156, 0.52);
+});
+/** Про що він думає: хмаринка з шапкою. */
+export const thought = () => picture(112, 104, "", (g) => {
+  const cloud = new Path2D("M24,62 C4,62 2,38 20,35 C18,14 44,8 53,20 C66,6 92,14 90,33 C108,36 106,62 88,62 Z");
+  g.lineJoin = "round"; g.lineWidth = 5; g.strokeStyle = "#0f0e0f"; g.fillStyle = "#fff"; g.stroke(cloud); g.fill(cloud);
+  for (const [x, y, r] of [[84, 76, 7], [95, 91, 4.5]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); g.fill(); }
+  g.save(); g.translate(43, 40); g.scale(0.36, 0.36); drawHat(0, 0, 0); g.restore();
+  g.fillStyle = "#ff6b57"; g.font = "900 32px Rubik, sans-serif"; g.textAlign = "center"; g.fillText("?", 79, 51);
+});
 /** Трійця котів для картки столу. */
 export const trio = (list) => picture(300, 112, "", (g) => [[232, 0], [62, 1], [148, 2]].forEach(([x, i]) => whole(g, list[i], x, 46, 0.34)));
 // Яку частину кота видно на картинці вибору: лівий край, верх, ширина, висота

@@ -114,3 +114,5 @@ ol{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:10px;font
 .offer::after{content:"";position:absolute;right:62px;bottom:-12px;width:18px;height:18px;background:#fff;border:solid var(--ink);border-width:0 3px 3px 0;rotate:45deg}
 .own{width:100%;background:#fff;margin:14px 0}
 .typing .offer{display:none}
+/* Замислений котик над листочком, коли шапка не відкривається одразу */
+.think{position:absolute;right:26px;bottom:calc(100% - 11px);width:190px;height:168px;pointer-events:none}.think canvas{position:absolute;right:0;bottom:0;width:190px;height:168px}.think canvas+canvas{right:138px;bottom:92px;width:112px;height:104px;animation:drift 2.6s ease-in-out infinite alternate}@keyframes drift{to{transform:translateY(-6px)}}@media(prefers-reduced-motion:reduce){.think canvas+canvas{animation:none}}

@@ -30,15 +30,15 @@ export function drawSparks(g, k, x, y, r, power, sec, seed, still) {
   g.drawImage(halo, -s * 1.9, -s * 1.9, s * 3.8, s * 3.8);
   g.rotate((n * 1.7) % TAU); g.drawImage(frames[n % 7], -s, -s, s * 2, s * 2); g.restore();
 }
-/** Лапка з вогником, в одиницях кота. dir: ліва чи права, left: скільки ще горіти, 1…0. Повертає, де горить. */
-export function drawWand(ctx, look, dir, left, wave) {
-  const hand = [dir * 122 + wave * 10, 212 - Math.abs(wave) * 6], a = dir * 0.13 + wave * 0.16, length = 205, tip = length * (0.34 + 0.66 * left);
+/** Лапка з вогником, в одиницях кота. dir: ліва чи права, left: скільки ще горіти, 1…0. arm: [плече, лапка]. Повертає, де горить. */
+export function drawWand(ctx, look, dir, left, wave, [from, palm] = [[84, 318], [122, 212]]) {
+  const hand = [dir * palm[0] + wave * 10, palm[1] - Math.abs(wave) * 6], a = dir * 0.13 + wave * 0.16, length = 205, tip = length * (0.34 + 0.66 * left);
   const to = (d) => [hand[0] + Math.sin(a) * d, hand[1] - Math.cos(a) * d];
   on(ctx, null, (g) => {
     const line = (from, till, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = "round"; g.beginPath(); g.moveTo(...to(from)); g.lineTo(...to(till)); g.stroke(); };
     if (left < 0.97) line(tip, length, 4, "#2b2430"); // уже згоріло
     line(-26, tip, 13, INK); line(-26, tip, 6, "#b9b4c4");
-    drawLongArm(look, [dir * 84, 318], hand, -6, 0.92);
+    drawLongArm(look, [dir * from[0], from[1]], hand, -6, 0.92);
   });
   return to(tip);
 }
@@ -53,10 +53,10 @@ export function holdWand(host, look, left, calm) {
     id = requestAnimationFrame(draw);
     if (now - last < 30 || document.hidden) return;
     last = now; born ||= now;
-    const n = clamp(left() / 60) * 60, x = 144, y = 100, s = 0.36;
+    const n = clamp(left() / 60) * 60, x = 144, y = 108, s = 0.34;
     g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H);
-    g.save(); g.beginPath(); g.rect(0, 0, W, 188); g.clip(); g.translate(x, y); g.scale(s, s); // лапка не лізе на стікер
-    const [a, b] = drawWand(g, look, -1, n / 60, waveAt(now / 1000, 0, n, calm)); g.restore();
+    g.save(); g.beginPath(); g.rect(0, 0, W, 184); g.clip(); g.translate(x, y); g.scale(s, s); // 184: край стікера, рука піднімається з-за нього
+    const [a, b] = drawWand(g, look, -1, n / 60, waveAt(now / 1000, 0, n, calm), [[128, 330], [140, 150]]); g.restore();
     drawSparks(g, k, x + a * s, y + b * s, n <= 10 ? 34 : 28, clamp((now - born - 500) / 500), now / 1000, 1, calm);
   });
   return () => { cancelAnimationFrame(id); c.remove(); };

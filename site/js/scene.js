@@ -56,6 +56,16 @@ export const trio = (list) => picture(300, 112, "", (g) => [[232, 0], [62, 1], [
 const PART_VIEW = { size: [-250, -60, 500, 760], coat: [-150, -52, 300, 430], eyes: [-112, 0, 224, 150], whisk: [-190, 20, 380, 220], hat: [-125, -122, 250, 190] };
 export const thumb = (look, part) => { const [x, y, w, h] = PART_VIEW[part], s = 100 / w; return picture(100, h * s, "", (g) => whole(g, look, -x * s, -y * s, s)); };
 
+// Лапа кольору котика, як на першій сторінці; далекий кінець плавно зникає
+const arms = new Map();
+function drawReach(g, look, x, y, a, s, length = 330) {
+  const id = look.col + (look.bib ?? "") + length;
+  if (!arms.has(id)) arms.set(id, picture(ARM_WIDTH, length + ARM_TOP, "", (c) => {
+    c.translate(ARM_WIDTH / 2, ARM_TOP); drawArm({ col: look.col, sock: look.bib }, length);
+    const f = c.createLinearGradient(0, length * 0.42, 0, length * 0.97); f.addColorStop(0.55, "#000"); f.addColorStop(1, "#0000"); c.globalCompositeOperation = "destination-in"; c.fillStyle = f; c.fillRect(-ARM_WIDTH / 2, -ARM_TOP, ARM_WIDTH, length + ARM_TOP);
+  }));
+  g.save(); g.translate(x, y); g.rotate(a); g.scale(s, s); g.drawImage(arms.get(id), -ARM_WIDTH / 2, -ARM_TOP, ARM_WIDTH, length + ARM_TOP); g.restore();
+}
 /** Дотик друга: він пірнає під стіл, вискакує поруч із вашим котиком і повертається. Скільки триває і коли що відбувається (частки від 0 до 1). */
 export const TRIP = 5200;
 const ramp = (t, a, b) => ease(Math.min(1, Math.max(0, (t - a) / (b - a))));
@@ -105,8 +115,6 @@ export function visit(canvas, look, friend, kind, text, born = performance.now()
 
 export function createScene(canvas) {
   const view = canvas.getContext("2d");
-  const above = document.getElementById("above"), over = above.getContext("2d"); // прозорий шар над стікером: сюди тягнеться лапа з підказки
-  let dirty = false;
   let W = 390, k = 1, room, lights, table, hat, count = 0, seats = [], people = [], key = "", focus = null, shake = 0, dark = 0, last60 = null;
   let hint = null, onTouch = () => {};
   let alarm = 0, nextAlarm = 0, alarmSide = 1; // тривога за вікном: коли почалася й коли наступна
@@ -121,7 +129,7 @@ export function createScene(canvas) {
     const scale = innerHeight / H;
     W = Math.max(340, innerWidth / scale);
     k = scale * Math.min(devicePixelRatio || 1, 2);
-    above.width = Math.round(W * k); above.height = Math.round(H * k); canvas.width = Math.round(W * k); canvas.height = Math.round(H * k);
+    canvas.width = Math.round(W * k); canvas.height = Math.round(H * k);
     document.documentElement.style.setProperty("--u", `${scale}px`);
     lights = garland(W, Math.max(62, 66 / scale));
     room = layer(W, H, 29, () => { for (const x of windowsAt(W)) drawWindow(x, 113); drawGarland(lights); treeLights = drawTree(treeAt(W), W > 700 ? 150 : 128, W > 700 ? 1.5 : 1); });
@@ -260,12 +268,10 @@ export function createScene(canvas) {
   /* Підказка: ваша лапа гладить найближчого кота, а він каже, що це приємно */
   function drawHint(now) {
     const s = hint && seats.find((x) => x.id === hint.id), t = hint ? (now - hint.born) / 4200 : 1;
-    if (hint || dirty) { over.setTransform(k, 0, 0, k, 0, 0); over.clearRect(0, 0, W, H); dirty = Boolean(hint); }
     if (!s || t >= 1) { hint = null; return; }
-    // Лапа росте з вашого котика на стікері, гладить і повертається
-    const u = H / innerHeight, [x, y] = hint.head().map((v) => v * u), out = ramp(t, 0.02, 0.16) * (1 - ramp(t, 0.84, 0.98)), stroke = 0.5 - 0.5 * Math.cos(Math.max(0, t - 0.16) * 26), from = [x - 16 * u, y + 27 * u], to = [s.x + 20 * s.s, s.t + s.s * (30 + 150 * stroke)];
-    if (out > 0.9) s.pet = { mood: "purr", until: now + 260 };
-    if (out > 0.02) on(over, null, () => drawLongArm(hint.look, from, [from[0] + (to[0] - from[0]) * out, from[1] + (to[1] - from[1]) * out], 20 * out, 0.33 * u));
+    const e = (t * 2) % 1, y = s.t + s.s * (20 + 190 * ease(Math.min(1, e * 1.25))), alpha = Math.min(1, t * 9, (1 - t) * 6) * (e > 0.86 ? (1 - e) / 0.14 : Math.min(1, e * 9));
+    if (e < 0.8) s.pet = { mood: "purr", until: now + 260 };
+    view.save(); view.globalAlpha = alpha; on(view, null, () => drawReach(view, hint.look, s.x + 14 * s.s, y, -0.32, s.s * 1.15)); view.restore();
   }
   let last = 0, raids = true;
   function frame(now) {
@@ -370,7 +376,7 @@ export function createScene(canvas) {
       if (n !== null && n <= 10) { tween(420, (t) => { shake = (1 - t) * 0.6; }); seats.forEach((s) => tween(380, (t) => { s.hop = Math.sin(Math.PI * t) * 8; })); }
     },
     /** Показати, що котів можна гладити. look: ваш котик, бо лапа ваша. */
-    hint(look, head) { const s = seats.filter((x) => x.row === 0).sort((a, b) => Math.abs(a.x - W / 2) - Math.abs(b.x - W / 2))[0]; if (!s || hint || s.trip || star || alarm || last60 !== null) return false; hint = { id: s.id, look, head, born: performance.now() }; say(s, "Погладь мене"); words[words.length - 1].life = 3800; return true; },
+    hint(look) { const s = seats.filter((x) => x.row === 0).sort((a, b) => Math.abs(a.x - W / 2) - Math.abs(b.x - W / 2))[0]; if (!s || hint || s.trip || star || alarm || last60 !== null) return false; hint = { id: s.id, look, born: performance.now() }; say(s, "Погладь мене"); words[words.length - 1].life = 3800; return true; },
     onTouch(f) { onTouch = f; },
     /** Кіт друга йде до вашого: пірнає під стіл. Повертає час початку або null, якщо зараз не може: ви саме гладите його або всі обіймаються. */
     leaveSeat(id) {

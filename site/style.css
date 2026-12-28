@@ -107,5 +107,3 @@ ol{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:10px;font
 @media(max-height:760px){.voices .pic{gap:3px}.wave{height:26px}}@media(max-width:380px){.tab{font-size:13px;padding:0 4px}}
 .board .slip.gift{position:relative;grid-column:1/-1;margin-top:58px;padding:18px;border:3px solid var(--ink);border-radius:14px;background:#7a5cff;color:#fff;box-shadow:5px 6px 0 var(--ink)}.board .slip.gift p{font-size:25px;line-height:1.1;font-weight:900;letter-spacing:-.02em}.board .slip.gift small{color:#fff;margin-top:10px}
 .gift b{display:block;font-size:14px;margin-bottom:8px;color:#ffd95c}.gift .peeker{position:absolute;right:14px;top:-72px;width:150px;height:92px}
-/* Лапа з підказки: над стікером, під списками */
-#above{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}

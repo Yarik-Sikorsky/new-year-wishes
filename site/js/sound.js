@@ -42,7 +42,7 @@ export function hiss(pitch = 1) { if (!muted) play("hiss", { rate: pitch * near(
 /** Няв обраним голосом; grumpy: нижче й коротше, ніби свариться. */
 export async function meow(voice = 0, grumpy = false) { if (muted) return; const m = await play("meow" + (voice in [0, 0, 0, 0, 0, 0] ? voice : 0), { rate: (grumpy ? 0.8 : 1) * near(0.07) }); if (grumpy) setTimeout(() => m?.stop(0.12), 380); }
 export function applause() { if (!muted) play("applause", { rate: near(0.1) }); }
-/** Тривога за вікном: далекий м'який звук, а потім глухий «пух». Сам контекст не вмикає: до першого дотику тихо. */
+/** Тривога за вікном: далека сирена, а потім глухий «пух». Сам контекст не вмикає: до першого дотику тихо. */
 export function alarmSound(name) {
   if (muted || !ctx) return;
   const me = (scene ??= { all: [] }); duck(HUSH);

@@ -9,8 +9,9 @@
 - `meow4.mp3` Співучий: «Cat Wants Food», Oneirophile, https://freesound.org/people/Oneirophile/sounds/120160/
 - `meow5.mp3` Питальний: «Cat meow», philsapphire, https://freesound.org/people/philsapphire/sounds/256452/
 - `hiss.mp3`: «catAttack», Zabuhailo, https://freesound.org/people/Zabuhailo/sounds/146972/
+- `alarm.mp3`: «01052010 Tornado siren test», thaighaudio, https://freesound.org/people/thaighaudio/sounds/121532/ (приглушено, додано відлуння й спад)
 
-Зроблено для гри: `purr.mp3`, `alarm.mp3`, `puff.mp3`.
+Зроблено для гри: `purr.mp3`, `puff.mp3`.
 
 Музика приймача: старі мелодії (суспільне надбання), аранжування зроблено для гри:
 `jazz` Deck the Halls (джаз), `jingle` Jingle Bells, `merry` We Wish You a Merry Christmas.

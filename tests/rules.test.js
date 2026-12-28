@@ -168,3 +168,15 @@ test("приймач не засипати: раз на 5 секунд на ве
   await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "rooms/open/radio/now"), tuned("taras", 1, at(-1))));
   await assertSucceeds(setDoc(doc(db("olia"), "rooms/open/radio/now"), tuned("olia", 2)));
 });
+
+test("«Мої столи» після входу: лише власний список, без зайвих полів", async () => {
+  const mine = doc(db("taras"), "users/taras/tables/open"), t = { title: "Свято", drawAt: 1798754400000 };
+  await assertSucceeds(setDoc(mine, t));
+  await assertSucceeds(getDocs(collection(db("taras"), "users/taras/tables")));
+  await assertFails(getDocs(collection(db("olia"), "users/taras/tables")));
+  await assertFails(setDoc(doc(db("olia"), "users/taras/tables/open"), t));
+  await assertFails(deleteDoc(doc(db("olia"), "users/taras/tables/open")));
+  await assertFails(getDocs(collection(env.unauthenticatedContext().firestore(), "users/taras/tables")));
+  for (const bad of [{ ...t, note: "x" }, { ...t, title: "я".repeat(61) }, { ...t, title: 5 }, { ...t, drawAt: "завтра" }]) await assertFails(setDoc(mine, bad));
+  await assertSucceeds(deleteDoc(mine));
+});

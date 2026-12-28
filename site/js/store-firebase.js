@@ -1,20 +1,21 @@
-// Справжнє сховище: Firebase Authentication (анонімний вхід) + Cloud Firestore.
+// Справжнє сховище: Firebase Authentication (гість або, за бажанням, Google) + Cloud Firestore.
 import { freeSlot } from "./fair.js";
 const SDK = "https://www.gstatic.com/firebasejs/13.5.1";
 
 export async function createStore(config) {
-  const [{ initializeApp }, auth, fs] = await Promise.all([
+  const [{ initializeApp, deleteApp }, auth, fs] = await Promise.all([
     import(`${SDK}/firebase-app.js`), import(`${SDK}/firebase-auth.js`), import(`${SDK}/firebase-firestore.js`),
   ]);
   const app = initializeApp(config);
   const db = fs.getFirestore(app);
-  let me;
+  let me, session;
   const roomRef = (id) => fs.doc(db, "rooms", id);
   const people = (id) => fs.collection(db, "rooms", id, "participants");
   const cards = (id) => fs.collection(db, "rooms", id, "cards");
   const gifts = (id) => fs.collection(db, "rooms", id, "gifts");
   const touches = (id) => fs.collection(db, "rooms", id, "touches");
   const myCards = (id) => fs.query(cards(id), fs.where("authorId", "==", me));
+  const myTables = () => fs.collection(db, "users", me, "tables");
   const used = new Map(); // стіл → номери моїх карток, щоб нова не затерла наявну
   let lastTouch = 0;
   const rows = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -23,11 +24,53 @@ export async function createStore(config) {
     demo: false,
     now: () => Date.now(),
     async init() {
-      const a = auth.getAuth(app);
-      await a.authStateReady(); // той самий браузер = той самий учасник
-      me = (a.currentUser ?? (await auth.signInAnonymously(a)).user).uid;
+      session = auth.getAuth(app);
+      await session.authStateReady(); // той самий браузер = той самий учасник
+      me = (session.currentUser ?? (await auth.signInAnonymously(session)).user).uid;
       return me;
     },
+    // Вхід через Google, необов'язковий. Гість лишається тим самим гравцем, просто тепер його впізнають на інших пристроях
+    account: () => { const g = session.currentUser?.providerData.find((p) => p.providerId === "google.com"); return g ? { name: g.email || g.displayName || "Google" } : null; },
+    /** Повертає null, коли все готово, або пропуск, якщо цим акаунтом уже грають на іншому пристрої: тоді далі moveTo(). */
+    async login() {
+      const google = new auth.GoogleAuthProvider();
+      google.setCustomParameters({ prompt: "select_account" });
+      try { await auth.linkWithPopup(session.currentUser, google); return null; } // перед вікном Google нічого не чекаємо, інакше телефон його заблокує
+      catch (e) {
+        const pass = e?.code === "auth/credential-already-in-use" && auth.GoogleAuthProvider.credentialFromError(e);
+        if (pass) return pass;
+        throw e;
+      }
+    },
+    /** Переносить котика й побажання гостя за ще не відкритими столами до акаунта Google, потім входить у нього. */
+    async moveTo(pass, ids) {
+      const side = initializeApp(config, "move"), sideAuth = auth.initializeAuth(side, { persistence: auth.inMemoryPersistence });
+      try {
+        const you = (await auth.signInWithCredential(sideAuth, pass)).user.uid, to = fs.getFirestore(side);
+        for (const id of ids) {
+          const guests = rows(await fs.getDocsFromServer(people(id))), guest = guests.find((p) => p.id === me);
+          if (!guest) continue;
+          const { id: _, ...person } = guest;
+          if (!guests.some((p) => p.id === you)) await fs.setDoc(fs.doc(to, "rooms", id, "participants", you), person);
+          const there = (await fs.getDocsFromServer(fs.query(fs.collection(to, "rooms", id, "cards"), fs.where("authorId", "==", you)))).docs.map((d) => d.id);
+          let left = false;
+          for (const c of (await fs.getDocsFromServer(myCards(id))).docs) {
+            const slot = freeSlot(you, there);
+            if (!slot) { left = true; break; } // понад двадцять разом: решта лишається за котиком гостя
+            await fs.setDoc(fs.doc(to, "rooms", id, "cards", slot), { ...c.data(), authorId: you });
+            there.push(slot);
+            await fs.deleteDoc(c.ref);
+          }
+          if (!left) await fs.deleteDoc(fs.doc(people(id), me));
+        }
+        await auth.signInWithCredential(session, pass);
+      } finally { deleteApp(side).catch(console.warn); }
+    },
+    async logout() { await auth.signOut(session); },
+    // «Мої столи» того, хто ввійшов: видно лише йому самому
+    async loadTables() { return rows(await fs.getDocsFromServer(myTables())); },
+    saveTable: ({ id, title, drawAt }) => fs.setDoc(fs.doc(myTables(), id), { title, drawAt }),
+    dropTable: (id) => fs.deleteDoc(fs.doc(myTables(), id)),
     async createRoom({ title, drawAt }) {
       const ref = fs.doc(fs.collection(db, "rooms")); // випадкова адреса з 20 символів
       await fs.setDoc(ref, { title, drawAt: fs.Timestamp.fromMillis(drawAt), ownerId: me });

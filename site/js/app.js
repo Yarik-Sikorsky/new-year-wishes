@@ -8,6 +8,7 @@ import { phoneBack } from "./back.js";
 import { isFood } from "./food.js";
 import { createSnack, mountBite } from "./snack.js";
 import { createTables } from "./tables.js";
+import { createAccount } from "./account.js";
 import { buddy, createScene, peek, portrait, thinker, thought, trio, visit as touchMe } from "./scene.js";
 import { holdWand } from "./sparkler.js";
 import { SONGS, friendSong, mute, preload, rememberSong, wake } from "./sound.js";
@@ -80,7 +81,7 @@ const slip = (card, ...extra) => h("article", { className: extra.some(Boolean) ?
 
 const scene = createScene($("scene"));
 let drawAt = Infinity; // коли відкриється шапка поточного столу
-let store, me, tables, storage = null, cats = new Map(); // який у кого кіт
+let store, me, tables, account, storage = null, cats = new Map(); // який у кого кіт
 function seatFriends(people) { cats = pickCats(people); scene.setPeople(people.filter((p) => p.id !== me), cats); }
 let cleanup = []; // таймери та підписки поточного екрана
 // Один вихід на всю гру: стрілка зліва вгорі веде на крок назад, хрестик справа вгорі закриває вікно
@@ -105,8 +106,8 @@ function showHome() {
   exit();
   const list = tables.list(store.now());
   tone(list.length ? "tables" : "home");
-  if (list.length) return note(h("div", { className: "stack" }, h("h1", { textContent: "Мої столи" }), h("ul", { className: "tables" }, list.map(tableRow)), button("Новий стіл", showNewTable, "main")));
-  note(h("div", { className: "stack" }, h("h1", { textContent: "Котошапка" }), steps(), button("Почати гру", (e) => startGame(e.currentTarget), "main")));
+  if (list.length) return note(h("div", { className: "stack" }, h("h1", { textContent: "Мої столи" }), h("ul", { className: "tables" }, list.map(tableRow)), h("div", { className: "foot" }, button("Новий стіл", showNewTable, "main"), account.row())));
+  note(h("div", { className: "stack" }, h("h1", { textContent: "Котошапка" }), steps(), button("Почати гру", (e) => startGame(e.currentTarget), "main"), account.link()));
 }
 const tableRow = (t) => h("li", {}, h("button", { type: "button", onclick: () => (location.hash = t.id) },
   h("b", { textContent: t.title }), h("small", { textContent: t.drawAt > store.now() ? `Відкриємо ${when(t.drawAt)}` : "Шапку відкрито, є результати" }), trio([1, 2, 3].map((i) => { let n = hash(t.id + i); return lookOf(randomCat(() => ((n = Math.imul(n ^ (n >>> 13), 1540483477) >>> 0) / 4294967296))); }))));
@@ -521,7 +522,9 @@ try {
   store = await createStore(firebaseConfig);
   me = await store.init();
   try { if (!store.demo) storage = localStorage; } catch { /* браузер заборонив сховище */ }
-  tables = createTables(storage);
+  const quiet = (f) => (x) => { if (store.account()) f(x).catch(console.warn); }; // копія не вдалася: список на телефоні все одно є
+  tables = createTables(storage, { save: quiet(store.saveTable), drop: quiet(store.dropTable) });
+  account = createAccount({ h, button, note, toast, exit, tone, store, tables, home: showHome });
   addEventListener("hashchange", () => route().catch(crash));
   phoneBack(() => {
     const cat = document.querySelector("#treat.open .t-x");
@@ -533,4 +536,5 @@ try {
   addEventListener("pointerup", wake); // iPhone дозволяє звук лише після дотику
   preload();
   await route();
+  if (store.account()) account.sync().then((more) => { if (more && !location.hash && !$("note").querySelector("form")) showHome(); }).catch(console.warn);
 } catch (e) { crash(e); }

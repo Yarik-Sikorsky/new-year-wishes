@@ -22,3 +22,12 @@ test("зіпсований запис або заборонене сховище
   t.remember(T("a", 5));
   assert.deepEqual(t.list(0), [T("a", 5)]);
 });
+test("після входу списки зводяться: нічого не губиться й не повторюється", () => {
+  const log = [], t = createTables(fake(), { save: (x) => log.push("+" + x.id), drop: (id) => log.push("-" + id) });
+  t.remember(T("a", 5)); t.remember(T("a", 5)); t.remember(T("b", 6)); t.forget("b"); t.forget("b");
+  assert.deepEqual(log, ["+a", "+b", "-b"]);
+  assert.deepEqual(t.merge([T("c", 7), { id: "bad" }]).map((x) => x.id), ["a"]);
+  assert.deepEqual(t.list(0).map((x) => x.id), ["a", "c"]);
+  t.clear();
+  assert.deepEqual(t.list(0), []);
+});

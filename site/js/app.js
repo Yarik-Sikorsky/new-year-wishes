@@ -5,7 +5,7 @@ import { MAX_CARDS, MAX_CATS, honestCards, isFull } from "./fair.js";
 import { fromCode, hash, lookOf, pickCats, randomCat, toCode } from "./cats.js";
 import { createMaker } from "./maker.js";
 import { createTables } from "./tables.js";
-import { buddy, createScene, peek, portrait, trio, visit as touchMe } from "./scene.js";
+import { buddy, createScene, peek, portrait, thinker, thought, trio, visit as touchMe } from "./scene.js";
 import { mute } from "./sound.js";
 import { WISHES, keepGift, myGift } from "./gifts.js";
 import { giftCat, mountTreat } from "./treat.js";
@@ -330,6 +330,14 @@ function showRoom(room) {
 }
 
 /* ---------- 4. Розподіл і показ ---------- */
+// Поки шапка не відкривається: тексти змінюються по черзі
+const KEEP = "Побажання цілі, не закривайте гру.";
+const WAITING = [
+  ["Хм… Застрягла", "Коти тягнуть шапку на себе. Може, треба від себе? " + KEEP],
+  ["Хм… Заснула", "Шапка чекала півночі й задрімала. Вже лоскочемо! " + KEEP],
+  ["Хм… Чийсь вус", "Здається, у шапці застряг чийсь вус. Уже витягаю! " + KEEP],
+];
+const OFFLINE = ["Хм… А де інтернет?", "Здається, хтось із котів перегриз дріт. Побажання цілі: з'явиться інтернет, відкриється й шапка."];
 async function showDraw(room) {
   leave();
   $("title").textContent = room.title;
@@ -338,11 +346,21 @@ async function showDraw(room) {
   tone("night");
   $("big").textContent = "00:00"; $("big").className = "on";
   const pause = wait(1800);
+  // База мовчить довше, ніж зазвичай: котик пояснює, щоб ніхто не закрив гру. Щойно вона відповість, листочок зникне сам
+  let slow, turn = 0;
+  const explainWait = () => {
+    const [title, text] = navigator.onLine ? WAITING[turn++ % WAITING.length] : OFFLINE;
+    note(h("div", { className: "sticker stack", role: "status" }, h("div", { className: "think" }, thinker(guest), thought()), h("h2", { textContent: title }), h("p", { textContent: text })));
+    slow = setTimeout(explainWait, 7000);
+  }, guest = cats.get(me) ?? lookOf(randomCat());
+  slow = setTimeout(explainWait, 7000);
+  cleanup.push(() => clearTimeout(slow));
   let data;
   while (alive && !data) {
     // Годинник телефона може поспішати: тоді сервер відмовляє, і ми пробуємо знову.
     try { data = await store.getDraw(room.id); } catch (e) { console.warn(e); await wait(2500); }
   }
+  clearTimeout(slow);
   await pause;
   if (!alive) return;
   const hands = distribute(data.participants, honestCards(data.participants, data.cards), room.id), steps = revealOrder(hands);

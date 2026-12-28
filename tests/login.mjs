@@ -20,7 +20,9 @@ const wrap = {
   "firebase-auth.js": (u) => `import * as A from "${u}"; export * from "${u}";
     const seen = new WeakSet(), local = (a) => { if (!seen.has(a)) { seen.add(a); A.connectAuthEmulator(a, "http://127.0.0.1:9099", { disableWarnings: true }); } return a; };
     export const getAuth = (app) => local(A.getAuth(app)), initializeAuth = (app, o) => local(A.initializeAuth(app, o));
-    export const linkWithPopup = (user) => A.linkWithCredential(user, A.GoogleAuthProvider.credential(JSON.stringify({ sub: "g1", email: "yaryk@example.com", email_verified: true })));`,
+    // Справжнє вікно Google разом із відмовою «акаунт уже зайнято» повертає пропуск, емулятор без вікна ні: додаємо
+    const idToken = JSON.stringify({ sub: "g1", email: "yaryk@example.com", email_verified: true });
+    export const linkWithPopup = (user) => A.linkWithCredential(user, A.GoogleAuthProvider.credential(idToken)).catch((e) => { e.customData = { ...e.customData, _tokenResponse: { providerId: "google.com", oauthIdToken: idToken } }; throw e; });`,
   "firebase-firestore.js": (u) => `import * as F from "${u}"; export * from "${u}";
     const seen = new WeakSet(); export const getFirestore = (app) => { const d = F.getFirestore(app); if (!seen.has(d)) { seen.add(d); F.connectFirestoreEmulator(d, "127.0.0.1", 8181); } return d; };`,
 };

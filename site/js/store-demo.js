@@ -1,6 +1,6 @@
 // Демо-сховище: ті самі функції, що й у store-firebase.js, але все в пам'яті.
 const ME = "me0";
-const friends = { olia1: { name: "Оля", cat: "0603040" }, taras1: { name: "Тарас", cat: "1110331" }, ira3: { name: "Іра", cat: "2022015" }, max2: { name: "Макс", cat: "1211103" }, sofia4: { name: "Софія", cat: "0430254" }, den15: { name: "Денис", cat: "2505422" } };
+const friends = { olia1: { name: "Оля", cat: "0603040", food: 1 }, taras1: { name: "Тарас", cat: "1110331", food: 3 }, ira3: { name: "Іра", cat: "2022015", food: 2 }, max2: { name: "Макс", cat: "1211103", food: 4 }, sofia4: { name: "Софія", cat: "0430254", food: 6 }, den15: { name: "Денис", cat: "2505422", food: 7 } };
 const samples = [
   ["olia1", "Ти купиш машину. Можливо, навіть справжню", "Оля"], ["olia1", "Нарешті виспишся. Один раз", null],
   ["taras1", "Полисієш, але тобі пасуватиме :)", null], ["taras1", "Знайдеш 500 гривень у зимовій куртці", null],
@@ -32,7 +32,7 @@ export function createStore() {
       const old = location.hash.slice(1), query = new URLSearchParams(location.search), year = new Date().getFullYear() + 1;
       if ((!old || old.startsWith("demo-")) && !query.has("start") && !query.has("at")) {
         const id = await store.createRoom({ title: `Новий рік ${year}`, drawAt: new Date(year, 0, 1).getTime() });
-        await store.join(id, "Ярик", "0000010");
+        await store.join(id, "Ярик", "0000010", 0);
         history.replaceState(null, "", "#" + id);
       }
       return ME;
@@ -50,7 +50,7 @@ export function createStore() {
     getRoom: async (id) => get(id)?.room ?? null,
     watchParticipants: (id, cb) => watch(id, people, cb),
     watchMyCards: (id, cb) => watch(id, (r) => [...r.cards.values()].filter((c) => c.authorId === ME), cb),
-    async join(id, name, cat) { get(id).people.set(ME, { name, cat }); changed(get(id)); },
+    async join(id, name, cat, food) { get(id).people.set(ME, { name, cat, food }); changed(get(id)); },
     async removeParticipant(id, who) { get(id).people.delete(who); changed(get(id)); },
     async saveCard(id, { id: cardId = uid(), text, signature }) {
       get(id).cards.set(cardId, { id: cardId, authorId: ME, text, signature });

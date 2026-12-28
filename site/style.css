@@ -128,3 +128,8 @@ ol{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:10px;font
 /* Остання хвилина: вогник у вашого котика; за повним столом угорі лише цифри */
 #mycat .wand{position:absolute;left:-86px;bottom:-14px;width:180px;height:210px;pointer-events:none}
 header{transition:opacity .4s}body[data-final] header{opacity:0;pointer-events:none}
+
+/* Що береш із собою: вибір страви й котик зі стравою біля листочка */
+.foods{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 -6px}.foods button{display:grid;justify-items:center;align-content:center;gap:1px;min-height:94px;padding:4px 0 6px;border-radius:16px;font-size:12.5px;letter-spacing:-.02em}.foods canvas{width:62px;height:62px}.foods button[aria-pressed=true]{background:var(--yellow);box-shadow:0 0 0 3px var(--ink)}
+@media(max-height:700px){.foods button{min-height:76px}.foods canvas{width:48px;height:48px}}
+#snackcat{position:absolute;right:0;bottom:calc(100% - 12px);width:340px;height:220px;pointer-events:none;visibility:hidden}#bite{position:absolute;right:88px;bottom:calc(100% - 10px);width:50px;height:54px;min-height:0;padding:0;border-radius:14px;background:none;z-index:1}

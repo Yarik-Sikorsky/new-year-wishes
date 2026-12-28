@@ -4,6 +4,8 @@ import { distribute, revealOrder } from "./distribute.js";
 import { MAX_CARDS, MAX_CATS, honestCards, isFull } from "./fair.js";
 import { fromCode, hash, lookOf, pickCats, randomCat, toCode } from "./cats.js";
 import { createMaker } from "./maker.js";
+import { isFood } from "./food.js";
+import { createSnack, mountBite } from "./snack.js";
 import { createTables } from "./tables.js";
 import { buddy, createScene, peek, portrait, thinker, thought, trio, visit as touchMe } from "./scene.js";
 import { holdWand } from "./sparkler.js";
@@ -147,6 +149,8 @@ applyPrefs();
 function showRoom(room) {
   let people = [], cards = [], editing = null, view = null; // view: який листочок зараз видно, intro, maker, table чи full
   const mine = () => people.find((p) => p.id === me);
+  // Якщо база ще не приймає страв (старі правила), свою пам'ятаємо на цьому телефоні
+  const myFood = () => { const f = mine()?.food ?? saved("food-" + room.id, null); return isFood(f) ? f : null; };
   drawAt = room.drawAt;
   $("title").textContent = room.title;
 
@@ -155,8 +159,8 @@ function showRoom(room) {
   const tick = () => {
     const s = Math.ceil((room.drawAt - store.now()) / 1000);
     if (s <= 0) return showDraw(room);
-    if (view === "maker") { dropWand(); document.body.removeAttribute("data-final"); }
-    if (view === "maker") return ($("clock").textContent = `${room.title}: ${when(room.drawAt)}`);
+    if (view === "maker" || view === "snack") { dropWand(); document.body.removeAttribute("data-final"); }
+    if (view === "maker" || view === "snack") return ($("clock").textContent = `${room.title}: ${when(room.drawAt)}`);
     const p = (n) => String(n).padStart(2, "0"), d = Math.floor(s / 86400);
     // Остання хвилина: великі цифри над столом, останні десять секунд найбільші
     const last = view === "table" && s <= 60 ? s : null, big = $("big");
@@ -184,11 +188,19 @@ function showRoom(room) {
   // Зібрати котика й сісти за стіл. Пізніше тим самим екраном котика можна змінити
   const maker = createMaker(h, (cat) => { if (view === "maker") scene.make(lookOf(cat), { edge, head: () => document.querySelector("header").getBoundingClientRect().bottom + maker.ask.offsetHeight + 34, place: (up, look, s) => maker.place(up, edge(), look, s) }); }, () => scene.sing());
   submit(maker.form, async () => {
-    const n = maker.name.value.trim(), first = !mine();
+    const n = maker.name.value.trim();
     if (!n) return maker.miss();
     if (people.some((p) => p.id !== me && p.name.toLowerCase() === n.toLowerCase())) return toast("Таке ім'я вже є. Додайте першу літеру прізвища.");
     if (isFull(people, me, room.ownerId)) return show("full"); // останнє місце щойно зайняли
-    await store.join(room.id, n, toCode(maker.cat));
+    show("snack");
+  });
+  // Останній крок перед столом: що котик триматиме в лапці
+  const snack = createSnack(h, (food) => { if (view === "snack") scene.make(lookOf(maker.cat), { food, edge, head: () => document.querySelector("header").getBoundingClientRect().bottom + 10, place: () => {} }); });
+  submit(snack.form, async () => {
+    const first = !mine();
+    if (isFull(people, me, room.ownerId)) return show("full"); // останнє місце щойно зайняли
+    keep("food-" + room.id, snack.food);
+    await store.join(room.id, maker.name.value.trim(), toCode(maker.cat), snack.food);
     show("table");
     if (first) toast("Ви за столом! Потім відкривайте гру в цьому ж браузері, щоб вона вас упізнала.");
   });
@@ -196,10 +208,11 @@ function showRoom(room) {
   function show(next) {
     view = next;
     const p = mine();
-    tone({ intro: "home", maker: "make", table: "table", full: "table" }[next], next !== "intro");
-    $("title").textContent = next === "maker" ? "Зберіть свого котика" : room.title;
-    note({ intro: introCard, maker: maker.form, table: cardForm, full: fullCard }[next]);
-    if (next === "maker") maker.open(p && { name: p.name, cat: fromCode(p.cat) }, p ? "Готово" : "Сісти за стіл");
+    tone({ intro: "home", maker: "make", snack: "make", table: "table", full: "table" }[next], next !== "intro");
+    $("title").textContent = next === "maker" ? "Зберіть свого котика" : next === "snack" ? "Що береш із собою?" : room.title;
+    note({ intro: introCard, maker: maker.form, snack: snack.form, table: cardForm, full: fullCard }[next]);
+    if (next === "maker") maker.open(p && { name: p.name, cat: fromCode(p.cat) }, "Далі");
+    if (next === "snack") snack.open(myFood(), p ? "Готово" : "Сісти за стіл");
     tick();
     update();
   }
@@ -216,6 +229,7 @@ function showRoom(room) {
   const offer = h("div", { className: "offer", role: "status", hidden: true }, h("b", { textContent: "Є! Уже в котошапці" }), h("p", { textContent: "Влаштуй таку саму для своїх" }), button("Створити свій стіл", ownTable, "main"), h("button", { type: "button", className: "close", ariaLabel: "Закрити", textContent: "×", onclick: () => (offer.hidden = true) }));
   let offered = !store.demo && saved("offered", false);
   const cardForm = h("form", { className: "sticker" }, myCat, guest, offer, h("div", { className: "row top" }, heading, mineLink), text, h("div", { className: "row" }, h("label", { className: "check" }, sign, "Підписати"), cancel, save));
+  cleanup.push(mountBite(h, myCat, guest, () => ({ look: cats.get(me), food: myFood(), busy: view !== "table" || Boolean(wand) }), wake));
   $("test").onclick = () => { store.fastForward(room.drawAt - store.now() > 61000 ? room.drawAt - 60500 : room.drawAt); tick(); }; // спершу остання хвилина, потім одразу 00:00
   function edit(card) {
     editing = card;
@@ -284,7 +298,7 @@ function showRoom(room) {
     // Перше завантаження або організатор прибрав вас зі столу
     if (view === "table" && !isIn && room.ownerId !== me) tables.forget(room.id);
     const full = isFull(people, me, room.ownerId);
-    if (full && view !== "full" && view !== "maker") return show("full");
+    if (full && view !== "full" && view !== "maker" && view !== "snack") return show("full");
     if (view === "full" && !full) return show(isIn ? "table" : "intro"); // місце звільнилося
     if (!view || (view === "table" && !isIn)) return show(isIn ? "table" : room.ownerId === me ? "maker" : "intro");
     const atTable = view === "table";

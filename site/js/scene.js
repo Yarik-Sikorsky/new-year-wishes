@@ -3,6 +3,7 @@ import { on, ALARM, ARM_TOP, ARM_WIDTH, ARMS, CAT, SCALE, catSide, drawArm, draw
 import { drawSparks, drawWand, waveAt } from "./sparkler.js";
 import { drawOutside, drawSash, drawSky, windowAt } from "./view.js";
 import { hash } from "./cats.js";
+import { FOODS, IDLE, MEAL, drawFood, drawHeld, isFood, mealAt } from "./food.js";
 import { SONGS, alarmSound, applause, hiss, meow, purrPitch, quietScene, radioOn, startPurr, stopPurr, stopRadio, toggleRadio } from "./sound.js";
 
 const H = 844; // висота сцени в умовних одиницях, ширина залежить від екрана
@@ -159,6 +160,7 @@ export function createScene(canvas) {
   let low = 0, lit = 0, since = 0; // остання хвилина: наскільки присів повний стіл, коли запалили вогники, коли почалася секунда
   let turn = 0; // який листочок зараз показуємо
   const flying = new Set();
+  let nextMeal = 0; // коли хтось із друзів знову відкусить від своєї страви
   let PAWS = 335, treeLights = [];
   let star = null, big = null, stage = "empty"; // star: великий кіт на екрані; stage: який екран малюємо
   let looks = new Map(), mine = false, welcome = null; // перша сторінка з лапками, малюється лише коли потрібна
@@ -186,7 +188,7 @@ export function createScene(canvas) {
     const half = (i) => catSide(cats.get(list[i].id).size, 300), lower = seat(list.length, W, 206, half); // в останню хвилину задні трохи присідають: угорі потрібне місце для відліку
     seats = seat(list.length, W, 180, half).map((c, i) => {
       const p = list[i], look = cats.get(p.id), h = hash(p.id), height = Math.max(edge(c.x - 235 * c.s), edge(c.x + 235 * c.s)) + 8 - c.t; // аж за край столу
-      return { ...c, t0: c.t, t1: lower[i].t, id: p.id, name: p.name, look, height, mood: null, hop: 0, next: 1500 + (h % 4000), phase: h % 7, ...pick(old.get(p.id)),
+      return { ...c, t0: c.t, t1: lower[i].t, food: isFood(p.food) ? p.food : null, id: p.id, name: p.name, look, height, mood: null, hop: 0, next: 1500 + (h % 4000), phase: h % 7, ...pick(old.get(p.id)),
         sprite: layer(2 * CAT.half * c.s, height + CAT.top * c.s, h, (g) => { g.scale(c.s, c.s); g.translate(CAT.half, CAT.top); drawCat(look); }) };
     });
     table = layer(W, H, 41, () => drawTable(W, H));
@@ -201,7 +203,7 @@ export function createScene(canvas) {
       });
     }
   }
-  const pick = (o) => (o ? { mood: o.mood, next: o.next, trip: o.trip, away: o.away, pet: o.pet, taps: o.taps } : {});
+  const pick = (o) => (o ? { mood: o.mood, next: o.next, trip: o.trip, away: o.away, pet: o.pet, taps: o.taps, meal: o.meal } : {});
   function setCount(n, force) { if (n === count && !force) return; count = n; hat = layer(170, 110, 77, () => drawHat(85, 45, n)); }
 
   // Ім'я на білій плашці. Без roundRect: на iPhone з iOS 15 його немає, і зникав увесь стіл
@@ -245,6 +247,7 @@ export function createScene(canvas) {
     if (c.puff > 0.02) { view.save(); view.scale(goal, goal); on(view, null, () => drawFluff(c.look, c.puff)); view.restore(); }
     view.drawImage(big.sprite, -CAT.half * goal, -CAT.top * goal, 2 * CAT.half * goal, H);
     view.scale(goal, goal); on(view, null, () => drawFace(c.look, { mood, blink: !calm && now > c.next, look: calm ? [0, 0.3] : [Math.sin(sec * 0.6) * 0.5, 0.3] }));
+    if (c.food !== null) { drawFood(view, c.food, 0, 134, 116, 150, 0.1); on(view, null, () => drawLongArm(c.look, [96, 330], [130, 184], -6, 0.95)); } // «Що береш із собою?»
     view.restore();
     c.place(((want - (want - 226 * goal - (nameLift(c.look) - 4) * goal)) * innerHeight) / H, c.look, (goal * innerHeight) / H); // над шапкою висить питання про ім'я
   }
@@ -290,6 +293,9 @@ export function createScene(canvas) {
     if ((stage !== "table" && stage !== "show") || y > tableEdge(W)(x)) return null;
     return [...seats].sort((a, b) => a.row - b.row).find((s) => { if (s.trip) return false; const v = (y - s.t) / s.s; return v > (s.look.hat ? -100 : -45) && Math.abs(x - s.x) / s.s < catSide(s.look.size, v); }) ?? null;
   }
+  /* Страва в лапці: друзі потроху їдять самі, а від дотику відкушують одразу. Бачить це лише той, хто дивиться */
+  const foodAt = ([x, y]) => (stage === "table" && last60 === null && !alarm ? [...seats].sort((a, b) => a.row - b.row).find((s) => s.held && !s.trip && !s.meal && Math.hypot(x - s.held[0], y - s.held[1]) < Math.max(17, 52 * s.s)) ?? null : null);
+  const eat = (s) => { s.pet = null; s.meal = performance.now(); say(s, `Їсть ${FOODS[s.food].acc}`); words[words.length - 1].life = 2600; };
   function stroke(s, down) {
     const now = performance.now(), was = s.pet?.mood;
     if (down) {
@@ -317,10 +323,10 @@ export function createScene(canvas) {
     for (let i = words.length - 1; i >= 0; i--) if (words[i].id === "radio") words.splice(i, 1);
     words.push({ id: "radio", text: n === null ? "Тиша" : SONGS[n][1][0].toUpperCase() + SONGS[n][1].slice(1), x: a, y: b - 50, born: performance.now(), life: 1900 });
     return onSong(n);
-  } const s = catAt(p); if (!s) return; hint = null; if (s !== star) onTouch(s.id); hand = { cat: s, y: p[1], sum: 0, moved: false, id: e.pointerId }; canvas.setPointerCapture?.(e.pointerId); });
+  } const eater = foodAt(p); if (eater) return eat(eater); const s = catAt(p); if (!s) return; hint = null; if (s !== star) onTouch(s.id); hand = { cat: s, y: p[1], sum: 0, moved: false, id: e.pointerId }; canvas.setPointerCapture?.(e.pointerId); });
   canvas.addEventListener("pointermove", (e) => {
     const p = place(e);
-    if (!hand || hand.id !== e.pointerId) { if (e.pointerType === "mouse") canvas.style.cursor = onRadio(p) ? "pointer" : catAt(p) ? "grab" : ""; return; }
+    if (!hand || hand.id !== e.pointerId) { if (e.pointerType === "mouse") canvas.style.cursor = onRadio(p) || foodAt(p) ? "pointer" : catAt(p) ? "grab" : ""; return; }
     const dy = p[1] - hand.y; hand.y = p[1];
     hand.sum = Math.sign(dy) === -Math.sign(hand.sum) ? dy : hand.sum + dy; // змінили напрямок: рахуємо спочатку
     if (Math.abs(hand.sum) > 14) { const s = hand.cat; hand.moved = true; if (s) stroke(s, hand.sum > 0); hand.sum = 0; }
@@ -385,7 +391,7 @@ export function createScene(canvas) {
       if (s.away >= 1) continue; // пішов: не малюємо зовсім
       if (now > s.next + 140) s.next = now + 2200 + Math.random() * 4500;
       const up = s.hop + (calm ? 0 : Math.sin(sec * 1.3 + s.phase) * 0.8), at = at0 >= 0 && at0 < ALARM.calm ? [W / 2, 195] : target && target !== s ? [target.x, target.t] : final ? [W / 2, 90] : [W / 2, mine ? 760 : HAT], dx = at[0] - s.x, dy = at[1] - s.t - s.s * 70, d = Math.hypot(dx, dy) || 1;
-      const pet = s.pet && now < s.pet.until ? s.pet : null, mood = pet ? pet.mood : at0 >= 0 ? (at0 < 0.7 ? null : at0 < ALARM.calm ? "wide" : at0 < ALARM.end - 0.6 ? "purr" : null) : last60 !== null && last60 <= 10 ? "wide" : bravo > 0.2 ? (s.phase % 3 === 0 ? "laugh" : "purr") : s.mood;
+      const pet = s.pet && now < s.pet.until ? s.pet : null, m = s.meal && at0 < 0 ? mealAt((now - s.meal) / 1000) : null, mood = pet ? pet.mood : m?.mood ? m.mood : at0 >= 0 ? (at0 < 0.7 ? null : at0 < ALARM.calm ? "wide" : at0 < ALARM.end - 0.6 ? "purr" : null) : last60 !== null && last60 <= 10 ? "wide" : bravo > 0.2 ? (s.phase % 3 === 0 ? "laugh" : "purr") : s.mood;
       if (!pet) s.pet = null;
       s.puff = (s.puff ?? 0) + ((pet?.mood === "hiss" ? 1 : 0) - (s.puff ?? 0)) * 0.3;
       view.save(); view.translate(s.x + (pet && !calm ? (pet.mood === "purr" ? Math.sin(sec * 70) * 0.7 : pet.mood === "hiss" ? Math.sin(sec * 55) * 0.9 : 0) : 0) + (s.dir ?? 0) * hug * (s.near ?? 0), s.t - up + s.away * (tableEdge(W)(s.x) - s.t + 140 * s.s));
@@ -394,7 +400,13 @@ export function createScene(canvas) {
       view.drawImage(s.sprite, -CAT.half * s.s, -CAT.top * s.s, 2 * CAT.half * s.s, s.height + CAT.top * s.s);
       view.scale(s.s, s.s);
       on(view, null, () => drawFace(s.look, { mood, blink: !calm && now > s.next, look: [dx / d, dy / d] }));
-      s.arm = 0;
+      s.arm = 0; s.held = null;
+      if (s.meal && now - s.meal > MEAL * 1000) s.meal = null;
+      if (s.food !== null && (stage === "table" || stage === "show") && !final && at0 < 0 && bravo < 0.05) {
+        s.arm = s.x < W / 2 - 8 ? -1 : 1; // назовні, бо середні сидять попереду й закрили б страву
+        if (Math.abs(s.x + s.arm * 172 * s.s - W / 2) > W / 2) s.arm *= -1; // не за край екрана
+        const [a, b] = drawHeld(view, s.look, s.arm, s.food, m ?? IDLE); s.held = [s.x + a * s.s, s.t - up + b * s.s];
+      }
       if (final) {
         // Запалюють по черзі від середини. За повним столом лапка з вогником до середини, щоб не виходила за край
         const joy = last60 <= 10, side = s.x < W / 2 - 8 ? -1 : 1, on60 = Math.min(1, Math.max(0, (now - lit - 700 - (Math.abs(s.x - W / 2) / W) * 2600 - s.row * 420) / 500));
@@ -410,6 +422,8 @@ export function createScene(canvas) {
     if (!final) names();
     view.drawImage(table, 0, 0, W, H);
     on(view, null, () => { for (const s of seats) if (s.row === 0) for (const q of [-1, 1]) if (s.arm !== q && !(hug > 0.25 && s.dir === q) && s.away < 0.1 && bravo < 0.05) drawPaw(s.look, ...pawAt(W, s, q), s.s); });
+    if (stage !== "table" || final || alarm || calm) nextMeal = now + 4000;
+    else if (now > nextMeal) { nextMeal = now + 9000 + Math.random() * 9000; const free = seats.filter((s) => s.held && !s.trip && !s.meal && !s.pet); if (free.length) eat(any(free)); }
     { const [a, b] = radioAt(W), press = tuner ? pressAt((now - tuner.born) / TRIP) : 0; on(view, null, () => drawRadio(a, b + press * 2.5, radioOn() || !!tuner?.done, calm ? 0.4 : sec, 0.92)); }
     // Опівночі світло гасне, як у першому варіанті: лишаються шапка, гірлянда й салют
     dark += ((stage === "night" ? 0.74 : final ? (last60 <= 10 ? 0.42 : 0.2) : 0) - dark) * 0.14;
@@ -447,9 +461,9 @@ export function createScene(canvas) {
     /** Який екран малюємо: home, make, table, night, show чи empty. low: панель невисока, тож лапи можна опустити. */
     stage(name, low = true) { if (name !== stage) { if (!["table", "show", "night", "make"].includes(name)) stopRadio(); if (heard) { heard = 0; quietScene(); } hint = null; if (tuner && !tuner.done) tuner.turn(); tuner = null; for (const s of seats) { s.trip = null; s.away = 0; } alarm = 0; nextAlarm = performance.now() + 9000; } stage = name; if (name !== "make") star = null; const y = low ? 300 : 235; if (y !== PAWS) { PAWS = y; welcome = null; } },
     /** Показує великого котика, якого зараз збирають. */
-    make(look, { edge, head, place }) {
+    make(look, { edge, head, place, food = null }) {
       const was = star, changed = was && JSON.stringify(was.look) !== JSON.stringify(look);
-      star = { id: "maker", hop: 0, mood: null, next: 0, ...was, look, edge, head, place };
+      star = { id: "maker", hop: 0, mood: null, next: 0, ...was, look, edge, head, place, food };
       const me = star;
       if (changed) tween(260, (t) => { me.hop = Math.sin(Math.PI * t) * 9; });
     },

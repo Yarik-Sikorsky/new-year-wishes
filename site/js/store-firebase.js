@@ -40,10 +40,10 @@ export async function createStore(config) {
     watchParticipants: (id, cb, fail) => fs.onSnapshot(people(id), (s) => cb(rows(s)), fail),
     watchMyCards: (id, cb, fail) =>
       fs.onSnapshot(myCards(id), (s) => { used.set(id, s.docs.map((d) => d.id)); cb(rows(s)); }, fail),
-    async join(id, name, cat) {
-      const put = (code) => fs.setDoc(fs.doc(people(id), me), { name, cat: code });
-      // Поки власник не опублікував правила з голосом, база приймає лише шість цифр: сідаємо без голосу
-      try { await put(cat); } catch (e) { if (e?.code !== "permission-denied") throw e; await put(cat.slice(0, 6)); }
+    async join(id, name, cat, food) {
+      const put = (extra) => fs.setDoc(fs.doc(people(id), me), { name, cat, ...extra });
+      // Поки власник не опублікував нові правила, база не приймає страву в лапці, а ще старіші не знають голосу: сідаємо без них
+      for (const extra of [{ food }, {}, { cat: cat.slice(0, 6) }]) try { return await put(extra); } catch (e) { if (e?.code !== "permission-denied" || extra.cat) throw e; }
     },
     removeParticipant: (id, who) => fs.deleteDoc(fs.doc(people(id), who)),
     async saveCard(id, { id: cardId, text, signature }) {

@@ -9,6 +9,8 @@ import { buddy, createScene, peek, portrait, thinker, thought, trio, visit as to
 import { mute } from "./sound.js";
 import { WISHES, keepGift, myGift } from "./gifts.js";
 import { giftCat, mountTreat } from "./treat.js";
+import { createShare } from "./share.js";
+import { drawHat, on } from "./paint.js";
 
 const $ = (id) => document.getElementById(id);
 const SLIDE_MS = 7000; // встигає зреагувати й той, хто отримав, і весь стіл
@@ -64,7 +66,12 @@ visualViewport?.addEventListener("resize", () => {
 
 const days = (n) => `${n} ${{ one: "день", few: "дні" }[new Intl.PluralRules("uk").select(n)] ?? "днів"}`;
 const when = (ms) => new Date(ms).toLocaleString("uk-UA", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
-const slip = (card, ...extra) => h("article", { className: "slip" }, h("p", { textContent: card.text }), card.signature ? h("small", { textContent: "Від: " + card.signature }) : null, ...extra);
+/** Шапка й назва гри над результатами. */
+const mark = () => { const c = h("canvas", { width: 96, height: 60, ariaHidden: "true" }); on(c.getContext("2d"), 1, (g) => { g.scale(0.78, 0.78); drawHat(61, 36, 9); }); return h("p", { className: "mark" }, c, "Котошапка"); };
+const sharing = createShare($("share"), { h, button, toast, pick: { get: () => ([1, 2, 3].includes(saved("look", 1)) ? saved("look", 1) : 1), set: (n) => keep("look", n) } });
+/** Кругла кнопка «Поділитися» біля власного побажання. */
+const shareIcon = (look, text) => { const b = h("button", { type: "button", className: "shr", ariaLabel: "Поділитися", onclick: () => sharing.open(look, text) }); b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8 12 3.5 16.5 8M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'; return b; };
+const slip = (card, ...extra) => h("article", { className: extra.some(Boolean) ? "slip own" : "slip" }, h("p", { textContent: card.text }), card.signature ? h("small", { textContent: "Від: " + card.signature }) : null, ...extra);
 
 const scene = createScene($("scene"));
 let drawAt = Infinity; // коли відкриється шапка поточного столу
@@ -382,7 +389,7 @@ async function play(room, hands, steps) {
     const { participant: p, card } = steps[i];
     note();
     scene.setCount(steps.length - i - 1);
-    $("title").textContent = `${i + 1} із ${steps.length}`;
+    $("title").textContent = "Котошапка"; $("clock").textContent = `${i + 1} із ${steps.length}`; // назву гри видно й на знімку екрана
     $("bars").replaceChildren(...steps.map((_, j) => h("i", { className: j <= i ? "on" : "" })));
     await scene.deal(p.id);
     if (!alive) return;
@@ -413,9 +420,11 @@ function showBoard(room, hands, steps) {
     $("panel").className = "board";
     panel("Кому що дісталося", ...(steps.length ? [] : [h("p", { textContent: "Шапка виявилася порожньою: ніхто не встиг написати побажання." })]),
       ...sorted.map(({ participant: p, cards }) => h("section", { id: "of-" + p.id, className: p.id === me ? "me" : "" }, h("h3", {}, portrait(cats.get(p.id)), p.id === me ? `${p.name}, це ваше` : p.name),
-        cards.length ? h("div", { className: "slips" }, cards.map((c) => slip(c))) : h("p", { textContent: "Цього разу побажань не вистачило." }))), h("div", { className: "bottom" }, ...(steps.length ? [button("Подивитися ще раз", () => play(room, hands, steps), "main")] : []), button("Мої столи", () => (location.hash = ""))));
+        cards.length ? h("div", { className: "slips" }, cards.map((c) => slip(c, p.id === me ? shareIcon(cats.get(me), c.text) : null))) : h("p", { textContent: "Цього разу побажань не вистачило." }))), h("div", { className: "bottom" }, ...(steps.length ? [button("Подивитися ще раз", () => play(room, hands, steps), "main")] : []), button("Мої столи", () => (location.hash = ""))));
   };
   board();
+  $("panel").querySelector(".head").prepend(mark());
+  cleanup.push(() => $("panel").querySelector(".mark")?.remove(), sharing.close);
   // Особливі побажання від котика-розробника бачить увесь стіл, щойно хтось відкрив своє
   const gifts = new Map();
   const add = (id, n) => {

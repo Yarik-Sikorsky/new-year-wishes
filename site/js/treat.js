@@ -66,10 +66,10 @@ const HEART = new Path2D("M0,9 C-15,-2 -8,-13 0,-5 C8,-13 15,-2 0,9Z"), FISH = n
 const el = (tag, className, text, onclick) => Object.assign(document.createElement(tag), { className, textContent: text ?? "", onclick: onclick ?? null }, tag === "button" ? { type: "button" } : {});
 const link = (text, onclick) => Object.assign(el("a", "t-main", text, onclick), { href: JAR, target: "_blank", rel: "noopener" });
 
-/** Котик визирає з-за картки з особливим побажанням, лапки на її краю. */
+/** Котик визирає з-за картки з особливим побажанням, очі сердечками, лапки на її краю. Край картки на висоті 66. */
 export function giftCat() {
-  const c = el("canvas", "peeker"), g = c.getContext("2d"); c.width = 450; c.height = 276; g.scale(3, 3);
-  on(g, 1, () => { g.save(); g.beginPath(); g.rect(0, 0, 150, 70); g.clip(); g.translate(75, 27); g.scale(0.5, 0.5); drawCat(LOOK); drawFace(LOOK, { look: [0, 0.3] }); g.restore(); for (const e of [-1, 1]) drawPaw(LOOK, 75 + e * 56, 72, 0.575); });
+  const c = el("canvas", "peeker"), g = c.getContext("2d"); c.width = 360; c.height = 252; g.scale(3, 3);
+  on(g, 1, () => { g.save(); g.beginPath(); g.rect(0, 0, 120, 66); g.clip(); g.translate(60, 21); g.scale(0.4, 0.4); drawCat(LOOK); drawFace(LOOK, { mood: "love" }); g.restore(); for (const e of [-1, 1]) drawPaw(LOOK, 60 + e * 45, 68, 0.46); });
   return c;
 }
 

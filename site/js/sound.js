@@ -54,7 +54,7 @@ export function quietScene() { if (!scene) return; scene.all.forEach((p) => { tr
 // Порядок не змінюй: у базі лежить номер мелодії. Нові додавай у кінець
 export const SONGS = [["jazz", "джаз"], ["jingle", "«Джингл белз»"], ["merry", "«Мері крісмес»"]];
 let radio = null, song = 0; // radio: { on, heard } поки приймач увімкнено; heard: скільки мелодій уже перемкнули
-const LOUD = 0.34; // тихо, як тло: розмова за столом важливіша
+const LOUD = 0.2; // тихо, як тло: розмова за столом важливіша
 export const radioOn = () => !!radio;
 const duck = (k) => { if (radio?.on) radio.on.out.gain.setTargetAtTime(LOUD * k, ctx.currentTime, 0.5); };
 const hushSong = (p) => { if (p) { p.src.onended = null; p.stop(0.4); } };
@@ -64,8 +64,13 @@ export function toggleRadio() {
   tune(radio ? (song + 1) % SONGS.length : song, (radio?.heard ?? 0) + 1);
   return song;
 }
-/** Друг перемкнув мелодію: хто слухає, чує нову, а в кого тихо, той почує її, коли ввімкне. */
-export function friendSong(n) { if (n === song || !SONGS[n]) return; if (radio) tune(n, radio.heard); else song = n; }
+/** Друг перемкнув мелодію: вона вмикається в усіх за столом. Хто вимкнув «Звуки котиків», тому сама не заграє. Без жодного дотику браузер мовчить: заграє після першого. */
+export function friendSong(n) {
+  if (!SONGS[n] || (radio && n === song)) return;
+  if (radio || !muted) tune(n, radio?.heard ?? 1); else song = n;
+}
+/** Мелодія, яку ввімкнули ще до вас: лише запам'ятовуємо. */
+export const rememberSong = (n) => { if (!radio && SONGS[n]) song = n; };
 export function stopRadio() { const r = radio; radio = null; hushSong(r?.on); }
 function tune(n, heard) { stopRadio(); song = n; radio = { heard }; next(radio, 0); }
 async function next(me, failed) {

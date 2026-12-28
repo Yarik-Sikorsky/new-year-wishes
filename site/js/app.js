@@ -7,7 +7,7 @@ import { createMaker } from "./maker.js";
 import { createTables } from "./tables.js";
 import { buddy, createScene, peek, portrait, thinker, thought, trio, visit as touchMe } from "./scene.js";
 import { holdWand } from "./sparkler.js";
-import { SONGS, friendSong, mute, preload, wake } from "./sound.js";
+import { SONGS, friendSong, mute, preload, rememberSong, wake } from "./sound.js";
 import { WISHES, keepGift, myGift } from "./gifts.js";
 import { giftCat, mountTreat } from "./treat.js";
 import { createShare } from "./share.js";
@@ -342,7 +342,8 @@ function showRoom(room) {
   const stopSongs = store.watchSong(room.id, (t) => {
     if (t.from === me || !SONGS[t.song]) return;
     wanted = t = { ...t, kind: "radio" };
-    if (t.at < since || away()) return tune(t); // давнє перемикання не показуємо, лише запам'ятали мелодію
+    if (t.at < since) { wanted = null; return rememberSong(t.song); } // перемкнули ще до вас
+    if (away()) return tune(t); // ви на іншому екрані: котика не видно, але музика вмикається
     clearTimeout(late); late = setTimeout(tune, 15000, t); // котик не зміг підійти: мелодія однаково зміниться
     line = line.filter((x) => x.kind !== "radio"); if (line.length < 3) line.push(t);
     if (!busy) nextTouch();

@@ -1,6 +1,6 @@
 // Демо-сховище: ті самі функції, що й у store-firebase.js, але все в пам'яті.
 const ME = "me0";
-const friends = { olia1: { name: "Оля", cat: "060304" }, taras1: { name: "Тарас", cat: "111033" }, ira3: { name: "Іра", cat: "202201" }, max2: { name: "Макс", cat: "121110" }, sofia4: { name: "Софія", cat: "043025" }, den15: { name: "Денис", cat: "250542" } };
+const friends = { olia1: { name: "Оля", cat: "0603040" }, taras1: { name: "Тарас", cat: "1110331" }, ira3: { name: "Іра", cat: "2022015" }, max2: { name: "Макс", cat: "1211103" }, sofia4: { name: "Софія", cat: "0430254" }, den15: { name: "Денис", cat: "2505422" } };
 const samples = [
   ["olia1", "Ти купиш машину. Можливо, навіть справжню", "Оля"], ["olia1", "Нарешті виспишся. Один раз", null],
   ["taras1", "Полисієш, але тобі пасуватиме :)", null], ["taras1", "Знайдеш 500 гривень у зимовій куртці", null],
@@ -32,7 +32,7 @@ export function createStore() {
       const old = location.hash.slice(1), query = new URLSearchParams(location.search), year = new Date().getFullYear() + 1;
       if ((!old || old.startsWith("demo-")) && !query.has("start") && !query.has("at")) {
         const id = await store.createRoom({ title: `Новий рік ${year}`, drawAt: new Date(year, 0, 1).getTime() });
-        await store.join(id, "Ярик", "000001");
+        await store.join(id, "Ярик", "0000010");
         history.replaceState(null, "", "#" + id);
       }
       return ME;
@@ -57,6 +57,18 @@ export function createStore() {
       changed(get(id));
     },
     async deleteCard(id, cardId) { get(id).cards.delete(cardId); changed(get(id)); },
+    // Дотики: у демо друзі гладять вас самі, а ще відповідають, коли ви торкнулися їх
+    async touch(id, to, kind) { const r = get(id); clearTimeout(r.reply); r.reply = setTimeout(() => r.touched?.(to, kind), 2600); },
+    watchTouches(id, cb) {
+      const r = get(id), some = () => [...r.people.keys()].filter((p) => p !== ME).sort(() => Math.random() - 0.5);
+      let left = 0, timer;
+      r.touched = (from, kind, at = store.now()) => { if (from && r.people.has(from)) cb({ from, kind, at }); };
+      const later = (ms) => { timer = setTimeout(() => { if (!document.hidden) r.touched(some()[0], Math.random() < 0.7 ? "pet" : "poke"); later(30000 + Math.random() * 20000); }, ms); };
+      later(16000);
+      const away = () => { if (document.hidden) return (left = store.now()); if (left && store.now() - left > 4000) { const at = left + 1000; setTimeout(() => some().slice(0, 2).forEach((p) => r.touched(p, "pet", at)), 300); } left = 0; };
+      document.addEventListener("visibilitychange", away);
+      return () => { clearTimeout(timer); clearTimeout(r.reply); r.touched = null; document.removeEventListener("visibilitychange", away); };
+    },
     watchGifts: (id, cb) => watch(id, (r) => [...r.gifts].map(([who, wish]) => ({ id: who, wish })), cb),
     async saveGift(id, wish) { get(id).gifts.set(ME, wish); changed(get(id)); },
     async getDraw(id) {

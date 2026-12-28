@@ -1,4 +1,4 @@
-// З чого складається котик. У базі це рядок із шести цифр, по одній на кожну рису в порядку PARTS.
+// З чого складається котик. У базі це рядок із семи цифр (старі котики без голосу мають шість), по одній на кожну рису в порядку PARTS.
 const COLORS = [["Рудий", "#d9763a", "#a9521f"], ["Сірий", "#9aa1a4", "#6b7276"], ["Чорний", "#4d4a4c", "#2b282a"], ["Білий", "#e9e5dd", "#b99d7f"], ["Рожевий", "#dd979e", "#b96d76"], ["Синій", "#28506a", "#173548"], ["Бузковий", "#a893c4", "#7d679c"]];
 // Порядок і номери не змінюй: за ними вже збережено котів. Нові варіанти додавай лише в кінець списку.
 export const PARTS = {
@@ -8,6 +8,7 @@ export const PARTS = {
   eyes: ["Звичайні", "Сонні", "Хитрі", "З віями", "Різні", "В окулярах"],
   whisk: ["Звичайні", "Довгі", "Закручені", "Козацькі", "Пишні", "Борода"],
   hat: ["Без шапки", "Ковпак", "З помпоном", "Циліндр", "Віночок", "Корона"],
+  voice: ["Ніжний", "Басок", "Писклявий", "Хрипкий", "Співучий", "Питальний"],
 };
 export const swatch = (i) => COLORS[i][1];
 const KEYS = Object.keys(PARTS);
@@ -16,7 +17,9 @@ export const hash = (s) => { let a = 2166136261; for (const c of s) a = Math.imu
 export const toCode = (cat) => KEYS.map((k) => cat[k]).join("");
 /** Рядок із бази → риси. Зіпсований чи відсутній рядок дає null. */
 export function fromCode(code) {
-  if (typeof code !== "string" || code.length !== KEYS.length) return null;
+  if (typeof code !== "string") return null;
+  if (code.length === KEYS.length - 1) code += [...code].reduce((a, c) => a + Number(c), 0) % PARTS.voice.length; // котик, зібраний ще без голосу
+  if (code.length !== KEYS.length) return null;
   const cat = Object.fromEntries(KEYS.map((k, i) => [k, Number(code[i])]));
   return KEYS.every((k) => PARTS[k][cat[k]] !== undefined) ? cat : null;
 }

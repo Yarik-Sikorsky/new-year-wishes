@@ -28,9 +28,9 @@ service cloud.firestore {
           && request.resource.data.name is string
           && request.resource.data.name.trim().size() > 0
           && request.resource.data.name.size() <= 30
-          // котик: шість цифр, по одній на рису (site/js/cats.js)
+          // котик: сім цифр, по одній на рису (site/js/cats.js); у зібраних ще без голосу їх шість
           && (!('cat' in request.resource.data)
-              || (request.resource.data.cat is string && request.resource.data.cat.matches('^[0-9]{6}$')));
+              || (request.resource.data.cat is string && request.resource.data.cat.matches('^[0-9]{6,7}$')));
         allow delete: if signedIn() && isOpen() && (uid == me() || room().ownerId == me());
       }
 
@@ -50,6 +50,20 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(me()));
         allow update: if signedIn() && isOpen() && resource.data.authorId == me() && validCard();
         allow delete: if signedIn() && isOpen() && resource.data.authorId == me();
+      }
+
+      // Дотик до чужого котика: один запис на людину, не частіше ніж раз на 5 секунд, лише до розподілу
+      // й лише між тими, хто за столом. Бачить його тільки той, кого торкнулися
+      match /touches/{uid} {
+        allow read: if signedIn() && resource.data.to == me();
+        allow create, update: if signedIn() && uid == me() && isOpen()
+          && request.resource.data.keys().hasOnly(['to', 'kind', 'at'])
+          && request.resource.data.to is string && request.resource.data.to != me()
+          && request.resource.data.kind in ['pet', 'poke']
+          && request.resource.data.at == request.time
+          && (resource == null || request.time > resource.data.at + duration.value(5, 's'))
+          && exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(me()))
+          && exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(request.resource.data.to));
       }
 
       // Особливе побажання котика-розробника: одне на людину, лише після розподілу й лише номер

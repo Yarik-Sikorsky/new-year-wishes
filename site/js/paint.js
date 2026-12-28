@@ -295,3 +295,12 @@ export function drawHug(c, dir, reach, low) {
   const line = (w, s) => { g.strokeStyle = s; g.lineWidth = w; g.lineCap = "round"; g.lineJoin = "round"; g.stroke(new Path2D(d)); };
   line(54, INK); line(39, c.col); at(Math.round(dir * reach), low, dir * -0.25, () => { E(0, 0, 30, 24, col, 7.5); P("M-8,6 v12 M8,6 v12", null, 4.5); });
 }
+
+/** Довга лапа від плеча кота до цілі: from і to на екрані, bend: наскільки вигинається вгору, s: розмір кота. */
+export function drawLongArm(c, from, to, bend, s) {
+  const mx = (from[0] + to[0]) / 2, my = Math.min(from[1], to[1]) - bend, p = new Path2D(`M${from[0]},${from[1]} Q${mx},${my} ${to[0]},${to[1]}`);
+  g.lineCap = "round"; g.lineJoin = "round";
+  g.strokeStyle = INK; g.lineWidth = 62 * s; g.stroke(p); g.strokeStyle = c.col; g.lineWidth = 45 * s; g.stroke(p);
+  g.fillStyle = c.col; g.beginPath(); g.arc(from[0], from[1], 34 * s, 0, 7); g.fill(); // плече зливається з тілом
+  at(to[0], to[1], Math.atan2(to[1] - my, to[0] - mx) - Math.PI / 2, () => { E(0, 0, 32, 27, c.bib ?? c.col, 8); P("M-9,8 v13 M9,8 v13", null, 5); }, s);
+}

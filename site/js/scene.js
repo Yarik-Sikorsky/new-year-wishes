@@ -63,10 +63,10 @@ export function pawPair(look, s) {
   c.style.width = `${w}px`; // інакше на чітких екранах лапки були б удвічі більші
   return c;
 }
-/** Ваш котик визирає з-за стікера. */
-export const buddy = (look) => picture(116, 86, "", (g) => {
+/** Ваш котик визирає з-за стікера. paws: які лапки лежать на краю (коли він тримає вогник, лише права). */
+export const buddy = (look, paws = [-1, 1]) => picture(116, 86, "", (g) => {
   g.save(); g.beginPath(); g.rect(0, 0, 116, 74); g.clip(); whole(g, look, 58, 37, 0.3, [-0.4, -0.6]); g.restore();
-  for (const k of [-1, 1]) drawPaw(look, 58 + k * 25, 75, 0.33); // лапки лежать на краю стікера
+  for (const k of paws) drawPaw(look, 58 + k * 25, 75, 0.33); // лапки лежать на краю стікера
 });
 /** Замислений котик спирається на стікер і чухає підборіддя. */
 export const thinker = (look) => picture(190, 168, "", (g) => {
@@ -432,7 +432,7 @@ export function createScene(canvas) {
     /** Остання хвилина: скільки секунд лишилося, або null. Останні десять коти підстрибують на кожну. */
     countdown(n) {
       if (n === last60) return;
-      last60 = n; since = performance.now();
+      last60 = n; since = performance.now(); if (n !== null) hint = null; // лапа-підказка не заважає вогникам
       if (n !== null && n <= 10) { tween(420, (t) => { shake = (1 - t) * 0.6; }); seats.forEach((s) => tween(380, (t) => { s.hop = Math.sin(Math.PI * t) * 8; })); }
     },
     /** Повний стіл: де над іменами вільне місце для відліку, [верх, розмір цифр] в умовних одиницях. Інакше null. */

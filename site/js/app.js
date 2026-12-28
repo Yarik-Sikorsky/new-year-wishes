@@ -150,7 +150,7 @@ function showRoom(room) {
   $("title").textContent = room.title;
 
   let wand = null; // вогник у лапці вашого котика
-  const dropWand = () => { wand?.(); wand = null; };
+  const dropWand = () => { if (!wand) return; wand(); wand = null; if (mine()) myCat.replaceChildren(buddy(cats.get(me))); };
   const tick = () => {
     const s = Math.ceil((room.drawAt - store.now()) / 1000);
     if (s <= 0) return showDraw(room);
@@ -167,7 +167,7 @@ function showRoom(room) {
     // За повним столом цифри піднімаються, щоб не закривати імен
     const spot = last === null ? null : scene.countPlace(last); big.style.top = spot ? `calc(${spot[0]} * var(--u))` : ""; big.style.fontSize = spot ? `calc(${spot[1]} * var(--u))` : "";
     document.body.toggleAttribute("data-final", Boolean(spot) && last <= 10);
-    if (last === null) dropWand(); else if (!wand && myCat.firstChild) wand = holdWand(myCat, cats.get(me), () => (room.drawAt - store.now()) / 1000, matchMedia("(prefers-reduced-motion: reduce)").matches);
+    if (last === null) dropWand(); else if (!wand && myCat.firstChild) { myCat.replaceChildren(buddy(cats.get(me), [1])); wand = holdWand(myCat, cats.get(me), () => (room.drawAt - store.now()) / 1000, matchMedia("(prefers-reduced-motion: reduce)").matches); }
     $("clock").textContent = last !== null ? "Остання хвилина!" : `через ${d ? days(d) + " " : ""}${p(Math.floor(s / 3600) % 24)}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`;
   };
 

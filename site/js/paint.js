@@ -238,7 +238,7 @@ export function drawTable(W, H) {
   const rx = Math.max(400, W * 0.72), top = `M${W / 2 - rx},830 A${rx},330 0 0 1 ${W / 2 + rx},830 V${H + 20} H${W / 2 - rx}Z`;
   P(top, "#ffc93c");
   P(top, null, 2.9);
-  const m = W / 2; drawMug(m + 109, 553, "#eeeae2"); drawOrange(m - 75, 585); drawOrange(m + 84, 584);
+  const m = W / 2; drawMug(m + 109, 553, "#eeeae2"); drawOrange(m - 75, 585); W > 700 ? drawOrange(m + 84, 584) : drawOrange(m - 47, 597); // на телефоні праворуч сидить ваш котик
   if (W > 700) { drawMug(m - 290, 610, "#cb4a3b"); drawOrange(m + 280, 612); drawOrange(m + 306, 622); }
 }
 /** Листочок паперу. */

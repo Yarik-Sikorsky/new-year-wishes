@@ -148,6 +148,7 @@ function showRoom(room) {
     const p = (n) => String(n).padStart(2, "0"), d = Math.floor(s / 86400);
     // Остання хвилина: великі цифри над столом, останні десять секунд найбільші
     const last = view === "table" && s <= 60 ? s : null, big = $("big");
+    if (s <= 68) offer.hidden = true;
     scene.countdown(last);
     $("test").textContent = s <= 61 ? "Тест: 00:00" : "Тест: хвилина";
     if (last === null) big.className = "";
@@ -157,11 +158,12 @@ function showRoom(room) {
 
   // Друг за посиланням спершу бачить пояснення, організатор уже бачив його на першій сторінці
   const introCard = h("div", { className: "stack" }, ...intro(room.title, `Друзі чекають вас за столом! Шапку відкриємо ${when(room.drawAt)}.`), button("Зібрати котика", () => show("maker"), "main"));
+  const ownTable = () => { askName = true; location.hash = ""; };
   // Усі місця зайняті: кличемо накрити власний стіл
   const fullCard = h("div", { className: "stack" }, h("h1", { textContent: "Місць уже немає" }), h("p", { className: "lead", textContent: `За столом «${room.title}» уже сидять ${MAX_CATS} котиків. Але ти можеш створити свій стіл і запросити своїх котиків!` }),
     button("Створити свій стіл", (e) => {
       if (!tables.list(store.now()).length) return startGame(e.currentTarget);
-      askName = true; location.hash = ""; // столи вже є, тому новий спершу питає назву
+      ownTable(); // столи вже є, тому новий спершу питає назву
     }, "main"));
   // Зібрати котика й сісти за стіл. Пізніше тим самим екраном котика можна змінити
   const maker = createMaker(h, (cat) => { if (view === "maker") scene.make(lookOf(cat), { edge, head: () => document.querySelector("header").getBoundingClientRect().bottom + maker.ask.offsetHeight + 34, place: (up, look, s) => maker.place(up, edge(), look, s) }); }, () => scene.sing());
@@ -194,7 +196,10 @@ function showRoom(room) {
   const mineLink = button("", showMine, "link");
   const heading = h("label", { htmlFor: "text" });
   const guest = h("canvas", { id: "guest", ariaHidden: "true" });
-  const cardForm = h("form", { className: "sticker" }, myCat, guest, h("div", { className: "row top" }, heading, mineLink), text, h("div", { className: "row" }, h("label", { className: "check" }, sign, "Підписати"), cancel, save));
+  // Один раз, після першого побажання: котик пропонує накрити стіл для своїх. Потім кнопка лишається у списку «Друзі»
+  const offer = h("div", { className: "offer", role: "status", hidden: true }, h("b", { textContent: "Є! Уже в котошапці" }), h("p", { textContent: "Влаштуй таку саму для своїх" }), button("Створити свій стіл", ownTable, "main"), h("button", { type: "button", className: "close", ariaLabel: "Закрити", textContent: "×", onclick: () => (offer.hidden = true) }));
+  let offered = !store.demo && saved("offered", false);
+  const cardForm = h("form", { className: "sticker" }, myCat, guest, offer, h("div", { className: "row top" }, heading, mineLink), text, h("div", { className: "row" }, h("label", { className: "check" }, sign, "Підписати"), cancel, save));
   $("test").onclick = () => { store.fastForward(room.drawAt - store.now() > 61000 ? room.drawAt - 60500 : room.drawAt); tick(); }; // спершу остання хвилина, потім одразу 00:00
   function edit(card) {
     editing = card;
@@ -212,7 +217,8 @@ function showRoom(room) {
     text.blur();
     if (was) return toast("Зміни збережено.");
     await scene.throwIn();
-    toast("Побажання в шапці! Пишіть ще.");
+    if (offered || room.drawAt - store.now() < 90000) return toast("Побажання в котошапці! Пишіть ще.");
+    offered = true; keep("offered", true); offer.hidden = false;
   });
 
   let open = null; // який список відкрито, щоб оновлювати його наживо
@@ -227,7 +233,7 @@ function showRoom(room) {
     open = showPeople;
     panel(`За столом: ${people.length}`,
       h("div", { className: "stack" }, invite(), h("p", { textContent: `Шапку відкриємо ${when(room.drawAt)} за вашим часом. До того чужих побажань не бачить ніхто, навіть організатор. Може випасти й ваше власне.` })),
-      h("ul", { className: "people" }, people.map((p) => h("li", {}, portrait(cats.get(p.id)), h("span", { textContent: p.id === me ? `${p.name} (ви)` : p.name }), room.ownerId === me && p.id !== me ? removeButton(p) : null))), switches());
+      h("ul", { className: "people" }, people.map((p) => h("li", {}, portrait(cats.get(p.id)), h("span", { textContent: p.id === me ? `${p.name} (ви)` : p.name }), room.ownerId === me && p.id !== me ? removeButton(p) : null))), button("Створити свій стіл", ownTable, "own"), switches());
   }
   // Вимикачі: діють лише на цьому телефоні
   const switches = () => h("div", { className: "people switches" }, [["sound", "Звуки котиків"], ["raid", "Тривога за вікном"]].map(([key, title]) => {
@@ -236,7 +242,7 @@ function showRoom(room) {
   }));
   const invite = () => button("Запросити друзів", async () => {
     const url = location.origin + location.pathname + location.hash;
-    const text = `Запрошую тебе за наш новорічний стіл «${room.title}»! Збери свого котика й кинь побажання в шапку. ${when(room.drawAt)} дізнаємося, кому що дісталося. Встановлювати нічого не треба:`;
+    const text = `Запрошую тебе за наш новорічний стіл «${room.title}»! Збери свого котика й кинь побажання в котошапку. ${when(room.drawAt)} дізнаємося, кому що дісталося. Встановлювати нічого не треба:`;
     // На телефоні відкриваємо звичне меню «Поділитися», на комп'ютері копіюємо.
     if (navigator.share && matchMedia("(pointer: coarse)").matches) {
       try { return await navigator.share({ title: "Котошапка", text, url }); } catch (e) { if (e.name === "AbortError") return; }
@@ -274,7 +280,7 @@ function showRoom(room) {
   }
   // Підказка з'являється, коли людина нічого не робить, щонайбільше тричі й лише поки вона сама не торкнулася кота
   let touched = !store.demo && saved("petted", false), shown = 0;
-  const suggest = () => { if (!touched && shown < 3 && view === "table" && $("panel").hidden && document.activeElement !== text && !text.value && people.length > 1) { if (scene.hint(cats.get(me))) shown++; } };
+  const suggest = () => { if (!touched && shown < 3 && offer.hidden && view === "table" && $("panel").hidden && document.activeElement !== text && !text.value && people.length > 1) { if (scene.hint(cats.get(me))) shown++; } };
   const hints = [setTimeout(suggest, 2500), setInterval(suggest, 26000)];
   // Ви торкнулися чужого котика: його власник це побачить
   scene.onTouch((id, kind) => {
@@ -284,7 +290,7 @@ function showRoom(room) {
   // Друг торкнувся вашого котика. Поки ви не за столом, збираємо імена й показуємо їх разом, коли повернетеся
   let missed = [], line = [], busy = null, since = store.now();
   const short = (name) => (name.length > 12 ? name.slice(0, 11) + "…" : name);
-  const away = () => document.hidden || view !== "table" || !$("panel").hidden;
+  const away = () => document.hidden || !offer.hidden || view !== "table" || !$("panel").hidden;
   const showTouch = (...args) => { touchMe(guest, cats.get(me), ...args); busy = setTimeout(nextTouch, 5600); };
   function nextTouch() {
     clearTimeout(busy); busy = null;

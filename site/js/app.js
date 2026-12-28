@@ -196,7 +196,7 @@ function showRoom(room) {
   const mineLink = button("", showMine, "link");
   const heading = h("label", { htmlFor: "text" });
   const guest = h("canvas", { id: "guest", ariaHidden: "true" });
-  // Один раз, після першого побажання: котик пропонує накрити стіл для своїх. Потім кнопка лишається у списку «Друзі»
+  // Один раз, після третього побажання: котик пропонує накрити стіл для своїх. Потім кнопка лишається у списку «Друзі»
   const offer = h("div", { className: "offer", role: "status", hidden: true }, h("b", { textContent: "Є! Уже в котошапці" }), h("p", { textContent: "Влаштуй таку саму для своїх" }), button("Створити свій стіл", ownTable, "main"), h("button", { type: "button", className: "close", ariaLabel: "Закрити", textContent: "×", onclick: () => (offer.hidden = true) }));
   let offered = !store.demo && saved("offered", false);
   const cardForm = h("form", { className: "sticker" }, myCat, guest, offer, h("div", { className: "row top" }, heading, mineLink), text, h("div", { className: "row" }, h("label", { className: "check" }, sign, "Підписати"), cancel, save));
@@ -210,14 +210,14 @@ function showRoom(room) {
   }
   submit(cardForm, async () => {
     if (!text.value.trim()) return toast("Спершу напишіть побажання.");
-    const was = editing;
+    const was = editing, count = cards.length + 1;
     if (!was && cards.length >= MAX_CARDS) return toast(`У шапці вже ${MAX_CARDS} ваших побажань. Щоб додати нове, змініть або видаліть старе.`);
     await store.saveCard(room.id, { id: was?.id, text: text.value.trim(), signature: sign.checked ? mine().name : null });
     edit(null);
     text.blur();
     if (was) return toast("Зміни збережено.");
     await scene.throwIn();
-    if (offered || room.drawAt - store.now() < 90000) return toast("Побажання в котошапці! Пишіть ще.");
+    if (offered || count < 3 || room.drawAt - store.now() < 90000) return toast("Побажання в котошапці! Пишіть ще.");
     offered = true; keep("offered", true); offer.hidden = false;
   });
 

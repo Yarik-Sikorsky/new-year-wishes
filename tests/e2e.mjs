@@ -57,12 +57,15 @@ try {
     await page.locator("#mycat").click(); await has("Готово"); assert.equal(await page.$eval("#name", (e) => e.value), "Ярик"); await click("Очі"); assert.equal(await page.$eval('button[aria-label="В окулярах"]', (b) => b.ariaPressed), "true");
     await page.locator("#dice").click(); await pick("Шапка", "Корона"); await click("Готово"); await has("Ваше побажання"); await page.locator("#mycat").click(); await click("Шапка"); assert.equal(await page.$eval('button[aria-label="Корона"]', (b) => b.ariaPressed), "true"); await click("Готово"); await has("Ваше побажання");
     const evil = "<img src=x onerror=alert(1)> моє власне";
-    await page.type("#text", evil); await page.click("#sign"); await look("3-write"); await click("Кинути в шапку"); await has("Мої: 1"); await has("Є! Уже в котошапці"); await new Promise((r) => setTimeout(r, 400)); await look("3d-offer");
+    await page.type("#text", evil); await page.click("#sign"); await look("3-write"); await click("Кинути в шапку"); await has("Мої: 1"); await has("Побажання в котошапці!");
+    await click("Мої: 1"); await panelHas("Від: Ярик"); await click("Змінити"); await page.type("#text", " змінене"); await click("Зберегти"); await has("Зміни збережено.");
+    await page.type("#text", "зайве"); await click("Кинути в шапку"); await has("Мої: 2"); await has("Побажання в котошапці!"); assert.equal(await page.$eval(".offer", (e) => e.hidden), true, "хмаринка зарано");
+    // Після третього побажання котик пропонує створити свій стіл
+    await page.type("#text", "третє зайве"); await click("Кинути в шапку"); await has("Мої: 3"); await has("Є! Уже в котошапці"); await new Promise((r) => setTimeout(r, 400)); await look("3d-offer");
     assert.ok(await page.$eval(".offer", (e) => { const r = e.getBoundingClientRect(), n = document.querySelector("header").getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top > n.bottom; }), "хмаринка не вміщується");
     await page.locator(".offer .close").click(); assert.equal(await page.$eval(".offer", (e) => e.hidden), true);
-    await click("Мої: 1"); await panelHas("Від: Ярик"); await click("Змінити"); await page.type("#text", " змінене"); await click("Зберегти"); await has("Зміни збережено.");
-    await page.type("#text", "зайве"); await click("Кинути в шапку"); await has("Мої: 2"); await has("Побажання в котошапці!");
-    await click("Мої: 2"); await panelHas("змінене");
+    await click("Мої: 3"); await panelHas("змінене");
+    await page.evaluate(() => [...document.querySelectorAll(".slip")].find((s) => s.innerText.includes("зайве")).querySelectorAll("button")[1].click()); await has("Мої: 2");
     await page.evaluate(() => [...document.querySelectorAll(".slip")].find((s) => s.innerText.includes("зайве")).querySelectorAll("button")[1].click());
     await has("Мої: 1"); await click("Закрити");
     await click("Друзі: 6"); await panelHas("Створити свій стіл"); await page.locator("#pbody .own").click(); await has("Як назвемо?"); await page.goBack(); await has("Мої: 1");

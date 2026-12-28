@@ -11,7 +11,7 @@ import { createTables } from "./tables.js";
 import { buddy, createScene, peek, portrait, thinker, thought, trio, visit as touchMe } from "./scene.js";
 import { holdWand } from "./sparkler.js";
 import { SONGS, friendSong, mute, preload, rememberSong, wake } from "./sound.js";
-import { WISHES, keepGift, myGift } from "./gifts.js";
+import { MAX_GIFTS, WISHES, keepGift, myGifts } from "./gifts.js";
 import { giftCat, mountTreat } from "./treat.js";
 import { createShare } from "./share.js";
 import { drawHat, on } from "./paint.js";
@@ -477,22 +477,26 @@ function showBoard(room, hands, steps) {
   $("panel").querySelector(".head").prepend(out, mark());
   cleanup.push(() => { out.remove(); $("panel").querySelector(".mark")?.remove(); }, sharing.close);
   // Особливі побажання від котика-розробника бачить увесь стіл, щойно хтось відкрив своє
-  const gifts = new Map();
+  const gifts = new Map(); // хто → його номери побажань; усі на одній картці
   const add = (id, n) => {
-    const place = document.getElementById("of-" + id);
-    if (gifts.has(id) || !WISHES[n] || !place) return;
-    gifts.set(id, n); place.classList.add("gifted");
+    const place = document.getElementById("of-" + id), have = gifts.get(id) ?? [];
+    if (have.includes(n) || have.length >= MAX_GIFTS || !WISHES[n] || !place) return;
+    gifts.set(id, [...have, n]); place.classList.add("gifted");
     if (!place.querySelector(".slips")) { place.querySelector("p")?.remove(); place.append(h("div", { className: "slips" })); }
+    const card = place.querySelector(".gift");
+    if (card) { card.querySelector("b").textContent = "Особливі побажання"; return card.querySelector("small").before(h("p", { textContent: WISHES[n] })); }
     place.querySelector(".slips").prepend(h("article", { className: "slip gift" }, h("div", { className: "thanks", textContent: "Дякую за донат!" }), giftCat(), h("b", { textContent: "Особливе побажання" }), h("p", { textContent: WISHES[n] }), h("small", { textContent: "Від котика, який створив цю гру" })));
   };
-  const share = (n) => store.saveGift(room.id, n).catch((e) => console.warn("Побажання лишилося тільки в цьому браузері", e));
-  const kept = myGift(storage, room.id);
-  if (kept !== null) add(me, kept);
+  const share = (n, place) => store.saveGift(room.id, n, place).catch((e) => console.warn("Побажання лишилося тільки в цьому браузері", e));
+  const kept = myGifts(storage, room.id);
+  kept.forEach((n) => add(me, n));
+  let retried = false;
   cleanup.push(store.watchGifts(room.id, (list) => {
-    if (kept !== null && !list.some((g) => g.id === me)) share(kept); // минулого разу база не прийняла
+    if (!retried) { retried = true; const saved = list.filter((g) => g.id === me).map((g) => g.wish); kept.forEach((n, i) => { if (!saved.includes(n)) share(n, i); }); } // минулого разу база не прийняла
     list.forEach((g) => add(g.id, g.wish));
   }, console.warn));
-  if (steps.length) cleanup.push(mountTreat($("panel"), (n) => { keepGift(storage, room.id, n); add(me, n); share(n); }, () => !gifts.has(me)));
+  let owed = saved("owed-" + room.id, false); // пригостила котика, а листочка ще не обрала: він дочекається, навіть якщо сторінку перезавантажили
+  if (steps.length) cleanup.push(mountTreat($("panel"), (n) => { const place = (gifts.get(me) ?? []).length; keepGift(storage, room.id, n); add(me, n); share(n, place); }, () => gifts.get(me) ?? [], { get: () => owed, set: (v) => { owed = v; keep("owed-" + room.id, v); } }));
 }
 
 /* ---------- Запуск ---------- */

@@ -83,11 +83,11 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(me()));
       }
 
-      // Особливе побажання котика-розробника: одне на людину, лише після розподілу й лише номер
+      // Особливе побажання котика-розробника: до трьох на людину (записи «uid», «uid_2», «uid_3»), лише після розподілу й лише номер
       // зі списку (site/js/gifts.js). Свій текст від імені котика не вписати, змінити чи стерти не можна
-      match /gifts/{uid} {
+      match /gifts/{giftId} {
         allow read: if signedIn();
-        allow create: if signedIn() && uid == me() && !isOpen()
+        allow create: if signedIn() && giftId in [me(), me() + '_2', me() + '_3'] && !isOpen()
           && exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(me()))
           && request.resource.data.keys().hasOnly(['wish'])
           && request.resource.data.wish is int

@@ -42,7 +42,7 @@ export function createStore() {
       rooms.set(id, {
         room: { id, title, drawAt, ownerId: ME }, watchers: new Set(),
         people: new Map(Object.entries(friends)),
-        gifts: new Map([["taras1", 1]]), // у демо Тарас уже пригостив котика
+        gifts: new Map([["taras1", [1]]]), // у демо Тарас уже пригостив котика
         cards: new Map(samples.map(([authorId, text, signature], i) => ["s" + i, { id: "s" + i, authorId, text, signature }])),
       });
       return id;
@@ -77,8 +77,8 @@ export function createStore() {
       later(26000);
       return () => clearTimeout(timer);
     },
-    watchGifts: (id, cb) => watch(id, (r) => [...r.gifts].map(([who, wish]) => ({ id: who, wish })), cb),
-    async saveGift(id, wish) { get(id).gifts.set(ME, wish); changed(get(id)); },
+    watchGifts: (id, cb) => watch(id, (r) => [...r.gifts].flatMap(([who, list]) => list.map((wish) => ({ id: who, wish }))), cb),
+    async saveGift(id, wish) { const g = get(id).gifts; g.set(ME, [...(g.get(ME) ?? []), wish]); changed(get(id)); },
     async getDraw(id) {
       const r = get(id);
       return { participants: people(r), cards: [...r.cards.values()] };

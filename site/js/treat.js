@@ -2,17 +2,17 @@
 // Тут і рух, і малювання цієї сцени. Гра про неї знає лише mountTreat(). Котик власний, у конструкторі його немає.
 import { INK, drawCat, drawFace, drawPaw, on } from "./paint.js";
 import { fromCode, lookOf } from "./cats.js";
-import { WISHES } from "./gifts.js";
+import { MAX_GIFTS, WISHES } from "./gifts.js";
 import { makeWays } from "./ways.js";
 
 const JAR = "https://send.monobank.ua/jar/8hN4oJRtaH"; // банка власника гри
 const TEXT = "Я котик, який розробив гру «Котошапка». Якщо вона потішила тебе і твоїх друзів, можеш мене пригостити.";
-const LOOK = lookOf(fromCode("121500")), RED = "#b5352c", BOOT = "#7a5cff", BOOT_D = "#5638d6", SCARF = "#2fcf9a", BASE = 262, RAD = Math.PI / 180;
+const LOOK = lookOf(fromCode("121500")), RED = "#b5352c", BOOT = "#7a5cff", BOOT_D = "#5638d6", SCARF = "#2fcf9a", CROWN = lookOf(fromCode("121505")), BASE = 262, RAD = Math.PI / 180;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), soft = (t) => t * t * (3 - 2 * t), drop = (t) => t * t;
 const TURN = "hat-exit"; // який вихід був останнім, пам'ятає браузер
 let turn = 0;
 try { turn = Number(localStorage.getItem(TURN)) || 0; } catch { /* без сховища починаємо з оленів */ }
-let hinted = false, answered = false, glad = false; // до закриття сторінки: підказка один раз, після відповіді котик не кличе
+let hinted = false, answered = false, glad = false, hugs = 0; // до закриття сторінки: підказка один раз, після відповіді котик не кличе
 
 /* ---------- Малювання ---------- */
 const S = (g, d, f, l, c = INK) => { const p = new Path2D(d); if (f) { g.fillStyle = f; g.fill(p); } if (l) { g.lineWidth = l; g.lineCap = g.lineJoin = "round"; g.strokeStyle = c; g.stroke(p); } };
@@ -77,8 +77,8 @@ export function giftCat() {
   return c;
 }
 
-/** Показує котика поверх host. onWish(номер) викликає, коли людина відкрила листочок; canWish() каже, чи вона ще не має побажання. Повертає функцію, яка все прибирає. */
-export function mountTreat(host, onWish, canWish) {
+/** Показує котика поверх host. onWish(номер) викликає, коли людина відкрила листочок; mine() дає номери побажань, які вона вже має; owe пам'ятає, що людина пригостила, але листочка ще не обрала. Повертає функцію, яка все прибирає. */
+export function mountTreat(host, onWish, mine, owe) {
   const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
   const root = el("div"), stage = el("div", "t-stage"), dim = el("div", "t-dim"), fxEl = el("canvas", "t-fx"), say = el("p", "t-say"), tip = el("button", "t-tip", "А це котик, який створив цю гру", open), jar = el("button", "t-jar", "", () => stage.querySelector("a.t-main")?.click()), cat = el("button", "t-cat", "", open), skin = el("canvas"), card = el("div", "t-card"), x = el("button", "t-x", "×", close), ask = el("div", "t-ask");
   root.id = "treat"; tip.append(el("b", "", "Натисни на нього!")); jar.innerHTML = JAR_SVG; jar.ariaLabel = "Банка: пригостити котика"; cat.ariaLabel = "Котик, який створив гру"; x.innerHTML = document.getElementById("pclose").innerHTML; x.classList.add("round"); x.ariaLabel = "Закрити"; say.ariaHidden = "true";
@@ -90,7 +90,7 @@ export function mountTreat(host, onWish, canWish) {
   // Сцена намальована на ширину 390. E: скільки місця лишається з кожного боку на широкому екрані
   let k = 1, H = 844, E = 0, HX = 312, ground = 600;
   const HANG = () => ({ x: HX, y: -103, s: 0.76, r: 180 }), HALF = () => ({ x: 236, y: ground * 0.55, s: 0.6 }), SIT = () => ({ x: 122, y: ground + 5, s: 0.76, r: 0 }), HUG = () => ({ x: 190, y: ground + 5, s: 0.8, r: 0 });
-  let at = { ...HANG(), y: -270 }, pose = "hang", mood = "calm", dir = -1, sweet = 0, peek = 0, calling = false, board = false, tow = false, lean = 0, team = null, run = 0, timers = [], alive = true, frame = 0;
+  let at = { ...HANG(), y: -270 }, pose = "hang", mood = "calm", dir = -1, sweet = 0, peek = 0, look = LOOK, near = 0, res = 2, calling = false, board = false, tow = false, lean = 0, team = null, run = 0, timers = [], alive = true, frame = 0;
   let q = 0, qv = 0, facing = -1, lag = 0, lagv = 0, phase = 0, ox = at.x, oy = at.y, vx = 0, vy = 0, clock = 0, scarf = [], snow = [], bits = [], dirty = false;
   const isOpen = () => root.classList.contains("open"), later = (f, ms) => timers.push(setTimeout(f, ms)), stop = () => { run++; timers.forEach(clearTimeout); timers = []; }, pause = (ms) => new Promise((r) => later(r, ms));
   const place = () => { const z = pose === "hang" ? 0 : q; cat.style.transform = `translate(${at.x}px,${at.y + (pose === "hang" ? peek : 0)}px) rotate(${at.r}deg) scale(${at.s * (1 - z * 0.75)},${at.s * (1 + z)})`; };
@@ -108,7 +108,7 @@ export function mountTreat(host, onWish, canWish) {
   }
   /** Картка стоїть унизу, банка на її верхньому краю. */
   function stand() { if (card.offsetHeight) ground = H - 16 - card.offsetHeight; card.style.top = `${ground}px`; jar.style.top = `${ground - 164}px`; ask.style.top = `${HALF().y + 16}px`; }
-  function fill(...parts) { card.replaceChildren(...parts); stand(); if (isOpen() && (pose === "sit" || pose === "wait")) move(SIT(), 260); if (pose === "hug") move(HUG(), 260); }
+  function fill(...parts) { card.replaceChildren(...parts); stand(); if (isOpen() && (pose === "sit" || pose === "wait")) move(SIT(), 260); if (pose === "hug") move(HUG(), 260); if (pose === "close") move(CLOSE(), 260); }
 
   /* ---------- Фізика: пружність тіла, шарф, сніг ---------- */
   function physics(dt, t) {
@@ -153,7 +153,7 @@ export function mountTreat(host, onWish, canWish) {
   /* ---------- Котик ---------- */
   function face(g, t) {
     const blink = !calm && t % 3.7 < 0.13, m = mood === "joy" ? "laugh" : mood === "cry" ? (pose === "hang" ? "grump" : "cry") : mood === "love" || mood === "purr" ? mood : null;
-    if (m || sweet < 0.04) return drawFace(LOOK, { mood: m, blink: blink && !m, look: [pose === "walk" || pose === "ride" ? dir * 0.8 : Math.sin(t * 0.9) * 0.5, 0.2] });
+    if (m || sweet < 0.04) return drawFace(look, { mood: m, blink: blink && !m, look: [pose === "walk" || pose === "ride" ? dir * 0.8 : Math.sin(t * 0.9) * 0.5, 0.2] });
     drawFace({ ...LOOK, eyes: 0 }, {}); // «милі очі»: виростають і блищать
     const w = sweet, sh = calm ? 0 : Math.sin(t * 7) * 1.3;
     for (const e of [-1, 1]) {
@@ -173,7 +173,7 @@ export function mountTreat(host, onWish, canWish) {
   const scarfLoop = (g) => { S(g, "M66,190 Q150,226 234,190 L238,212 Q150,250 62,212Z", SCARF, 5.5); S(g, "M104,207 L101,229 M150,215 V237 M196,207 L199,229", null, 8, "#ffc93c"); };
   const tail = (g, d) => { S(g, d, null, 27); S(g, d, null, 16, LOOK.col); };
   function body(g, t, turn = 0, low = 0) {
-    g.save(); g.beginPath(); g.moveTo(0, -10); g.lineTo(300, -10); g.lineTo(300, BASE - 14); g.quadraticCurveTo(150, BASE + 18, 0, BASE - 14); g.clip(); g.translate(150, 88); g.scale(0.74, 0.74); drawCat(LOOK); g.restore();
+    g.save(); g.beginPath(); g.moveTo(0, -10); g.lineTo(300, -10); g.lineTo(300, BASE - 14); g.quadraticCurveTo(150, BASE + 18, 0, BASE - 14); g.clip(); g.translate(150, 88); g.scale(0.74, 0.74); drawCat(look); g.restore();
     S(g, `M50,${BASE - 8} Q150,${BASE + 13} 250,${BASE - 8}`, null, 5.6); g.save(); g.translate(150 + turn, 88 + low); g.scale(0.74, 0.74); face(g, t); g.restore();
   }
   const leg = (g, x1, x2, y2) => { S(g, `M${x1},${BASE - 4} L${x2},${y2}`, null, 34); S(g, `M${x1},${BASE - 4} L${x2},${y2}`, null, 23, LOOK.col); };
@@ -203,6 +203,10 @@ export function mountTreat(host, onWish, canWish) {
       const w = calm ? 0 : Math.sin(t * 2.4) * 9 + lag; tail(g, `M84,240 Q20,226 ${26 - w},170 T${40 - w * 1.6},112`); leg(g, 116, 112, 272); leg(g, 184, 188, 272); boot(g, 108, 300, 1); boot(g, 190, 300, 1);
       g.save(); g.translate(150, 300); g.rotate(0.1 + (calm ? 0 : Math.sin(t * 5) * 0.02)); g.translate(-150, -300); body(g, t, 8); scarfLoop(g); arm(g, 196, 198, 280, 150, 10); arm(g, 176, 222, 276, 214, -6); g.restore();
     },
+    close(g, t) { // притулився до екрана: обіймає того, хто дивиться
+      const w = calm ? 0 : Math.sin(t * 2.4) * 5; scarfTail(g); body(g, t); scarfLoop(g);
+      for (const e of [-1, 1]) { arm(g, 150 + e * 62, 214, 150 + e * 116, 168 + w * e, e * 10); }
+    },
   };
   poses.wait = poses.sit;
   const ways = makeWays({
@@ -213,8 +217,9 @@ export function mountTreat(host, onWish, canWish) {
   function draw(now = 800) {
     const t = now / 1000, goal = mood === "beg" ? 1 : 0; sweet = calm ? goal : sweet + (goal - sweet) * 0.09;
     if (!calm) { const dt = clamp((now - clock) / 1000, 0.001, 0.034); clock = now; physics(dt, t); peek += ((pose !== "hang" || calling ? 0 : -10 + Math.sin(t * 1.3) * 3) - peek) * 0.09; place(); }
-    ctx.setTransform(2, 0, 0, 2, 180, 80); ctx.clearRect(-90, -40, 480, 370); on(ctx, 1, (g) => poses[pose](g, t));
+    ctx.setTransform(res, 0, 0, res, 90 * res, 40 * res); ctx.clearRect(-90, -40, 480, 370); on(ctx, 1, (g) => poses[pose](g, t));
   }
+  const sharp = (n) => { if (n !== res) { res = n; skin.width = 480 * n; skin.height = 370 * n; draw(); } }; // великому котику потрібне чіткіше полотно
   let tick = 0; const loop = (now) => { if (!alive) return; frame = requestAnimationFrame(loop); if (pose !== "hang" || snow.length || bits.length || ++tick % 2 === 0) draw(now); }; // поки лише визирає, малюємо вдвічі рідше
 
   /* ---------- Сцена ---------- */
@@ -236,41 +241,63 @@ export function mountTreat(host, onWish, canWish) {
   }
   async function open() {
     if (isOpen()) return; stop(); const from = pose; tidy(); feel("calm");
-    fill(el("p", "t-text", TEXT), link("Пригостити котика", treat), el("p", "t-small", "Відкриється банка monobank. Це подяка автору гри, не благодійний збір.")); root.classList.add("open"); jar.classList.remove("full"); const way = turn % ways.count;
+    if (owe.get()) { answered = glad = true; root.classList.add("open"); jar.classList.add("full"); pick(); at.r = 0; Object.assign(at, SIT()); return react(mine().length); } // уже пригостила, а листочка не обрала
+    fill(el("p", "t-text", mine().length ? "Пригости мене ще раз, і відкриєш ще одне таємне побажання." : TEXT), link(mine().length ? "Пригостити ще раз" : "Пригостити котика", treat), el("p", "t-small", "Відкриється банка monobank. Це подяка автору гри, не благодійний збір.")); root.classList.add("open"); jar.classList.remove("full"); const way = turn % ways.count;
     if (from === "hang") { board = way === 0; turn = (way + 1) % ways.count; try { localStorage.setItem(TURN, turn); } catch { /* не страшно */ } }
     if (from !== "hang") { feel("joy"); pose = "walk"; dir = SIT().x < at.x ? -1 : 1; at.r = 0; if (!await move(SIT(), 1000, soft)) return; } // передумали: прямо до банки
     else { if (!await move({ y: -270 }, 260, drop)) return; at.r = 0; if (calm) Object.assign(at, SIT()); else if (!await ways.run(way)) return; }
     pose = "sit"; feel("beg"); place(); jar.classList.add("hit"); later(() => jar.classList.remove("hit"), 350);
   }
   async function close() {
-    stop(); const arrived = ["sit", "wait", "hug", "walk"].includes(pose); root.classList.remove("open"); cat.focus({ preventScroll: true }); tidy(); answered = true; feel(glad ? "joy" : "cry"); board &&= !glad; pose = "walk"; dir = 1; at.r = 0;
+    stop(); if (pose === "close") Object.assign(at, SIT()); settle(); const arrived = ["sit", "wait", "hug", "walk"].includes(pose); root.classList.remove("open"); cat.focus({ preventScroll: true }); tidy(); answered = true; feel(glad ? "joy" : "cry"); board &&= !glad; pose = "walk"; dir = 1; at.r = 0;
     if (arrived && at.y > HALF().y + 60) {
-      if (!await move(HALF(), pace(HALF(), glad ? 190 : 105))) return; // помаленьку бреде назад
+      if (!await move(HALF(), pace(HALF(), glad ? 330 : 105))) return; // помаленьку бреде назад
       if (!glad) { pose = "wait"; feel("beg"); ask.classList.add("on"); const me = run; await pause(10000); if (me !== run) return; } // озирнувся: рішення за людиною
     }
     leave(); // ще не доїхав: іде прямо звідти, де стоїть
   }
   async function leave() {
     stop(); ask.classList.remove("on"); feel(glad ? "joy" : "cry"); pose = "walk"; dir = 1; at.r = 0; const near = { x: HX, y: clamp(at.y, 150, 230), s: 0.46 };
-    if (at.y > 0 && at.x < 390 + E && !await move(near, pace(near, glad ? 210 : 125))) return;
+    if (at.y > 0 && at.x < 390 + E && !await move(near, pace(near, glad ? 330 : 125))) return;
     board = false; pose = "sit"; if (!await move(HANG(), 480, soft, 26)) return; pose = "hang"; scarf = []; place(); if (calm) draw();
-    if (glad) return feel("calm"); calling = true; speak("Ех…"); later(() => { speak(""); calling = false; }, 2600); later(() => feel("calm"), 6000);
+    if (glad) { feel("calm"); return invite(); } calling = true; speak("Ех…"); later(() => { speak(""); calling = false; }, 2600); later(() => feel("calm"), 6000);
   }
-  /** Людина пішла за посиланням на банку. Чи був переказ, гра не знає: котик радіє, коли людина повернулася. */
+  /** Котик уже нагорі: каже, що є ще побажання, або нагадує про необране. */
+  function invite() {
+    const n = mine().length, text = owe.get() ? ["Твоє таємне побажання вже чекає!", "Натисни й обери!"] : n === 1 ? ["Хіба тобі не цікаво, які ще побажання залишив тобі розробник?", "Натисни на мене!"] : n === 2 ? ["Лишилося ще одне побажання. Цікаво, яке?", "Натисни на мене!"] : null;
+    if (!text) return; tip.replaceChildren(text[0], el("b", "", text[1]));
+    const call = () => { calling = true; hint(true); later(() => { calling = false; hint(false); }, 11000); }; later(call, 500); later(call, 45000);
+  }
+  /** Людина пішла за посиланням на банку. Чи був переказ, гра не знає: котик радіє, коли людина повернулася.
+   *  Листочки кладемо, поки її немає: повернулася, а вони вже тут. */
   async function treat() {
-    stop(); const me = run; tidy(); answered = true; root.classList.add("open"); pose = "wait"; at.r = 0; feel("joy"); const dots = el("div", "t-dots"); dots.append(el("i"), el("i"), el("i")); fill(el("h2", "", "Біжу до банки!"), dots);
-    await pause(900); if (document.hidden) await new Promise((r) => document.addEventListener("visibilitychange", function back() { if (!document.hidden) { document.removeEventListener("visibilitychange", back); setTimeout(r, 500); } })); if (me !== run) return;
-    board = false; pose = "walk"; dir = HUG().x > at.x ? 1 : -1; if (!await move(HUG(), Math.max(520, pace(HUG(), 230)))) return;
-    glad = true; pose = "hug"; feel("love"); kick(-3.2); jar.classList.add("full", "hit"); later(() => jar.classList.remove("hit"), 1300); boom(60); fill(el("h2", "", "Мур! Дякую!")); later(pick, 2600);
+    stop(); const me = run; tidy(); answered = true; owe.set(true); root.classList.add("open"); pose = "wait"; at.r = 0; feel("joy"); const dots = el("div", "t-dots"); dots.append(el("i"), el("i"), el("i")); fill(el("h2", "", "Біжу до банки!"), dots);
+    await pause(600); if (me !== run) return;
+    if (document.hidden) { pick(); await new Promise((r) => document.addEventListener("visibilitychange", function back() { if (!document.hidden) { document.removeEventListener("visibilitychange", back); setTimeout(r, 120); } })); if (me !== run) return; } else pick();
+    glad = true; jar.classList.remove("full"); void jar.offsetWidth; jar.classList.add("full", "hit"); setTimeout(() => jar.classList.remove("hit"), 1300); react(mine().length);
   }
+  const HELLO = ["Дуже-дуже дякую! Обери таємне побажання", "Танцюю для тебе! Обери одне з двох", "Іди сюди, обійму! І забирай останнє побажання"], CLOSER = ["Ближче, ще ближче!", "Ще-ще ближче!", "Обіймаю аж до хвостика!", "Ближче вже нікуди. Мур!"];
+  /** Листочків щоразу менше: три, два, останній. */
   function pick() {
-    feel("purr"); if (!canWish()) return fill(el("h2", "", "Мур! Дякую!"), el("p", "t-text", "Твоє особливе побажання вже у списку, його бачить увесь стіл."), el("button", "t-main", "Закрити", close));
-    const row = el("div", "t-pick"); [...WISHES].sort(() => Math.random() - 0.5).slice(0, 3).forEach((w, i) => { const b = el("button", "", "?", () => { onWish(WISHES.indexOf(w)); feel("love"); boom(24); const p = el("p", "t-wish", w); p.append(el("small", "", "Від: котика-розробника")); fill(p, el("button", "t-main", "Забираю!", close)); }); b.ariaLabel = `Листочок ${i + 1}`; row.append(b); });
-    fill(el("h2", "", "Обери таємне побажання"), row);
+    const have = mine(); if (have.length >= MAX_GIFTS) { owe.set(false); return fill(el("h2", "", CLOSER[Math.min(hugs, CLOSER.length - 1)]), el("p", "t-text t-mid", "Усі побажання вже твої, тож тримай обійми."), el("button", "t-main", "Мур!", close)); }
+    const row = el("div", "t-pick"); WISHES.map((_, i) => i).filter((i) => !have.includes(i)).sort(() => Math.random() - 0.5).slice(0, MAX_GIFTS - have.length).forEach((n, i) => { const b = el("button", "", "?", () => { owe.set(false); onWish(n); boom(24); const p = el("p", "t-wish", WISHES[n]); p.append(el("small", "", "Від: котика-розробника")); fill(p, el("button", "t-main", "Забираю!", close)); }); b.ariaLabel = `Листочок ${i + 1}`; row.append(b); });
+    fill(el("h2", "t-hello", HELLO[have.length]), row);
   }
+  /** Подяка, поки людина обирає: дощ зі смаколиків, танець у короні, обійми. Від четвертого разу котик щоразу ближче до екрана. */
+  const rain = (dt, t) => { if (t < 4 && bits.length < 90 && Math.random() < 0.5) bits.push({ x: Math.random() * (390 + E * 2) - E, y: -30, vx: Math.random() * 40 - 20, vy: 60 + Math.random() * 120, a: Math.random() * 6, w: Math.random() * 6 - 3, life: 2.4, shape: [HEART, FISH][Math.floor(Math.random() * 2)], color: Math.random() < 0.6 ? "#d8392f" : "#5fb0c9" }); return t > 5; };
+  const dance = (dt, t) => { const b = t * 5.2; at.x = 170 + Math.sin(b / 2) * 74; at.y = SIT().y - Math.abs(Math.sin(b)) * 26; at.r = Math.sin(b / 2) * 11; dir = Math.cos(b / 2) < 0 ? -1 : 1; if (Math.floor(t * 1.4) !== Math.floor((t - dt) * 1.4)) boom(9); return t > 6; };
+  const CLOSE = () => { const s = Math.min(3.3, 1.45 + near * 0.46); return { x: 195, y: ground * 0.52 + 190 * s, s, r: 0 }; }; // очі лишаються посередині
+  async function react(n) {
+    const me = run; board = false; look = LOOK; at.r = 0;
+    if (n < 2) { feel("joy"); pose = "sit"; look = n ? CROWN : LOOK; Object.assign(at, SIT()); boom(40); if (calm) return draw(); if (!await sim(n ? dance : rain)) return; }
+    else { near = n === 2 ? 0 : ++hugs; if (n > 2) near = Math.min(near, 4); feel("love"); pose = "close"; sharp(4); jar.classList.add("shy"); boom(40); if (!await move(CLOSE(), 480, soft)) return; if (calm) return; await pause(5200 + near * 500); }
+    if (me !== run) return; settle(); feel("love"); if (await move(HUG(), 480, soft)) pose = "hug";
+  }
+  const settle = () => { look = LOOK; sharp(2); jar.classList.remove("shy"); at.r = 0; dir = 1; if (pose === "close") pose = "sit"; };
   const onKey = (e) => { if (e.key === "Escape" && isOpen()) { e.stopImmediatePropagation(); close(); } }; dim.onclick = close;
   addEventListener("keydown", onKey, true); addEventListener("resize", layout); layout(); at.y = -270; place(); if (calm) draw(); else loop(performance.now());
   later(() => move(HANG(), 700, soft), 2500); // спершу людина читає свої побажання
-  if (!hinted && !answered) { later(() => { hinted = calling = true; hint(true); }, 4600); later(() => { calling = false; hint(false); }, 13500); }
+  if (owe.get() || mine().length) later(invite, 3200);
+  else if (!hinted && !answered) { later(() => { hinted = calling = true; hint(true); }, 4600); later(() => { calling = false; hint(false); }, 13500); }
   return () => { alive = false; stop(); cancelAnimationFrame(frame); removeEventListener("keydown", onKey, true); removeEventListener("resize", layout); root.remove(); };
 }

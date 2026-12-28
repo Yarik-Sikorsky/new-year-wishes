@@ -415,8 +415,9 @@ export function createScene(canvas) {
     /** Коти плескають тому, хто кинув записку. Лише на його екрані. */
     applaud() {
       const here = seats.filter((s) => !s.trip);
-      if (!here.length || stage !== "table" || last60 !== null || alarm) return;
-      hint = null; clap = performance.now(); nextAlarm = Math.max(nextAlarm, clap + CLAP + 3000); applause();
+      if (!here.length || stage !== "table" || last60 !== null) return;
+      hint = null; applause();
+      if (!alarm) { clap = performance.now(); nextAlarm = Math.max(nextAlarm, clap + CLAP + 3000); } // під час тривоги лапки зайняті обіймами: лише звук і похвала
       say(any(here.filter((s) => s.row === 0)) ?? here[0], any(BRAVO));
     },
     rattle: () => tween(1300, (t) => { shake = 1 - t; }),

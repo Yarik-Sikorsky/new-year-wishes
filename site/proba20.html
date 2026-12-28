@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8"><title>Проба на 20 котиків</title>
+<button id="b1">Прибрати одного</button> <button id="b2">Двоє сідають разом</button> <button id="b3">Порахувати результат</button><pre id="log"></pre>
+<script type="module">
+import { firebaseConfig as cfg } from "./js/config.js";
+import { randomCat, toCode } from "./js/cats.js";
+import { honestCards } from "./js/fair.js";
+import { distribute } from "./js/distribute.js";
+const S = "https://www.gstatic.com/firebasejs/13.5.1", [{ initializeApp }, auth, fs] = await Promise.all(["app", "auth", "firestore"].map((x) => import(`${S}/firebase-${x}.js`)));
+const log = (...a) => { document.getElementById("log").textContent += a.join(" ") + "\n"; };
+const N = ["Оля","Тарас","Софія","Денис","Іра","Макс","Богдан","Настя","Юрко","Леся","Остап","Катя","Роман","Віка","Андрій","Соломія","Назар","Олександра","Влад","Зайвий А","Зайвий Б"];
+const bots = [];
+async function bot(i) { const app = initializeApp(cfg, "b" + i), a = auth.initializeAuth(app, { persistence: auth.inMemoryPersistence }), me = (await auth.signInAnonymously(a)).user.uid; return (bots[i] = { me, name: N[i], db: fs.getFirestore(app) }); }
+const drawAt = Date.now() + 60000 * (+new URLSearchParams(location.search).get("min") || 8);
+const sit = (b) => fs.setDoc(fs.doc(b.db, "rooms", id, "participants", b.me), { name: b.name, cat: toCode(randomCat()) });
+const write = (b, n, text) => fs.setDoc(fs.doc(b.db, "rooms", id, "cards", b.me + "_" + n), { text, signature: n ? b.name : null, authorId: b.me });
+let id;
+try {
+  const own = await bot(0), ref = fs.doc(fs.collection(own.db, "rooms")); id = ref.id;
+  await fs.setDoc(ref, { title: "Проба на 20 котиків", drawAt: fs.Timestamp.fromMillis(drawAt), ownerId: own.me });
+  await sit(own);
+  for (let i = 1; i < 19; i++) { await sit(await bot(i)); }
+  await Promise.all(bots.flatMap((b, i) => [0, 1].map((n) => write(b, n, `Побажання ${n + 1} від ${b.name}`))));
+  log("СТІЛ " + id); log("сидить 19, карток 38, шапка о " + new Date(drawAt).toLocaleTimeString("uk", { timeZone: "Europe/Kiev" }));
+} catch (e) { log("ПОМИЛКА " + e.code + " " + e.message); }
+const count = async () => (await fs.getDocsFromServer(fs.collection(bots[0].db, "rooms", id, "participants"))).size;
+b1.onclick = async () => { await fs.deleteDoc(fs.doc(bots[0].db, "rooms", id, "participants", bots[5].me)); log("прибрано Макса, лишилося", await count()); };
+b2.onclick = async () => { const two = [await bot(19), await bot(20)]; const r = await Promise.allSettled(two.map(sit)); log("двоє сіли разом:", r.map((x) => x.status).join(), "усього", await count()); };
+b3.onclick = async () => {
+  const rows = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() })), g = (n) => fs.getDocsFromServer(fs.collection(bots[1].db, "rooms", id, n)).then(rows);
+  const p = await g("participants"), c = await g("cards"), hands = distribute(p, honestCards(p, c), id);
+  log("людей", p.length, "карток", c.length, "роздано", hands.reduce((n, h) => n + h.cards.length, 0), "по", [...new Set(hands.map((h) => h.cards.length))].join("/"), "різних", new Set(hands.flatMap((h) => h.cards.map((x) => x.id ?? x.text))).size);
+  for (const h of hands) log(h.participant.name + ": " + h.cards.map((x) => x.text).join(" | "));
+};
+</script>

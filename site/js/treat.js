@@ -1,13 +1,17 @@
-// Котик-розробник на екрані результатів: визирає згори, з'їжджає на борді за оленями до банки, просить пригостити.
+// Котик-розробник на екрані результатів: визирає згори, дістається до банки (щоразу інакше, ways.js), просить пригостити.
 // Тут і рух, і малювання цієї сцени. Гра про неї знає лише mountTreat(). Котик власний, у конструкторі його немає.
 import { INK, drawCat, drawFace, drawPaw, on } from "./paint.js";
 import { fromCode, lookOf } from "./cats.js";
 import { WISHES } from "./gifts.js";
+import { makeWays } from "./ways.js";
 
 const JAR = "https://send.monobank.ua/jar/8hN4oJRtaH"; // банка власника гри
 const TEXT = "Я котик, який розробив гру «Котошапка». Якщо вона потішила тебе і твоїх друзів, можеш мене пригостити.";
 const LOOK = lookOf(fromCode("121500")), RED = "#b5352c", BOOT = "#7a5cff", BOOT_D = "#5638d6", SCARF = "#2fcf9a", BASE = 262, RAD = Math.PI / 180;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), soft = (t) => t * t * (3 - 2 * t), drop = (t) => t * t;
+const TURN = "hat-exit"; // який вихід був останнім, пам'ятає браузер
+let turn = 0;
+try { turn = Number(localStorage.getItem(TURN)) || 0; } catch { /* без сховища починаємо з оленів */ }
 let hinted = false, answered = false, glad = false; // до закриття сторінки: підказка один раз, після відповіді котик не кличе
 
 /* ---------- Малювання ---------- */
@@ -115,7 +119,7 @@ export function mountTreat(host, onWish, canWish) {
     lagv += ((-vx * 0.09 - lag) * 80 - lagv * 7) * dt; lag = clamp(lag + lagv * dt, -34, 34);
     if (pose === "hang") scarf = [];
     else {
-      const side = -facing, [ax, ay] = world(150 + side * 60, 204), seg = 17 * at.s, speed = Math.hypot(vx, vy);
+      const side = pose === "fly" ? 1 : -facing, [ax, ay] = world(150 + side * 60, 204), seg = 17 * at.s, speed = Math.hypot(vx, vy);
       if (!scarf.length) scarf = Array.from({ length: 10 }, (_, i) => ({ x: ax + side * i, y: ay + i * seg, ox: ax + side * i, oy: ay + i * seg }));
       for (let s = 0; s < 3; s++) {
         scarf[0].x = ax; scarf[0].y = ay; scarf.forEach((p, i) => { if (i) { p.ox -= side * 0.02; p.oy += Math.sin(t * 17 - i * 0.9) * speed * 0.00014 * i; } }); // тріпоче від швидкості
@@ -127,8 +131,9 @@ export function mountTreat(host, onWish, canWish) {
   }
   /** Шар під котиком: олені, сніг, рибки й сердечка. */
   function effects(dt) {
-    const busy = Boolean(team || snow.length || bits.length); if (!busy && !dirty) return; dirty = busy;
+    const busy = Boolean(team || snow.length || bits.length || ways.busy()); if (!busy && !dirty) return; dirty = busy;
     fx.setTransform(1, 0, 0, 1, 0, 0); fx.clearRect(0, 0, fxEl.width, fxEl.height); fx.setTransform(2 * k, 0, 0, 2 * k, 2 * k * E, 0);
+    ways.paint(fx, dt);
     if (team) for (const m of team.deer) if (m.s) { fx.save(); fx.translate(m.x, m.y); fx.rotate(m.a); fx.scale(m.s * (m.dir > 0 ? -1 : 1), m.s); drawDeer(fx, m.p, m.far); fx.restore(); }
     if (team?.rope) { const [hx, hy] = world(150 + dir * 122, 214); for (const m of team.deer) if (m.s) { const tx = m.x - m.dir * 44 * m.s, ty = m.y - 88 * m.s; for (const [w, c] of [[6.5, INK], [2.6, "#ffc93c"]]) { fx.strokeStyle = c; fx.lineWidth = w; fx.lineCap = "round"; fx.beginPath(); fx.moveTo(hx, hy); fx.quadraticCurveTo((hx + tx) / 2, Math.max(hy, ty) + 7, tx, ty); fx.stroke(); } } }
     const fall = (p, g, drag) => { p.life -= dt; p.vy += g * dt; const f = 1 - drag * dt; p.vx *= f; p.vy *= f; p.x += p.vx * dt; p.y += p.vy * dt; return p.life > 0; };
@@ -139,7 +144,7 @@ export function mountTreat(host, onWish, canWish) {
   function spray(px, py, n, side, power = 1) { if (!calm) for (let i = 0; i < n && snow.length < 300; i++) { const r = 1.2 + Math.random() ** 2 * 4.6, a = (12 + Math.random() * 58) * RAD, v = (90 + Math.random() * 300) * power; snow.push({ x: px + (Math.random() - 0.5) * 16, y: py, vx: side * Math.cos(a) * v, vy: -Math.sin(a) * v, r, drag: 3.4 - r * 0.4, life: 0.45 + Math.random() * 0.55 }); } }
   function boom(n) { if (!calm) for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 160 + Math.random() * 480; bits.push({ x: 195, y: ground - 190, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 260, a, w: Math.random() * 10 - 5, life: 1.5 + Math.random() * 1.2, shape: [HEART, FISH, SLIP][i % 3], color: ["#d8392f", "#5fb0c9", PAPER[i % 4]][i % 3] }); } }
   /** Кроки фізики, доки f не поверне true. Обіцянка дає false, якщо рух перервали. */
-  const sim = (f) => { const me = run; return new Promise((done) => { let was = performance.now(); requestAnimationFrame(function step(now) { if (me !== run) return done(false); const dt = clamp((now - was) / 1000, 0.001, 0.032); was = now; const end = f(dt); place(); end ? done(true) : requestAnimationFrame(step); }); }); };
+  const sim = (f) => { const me = run; return new Promise((done) => { let was = performance.now(), sum = 0; requestAnimationFrame(function step(now) { if (me !== run) return done(false); const dt = clamp((now - was) / 1000, 0.001, 0.032); was = now; sum += dt; const end = f(dt, sum); place(); end ? done(true) : requestAnimationFrame(step); }); }); };
   function move(to, ms, ease = (t) => t, arc = 0) {
     const me = run, from = { ...at }; if (calm) { Object.assign(at, to); place(); draw(); return Promise.resolve(true); }
     return new Promise((done) => { const t0 = performance.now(); (function step(now) { if (me !== run) return done(false); const t = clamp((now - t0) / ms, 0, 1), e = ease(t); for (const c in to) at[c] = from[c] + (to[c] - from[c]) * e; at.y -= Math.sin(t * Math.PI) * arc; place(); if (t < 1) requestAnimationFrame(step); else done(true); })(t0); });
@@ -200,6 +205,11 @@ export function mountTreat(host, onWish, canWish) {
     },
   };
   poses.wait = poses.sit;
+  const ways = makeWays({
+    at, sim, kick, spray, SIT, chain, body, scarfTail, scarfLoop, leg, arm, boot, tail,
+    set(o) { pose = o.pose ?? pose; }, lag: () => lag, ground: () => ground,
+  }, ride);
+  Object.assign(poses, ways.poses);
   function draw(now = 800) {
     const t = now / 1000, goal = mood === "beg" ? 1 : 0; sweet = calm ? goal : sweet + (goal - sweet) * 0.09;
     if (!calm) { const dt = clamp((now - clock) / 1000, 0.001, 0.034); clock = now; physics(dt, t); peek += ((pose !== "hang" || calling ? 0 : -10 + Math.sin(t * 1.3) * 3) - peek) * 0.09; place(); }
@@ -208,7 +218,7 @@ export function mountTreat(host, onWish, canWish) {
   let tick = 0; const loop = (now) => { if (!alive) return; frame = requestAnimationFrame(loop); if (pose !== "hang" || snow.length || bits.length || ++tick % 2 === 0) draw(now); }; // поки лише визирає, малюємо вдвічі рідше
 
   /* ---------- Сцена ---------- */
-  const tidy = () => { team = null; tow = false; lean = 0; ask.classList.remove("on"); hint(false); speak(""); calling = false; }, pace = (to, v) => (Math.hypot(to.x - at.x, to.y - at.y) / v) * 1000;
+  const tidy = () => { team = null; tow = false; lean = 0; ways.clear(); ask.classList.remove("on"); hint(false); speak(""); calling = false; }, pace = (to, v) => (Math.hypot(to.x - at.x, to.y - at.y) / v) * 1000;
   /** Олені спускаються згори й тягнуть котика на борді. Біля банки він відпускає повід і гальмує, вони біжать далі. */
   async function ride() {
     const G = ground / 613, end = SIT(), c = curve([[372, -130, 0.36], [262, 74 * G, 0.39], [84, 196 * G, 0.45], [150, 318 * G, 0.53], [318, 446 * G, 0.62], [end.x, end.y, end.s], [-230 - E, end.y, end.s]], 600), stopAt = c.marks[5];
@@ -226,13 +236,14 @@ export function mountTreat(host, onWish, canWish) {
   }
   async function open() {
     if (isOpen()) return; stop(); const from = pose; tidy(); feel("calm");
-    fill(el("p", "t-text", TEXT), link("Пригостити котика", treat), el("p", "t-small", "Відкриється банка monobank. Це подяка автору гри, не благодійний збір.")); root.classList.add("open"); jar.classList.remove("full"); board = true;
+    fill(el("p", "t-text", TEXT), link("Пригостити котика", treat), el("p", "t-small", "Відкриється банка monobank. Це подяка автору гри, не благодійний збір.")); root.classList.add("open"); jar.classList.remove("full"); const way = turn % ways.count;
+    if (from === "hang") { board = way === 0; turn = (way + 1) % ways.count; try { localStorage.setItem(TURN, turn); } catch { /* не страшно */ } }
     if (from !== "hang") { feel("joy"); pose = "walk"; dir = SIT().x < at.x ? -1 : 1; at.r = 0; if (!await move(SIT(), 1000, soft)) return; } // передумали: прямо до банки
-    else { if (!await move({ y: -270 }, 260, drop)) return; at.r = 0; if (calm) Object.assign(at, SIT()); else if (!await ride()) return; }
+    else { if (!await move({ y: -270 }, 260, drop)) return; at.r = 0; if (calm) Object.assign(at, SIT()); else if (!await ways.run(way)) return; }
     pose = "sit"; feel("beg"); place(); jar.classList.add("hit"); later(() => jar.classList.remove("hit"), 350);
   }
   async function close() {
-    stop(); const arrived = ["sit", "wait", "hug", "walk"].includes(pose); root.classList.remove("open"); cat.focus({ preventScroll: true }); tidy(); answered = true; feel(glad ? "joy" : "cry"); board = !glad; pose = "walk"; dir = 1; at.r = 0;
+    stop(); const arrived = ["sit", "wait", "hug", "walk"].includes(pose); root.classList.remove("open"); cat.focus({ preventScroll: true }); tidy(); answered = true; feel(glad ? "joy" : "cry"); board &&= !glad; pose = "walk"; dir = 1; at.r = 0;
     if (arrived && at.y > HALF().y + 60) {
       if (!await move(HALF(), pace(HALF(), glad ? 190 : 105))) return; // помаленьку бреде назад
       if (!glad) { pose = "wait"; feel("beg"); ask.classList.add("on"); const me = run; await pause(10000); if (me !== run) return; } // озирнувся: рішення за людиною

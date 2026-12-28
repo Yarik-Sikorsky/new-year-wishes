@@ -6,7 +6,7 @@ import { fromCode, hash, lookOf, pickCats, randomCat, toCode } from "./cats.js";
 import { createMaker } from "./maker.js";
 import { createTables } from "./tables.js";
 import { buddy, createScene, peek, portrait, thinker, thought, trio, visit as touchMe } from "./scene.js";
-import { mute, wake } from "./sound.js";
+import { mute, preload, wake } from "./sound.js";
 import { WISHES, keepGift, myGift } from "./gifts.js";
 import { giftCat, mountTreat } from "./treat.js";
 import { createShare } from "./share.js";
@@ -474,5 +474,7 @@ try {
   try { if (!store.demo) storage = localStorage; } catch { /* браузер заборонив сховище */ }
   tables = createTables(storage);
   addEventListener("hashchange", () => route().catch(crash));
+  addEventListener("pointerup", wake); // iPhone дозволяє звук лише після дотику
+  preload();
   await route();
 } catch (e) { crash(e); }

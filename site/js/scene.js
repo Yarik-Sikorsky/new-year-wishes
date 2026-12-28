@@ -1,7 +1,7 @@
 // Жива сцена: хто де сидить, куди дивиться, як летить листочок. Не знає правил гри і не чіпає базу.
-import { on, ALARM, ARM_TOP, ARM_WIDTH, ARMS, CAT, SCALE, catSide, drawAlarm, drawArm, drawBursts, drawCat, drawClap, drawFace, drawFireworks, drawFluff, drawGarland, drawHeart, drawHat, drawHatTop, drawHug, drawLongArm, drawPaw, drawSlip, drawTable, drawTree, drawWindow, garland, glow, nameLift, pawAt, sparkle, tableEdge, treeAt, windowsAt } from "./paint.js";
+import { on, ALARM, ARM_TOP, ARM_WIDTH, ARMS, CAT, SCALE, catSide, drawAlarm, drawArm, drawBursts, drawCat, drawClap, drawFace, drawFireworks, drawFluff, drawGarland, drawHeart, drawHat, drawHatTop, drawHug, drawLongArm, drawPaw, drawRadio, drawSlip, drawTable, drawTree, drawWindow, garland, glow, nameLift, pawAt, radioAt, sparkle, tableEdge, treeAt, windowsAt } from "./paint.js";
 import { hash } from "./cats.js";
-import { applause, hiss, meow, purrPitch, startPurr, stopPurr } from "./sound.js";
+import { alarmSound, applause, hiss, meow, purrPitch, quietScene, radioOn, startPurr, stopPurr, stopRadio, toggleRadio } from "./sound.js";
 
 const H = 844; // висота сцени в умовних одиницях, ширина залежить від екрана
 const HAT = 544;
@@ -273,10 +273,12 @@ export function createScene(canvas) {
     say(s, tired ? ENOUGH : any(HELLO)); meow(s.look.voice, tired);
     tween(380, (t) => { s.hop = Math.sin(Math.PI * t) * (tired ? 4 : 13); });
   }
-  canvas.addEventListener("pointerdown", (e) => { const p = place(e), s = catAt(p); if (!s) return; hint = null; if (s !== star) onTouch(s.id); hand = { cat: s, y: p[1], sum: 0, moved: false, id: e.pointerId }; canvas.setPointerCapture?.(e.pointerId); });
+  /** Чи палець на приймачі: зона трохи більша за малюнок, щоб легко влучити. */
+  const onRadio = ([x, y]) => { const [a, b] = radioAt(W); return !star && (stage === "table" || stage === "show") && Math.abs(x - a) < 42 && y > b - 46 && y < b + 32; };
+  canvas.addEventListener("pointerdown", (e) => { const p = place(e); if (onRadio(p)) return toggleRadio(); const s = catAt(p); if (!s) return; hint = null; if (s !== star) onTouch(s.id); hand = { cat: s, y: p[1], sum: 0, moved: false, id: e.pointerId }; canvas.setPointerCapture?.(e.pointerId); });
   canvas.addEventListener("pointermove", (e) => {
     const p = place(e);
-    if (!hand || hand.id !== e.pointerId) { if (e.pointerType === "mouse") canvas.style.cursor = catAt(p) ? "grab" : ""; return; }
+    if (!hand || hand.id !== e.pointerId) { if (e.pointerType === "mouse") canvas.style.cursor = onRadio(p) ? "pointer" : catAt(p) ? "grab" : ""; return; }
     const dy = p[1] - hand.y; hand.y = p[1];
     hand.sum = Math.sign(dy) === -Math.sign(hand.sum) ? dy : hand.sum + dy; // змінили напрямок: рахуємо спочатку
     if (Math.abs(hand.sum) > 14) { const s = hand.cat; hand.moved = true; if (s) stroke(s, hand.sum > 0); hand.sum = 0; }
@@ -292,7 +294,7 @@ export function createScene(canvas) {
     if (e < 0.8) s.pet = { mood: "purr", until: now + 260 };
     view.save(); view.globalAlpha = alpha; on(view, null, () => drawReach(view, hint.look, s.x + 14 * s.s, y, -0.32, s.s * 1.15)); view.restore();
   }
-  let last = 0, raids = true, clap = 0; // clap: коли почали плескати
+  let last = 0, raids = true, clap = 0, heard = 0; // clap: коли почали плескати, heard: яку частину тривоги вже чути
   function frame(now) {
     requestAnimationFrame(frame);
     if (now - last < 30 || document.hidden) return; // близько 30 кадрів: плавно й не гріє телефон
@@ -314,6 +316,8 @@ export function createScene(canvas) {
     else if (!alarm && now > nextAlarm && !hand && !hint) { alarm = now; alarmSide = Math.random() < 0.5 ? -1 : 1; }
     let at0 = alarm ? (now - alarm) / 1000 : -1;
     if (at0 > ALARM.end) { alarm = 0; at0 = -1; nextAlarm = now + 32000 + Math.random() * 22000; }
+    const part = at0 < 0 ? 0 : at0 < ALARM.hit ? 1 : 2; // 1: тривога, 2: збили
+    if (part !== heard) { heard = part; part ? alarmSound(part === 1 ? "alarm" : "puff") : quietScene(); }
     const smooth = (a, b) => { const t = Math.min(1, Math.max(0, (at0 - a) / (b - a))); return t * t * (3 - 2 * t); };
     // Хто пішов до вашого котика: поки його немає, за столом порожнє місце
     for (const s of seats) { const t = s.trip ? (now - s.trip) / TRIP : 1; if (t >= 1) s.trip = null; s.away = t < 1 ? awayAt(t) : 0; }
@@ -351,6 +355,7 @@ export function createScene(canvas) {
     for (const s of [...seats].sort((a, b) => b.row - a.row)) if (s.away < 0.1) label(s.dir && hug ? { ...s, x: s.x + s.dir * hug * s.near * 1.6 } : s);
     view.drawImage(table, 0, 0, W, H);
     on(view, null, () => { for (const s of seats) if (s.row === 0) for (const q of [-1, 1]) if (!(hug > 0.25 && s.dir === q) && s.away < 0.1 && bravo < 0.05) drawPaw(s.look, ...pawAt(W, s, q), s.s); });
+    { const [a, b] = radioAt(W); on(view, null, () => drawRadio(a, b, radioOn(), calm ? 0.4 : sec, 0.92)); }
     // Опівночі світло гасне, як у першому варіанті: лишаються шапка, гірлянда й салют
     dark += ((stage === "night" ? 0.74 : last60 !== null && last60 <= 10 ? 0.3 : 0) - dark) * 0.14;
     if (dark > 0.01) { view.fillStyle = `rgba(20,12,52,${dark})`; view.fillRect(0, 0, W, H); }
@@ -383,7 +388,7 @@ export function createScene(canvas) {
   return {
     setPeople, setCount: (n) => setCount(n),
     /** Який екран малюємо: home, make, table, night, show чи empty. low: панель невисока, тож лапи можна опустити. */
-    stage(name, low = true) { if (name !== stage) { hint = null; for (const s of seats) { s.trip = null; s.away = 0; } alarm = 0; nextAlarm = performance.now() + 9000; } stage = name; if (name !== "make") star = null; const y = low ? 300 : 235; if (y !== PAWS) { PAWS = y; welcome = null; } },
+    stage(name, low = true) { if (name !== stage) { if (!["table", "show", "night", "make"].includes(name)) stopRadio(); if (heard) { heard = 0; quietScene(); } hint = null; for (const s of seats) { s.trip = null; s.away = 0; } alarm = 0; nextAlarm = performance.now() + 9000; } stage = name; if (name !== "make") star = null; const y = low ? 300 : 235; if (y !== PAWS) { PAWS = y; welcome = null; } },
     /** Показує великого котика, якого зараз збирають. */
     make(look, { edge, head, place }) {
       const was = star, changed = was && JSON.stringify(was.look) !== JSON.stringify(look);

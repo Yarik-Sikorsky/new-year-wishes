@@ -208,13 +208,37 @@ export function glow({ x, y, col }, power) {
 export const tableEdge = (W) => { const rx = Math.max(400, W * 0.72); return (x) => 830 - 330 * Math.sqrt(Math.max(0, 1 - ((x - W / 2) / rx) ** 2)); };
 function drawMug(x, y, c) { at(x, y, 0, () => { shade(4, 48, 56, 12); const h = "M42,-22 q34,-6 32,22 q-2,28 -34,24"; P(h, null, 23); P(h, null, 9, c); P("M-41,-40 L-38,34 Q0,56 38,34 L41,-40Z", c, 7.5); E(0, -40, 41, 12, c, 7); E(0, -38, 30, 7, "#4c3227"); }, SCALE); }
 function drawOrange(x, y) { at(x, y, 0, () => { shade(0, 32, 42, 10); E(0, 0, 40, 33, "#e88a2a", 7.5); P("M0,-30 Q6,-52 36,-52 Q32,-28 0,-30Z", "#4f8a3f", 6); }, SCALE); }
+/** Радіоприймач. on: грає; sec: час для стрибків і ноток. Одиниці великі, як у чашки. */
+export function drawRadio(x, y, on, sec, size = 1) {
+  const hop = on ? Math.abs(Math.sin(sec * 5.2)) * 5 : 0, lean = on ? Math.sin(sec * 5.2) * 0.025 : 0;
+  at(x, y, 0, () => {
+    shade(4, 62, 92, 12);
+    at(0, -hop, lean, () => {
+      P("M52,-56 L98,-128", null, 7); E(99, -130, 7, 7, "#ffc93c", 5);
+      P("M-44,-54 Q-44,-86 -14,-86 H14 Q44,-86 44,-54", null, 17); P("M-44,-54 Q-44,-86 -14,-86 H14 Q44,-86 44,-54", null, 6, "#eeeae2");
+      P("M-74,-56 H74 Q92,-56 92,-38 V38 Q92,56 74,56 H-74 Q-92,56 -92,38 V-38 Q-92,-56 -74,-56Z", "#ff6b57", 8);
+      P("M-92,30 V38 Q-92,56 -74,56 H74 Q92,56 92,38 V30 Q92,42 74,42 H-74 Q-92,42 -92,30Z", "#d9503f");
+      E(-42, 2, 37, 37, "#eeeae2", 7); E(-42, 2, 25 + hop * 0.6, 25 + hop * 0.6, "#4a464c", 0); E(-42, 2, 9, 9, "#eeeae2");
+      P("M8,-36 H72 Q78,-36 78,-30 V-8 Q78,-2 72,-2 H8 Q2,-2 2,-8 V-30 Q2,-36 8,-36Z", on ? "#ffe9a0" : "#8d877c", 6);
+      const n = on ? 40 + Math.sin(sec * 0.7) * 22 : 18; g.save(); g.translate(n, 0); P("M0,-33 V-5", null, 5, on ? "#d8392f" : "#4a464c"); g.restore();
+      E(20, 26, 13, 13, on ? "#2fcf9a" : "#eeeae2", 6); E(60, 26, 13, 13, "#eeeae2", 6); P("M20,26 L26,17 M60,26 L52,19", null, 5);
+    });
+    if (on) for (let i = 0; i < 3; i++) {
+      const p = (sec * 0.42 + i / 3) % 1, a = Math.min(1, p * 6, (1 - p) * 2.4); g.globalAlpha = a;
+      at(-30 + i * 34 + Math.sin(p * 7 + i * 2) * 14, -96 - p * 118, Math.sin(p * 6 + i) * 0.25, () => { P("M9,8 V-32 L30,-39 V-28 L9,-21", INK, 6); E(0, 9, 11, 8.5, INK); });
+      g.globalAlpha = 1;
+    }
+  }, SCALE * size);
+}
+/** Де стоїть приймач. */
+export const radioAt = (W) => [W / 2 - 116, 549];
 /** Де на краю столу лежить лапка кота: k ліва чи права. */
 export const pawAt = (W, c, k) => { const x = c.x + k * 52 * c.s + (W / 2 - c.x) * 0.06; return [x, tableEdge(W)(x) + 2]; };
 export function drawTable(W, H) {
   const rx = Math.max(400, W * 0.72), top = `M${W / 2 - rx},830 A${rx},330 0 0 1 ${W / 2 + rx},830 V${H + 20} H${W / 2 - rx}Z`;
   P(top, "#ffc93c");
   P(top, null, 2.9);
-  const m = W / 2; drawMug(m - 107, 553, "#227f7e"); drawMug(m + 109, 553, "#eeeae2"); drawOrange(m - 75, 585); drawOrange(m + 84, 584);
+  const m = W / 2; drawMug(m + 109, 553, "#eeeae2"); drawOrange(m - 75, 585); drawOrange(m + 84, 584);
   if (W > 700) { drawMug(m - 290, 610, "#cb4a3b"); drawOrange(m + 280, 612); drawOrange(m + 306, 622); }
 }
 /** Листочок паперу. */

@@ -31,7 +31,7 @@ try {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${n}: ширше за екран`);
       await page.screenshot({ path: `shots/${n}-${width}.png`, fullPage: true });
     };
-    const slide = (n) => page.waitForFunction((t) => document.getElementById("title").textContent === t && !document.getElementById("note").hidden, { timeout: 15000 }, `${n} із 13`);
+    const slide = (n) => page.waitForFunction((t) => document.getElementById("clock").textContent === t && document.getElementById("title").textContent === "Котошапка" && !document.getElementById("note").hidden, { timeout: 15000 }, `${n} із 13`);
     const panelHas = (t) => page.waitForFunction((t) => document.getElementById("pbody").innerText.includes(t), { timeout: 5000 }, t);
     // Демо без ?start відкривається одразу за столом із друзями, також після оновлення сторінки
     await page.goto("http://localhost:8099/", { waitUntil: "domcontentloaded" });
@@ -102,6 +102,13 @@ try {
     const gifts = () => page.$$eval(".me .slips > :first-child.gift", (e) => e.map((x) => x.innerText)); assert.equal((await gifts()).length, 1); assert.ok((await gifts())[0].includes(secret) && (await gifts())[0].includes("Від котика, який створив цю гру")); await new Promise((r) => setTimeout(r, 2500)); await look("8f-gift");
     await page.$eval("#of-taras1", (e) => e.scrollIntoView()); await page.screenshot({ path: `shots/8g-gift-friend-${width}.png` });
     await tap(".t-cat"); await until(() => document.querySelector("#treat.open .t-jar.hit")); await tap(".t-card a.t-main"); await has("вже у списку"); assert.equal(await page.$("#treat .t-pick"), null); await tap(".t-card button.t-main");
+    // Поділитися: кнопка лише біля власних побажань, три картинки, вибір запам'ятовується
+    const own = await page.$$eval(".me .slip:not(.gift)", (e) => e.length); assert.ok(own > 0); assert.equal(await page.$$eval(".shr", (e) => e.length), own); assert.equal(await page.$$eval(".me .shr", (e) => e.length), own);
+    await page.evaluate(() => { window.sent = null; Object.defineProperty(navigator, "canShare", { value: () => true, configurable: true }); Object.defineProperty(navigator, "share", { value: async (d) => { window.sent = { name: d.files[0].name, size: d.files[0].size, text: d.text }; }, configurable: true }); });
+    const ready = (n) => page.waitForFunction((n) => document.querySelector(`.looks button:nth-child(${n})`)?.getAttribute("aria-pressed") === "true" && document.querySelector(".sheet > img").naturalWidth === 1080 && document.querySelectorAll(".looks img[src]").length === 3, { timeout: 15000 }, n);
+    await page.locator(".me .shr").click(); await ready(1); await look("5b-share"); await page.locator('button[aria-label="Картинка 3"]').click(); await ready(3); await new Promise((r) => setTimeout(r, 700)); await look("5c-share3"); await click("Надіслати"); await page.waitForFunction(() => window.sent);
+    const sent = await page.evaluate(() => window.sent); assert.equal(sent.name, "kotoshapka.png"); assert.ok(sent.size > 20000); assert.match(sent.text, /instagram\.com\/kotoshapka\.ua/); assert.ok(!sent.text.includes("#"), "посилання на стіл потрапило в текст"); assert.ok(!["Оля", "Тарас", "Іра", "Макс", "Софія", "Денис"].some((n) => sent.text.includes(n)));
+    assert.ok(await page.$eval(".sheet > img", (e) => Math.abs(e.clientWidth / e.clientHeight - 0.8) < 0.02), "картинка сплющена"); await page.locator("#share .duo button").click(); assert.equal(await page.$eval("#share", (e) => e.hidden), true); await page.locator(".me .shr").click(); await ready(3); await page.keyboard.press("Escape"); assert.equal(await page.$eval("#share", (e) => e.hidden), true); assert.equal(await page.$eval("#panel", (e) => e.hidden), false, "Escape сховав і результати");
     await click("Подивитися ще раз"); await slide(1); assert.equal(await page.$("#treat"), null, "котик лишився поверх показу"); await click("Усі результати"); await has("Кому що дісталося"); assert.equal((await gifts()).length, 1); assert.equal(await page.$$eval(".gift", (e) => e.length), 2); await click("Подивитися ще раз"); await slide(1);
     // Мої столи: назва вгорі повертає до списку, новий стіл питає назву, з нового стола можна повернутися
     await page.locator("#title").click(); await has("Мої столи"); await has("Шапку відкрито, є результати");

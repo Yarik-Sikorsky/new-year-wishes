@@ -241,7 +241,7 @@ function showRoom(room) {
     return h("label", {}, h("span", { textContent: title }), box);
   }));
   const invite = () => button("Запросити друзів", async () => {
-    const url = location.origin + location.pathname + location.hash;
+    const url = location.origin + location.pathname + (new URLSearchParams(location.search).has("demo") ? "?demo" : "") + location.hash;
     const text = `Запрошую тебе за наш новорічний стіл «${room.title}»! Збери свого котика й кинь побажання в котошапку. ${when(room.drawAt)} дізнаємося, кому що дісталося. Встановлювати нічого не треба:`;
     // На телефоні відкриваємо звичне меню «Поділитися», на комп'ютері копіюємо.
     if (navigator.share && matchMedia("(pointer: coarse)").matches) {
@@ -436,7 +436,10 @@ const crash = (e) => {
   note(h("div", { className: "stack" }, h("h2", { textContent: "Не вдалося відкрити" }), h("p", { textContent: "Перевірте інтернет і оновіть сторінку." }), button("Оновити", () => location.reload(), "main")));
 };
 try {
-  const { createStore } = await import(firebaseConfig ? "./store-firebase.js" : "./store-demo.js");
+  // Адреса з ?demo: тестова гра з вигаданими друзями, справжньої бази не торкається
+  const demo = !firebaseConfig || new URLSearchParams(location.search).has("demo");
+  if (demo) document.title = "Котошапка: тестова гра";
+  const { createStore } = await import(demo ? "./store-demo.js" : "./store-firebase.js");
   store = await createStore(firebaseConfig);
   me = await store.init();
   try { if (!store.demo) storage = localStorage; } catch { /* браузер заборонив сховище */ }

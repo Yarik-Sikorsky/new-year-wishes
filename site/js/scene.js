@@ -416,7 +416,7 @@ export function createScene(canvas) {
     applaud() {
       const here = seats.filter((s) => !s.trip);
       if (!here.length || stage !== "table" || last60 !== null || alarm) return;
-      hint = null; clap = performance.now(); nextAlarm = Math.max(nextAlarm, clap + CLAP + 3000); applause(here.length);
+      hint = null; clap = performance.now(); nextAlarm = Math.max(nextAlarm, clap + CLAP + 3000); applause();
       say(any(here.filter((s) => s.row === 0)) ?? here[0], any(BRAVO));
     },
     rattle: () => tween(1300, (t) => { shake = 1 - t; }),

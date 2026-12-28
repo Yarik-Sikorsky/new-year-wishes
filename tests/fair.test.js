@@ -10,6 +10,11 @@ test("сторінка заздалегідь вантажить ту саму �
   const v = (f) => readFileSync(f, "utf8").match(/firebasejs\/([\d.]+)/)[1];
   assert.equal(v("site/index.html"), v("site/js/store-firebase.js"));
 });
+test("опис програми для телефона: значки на місці й того розміру, що обіцяно", () => {
+  const app = JSON.parse(readFileSync("site/manifest.webmanifest", "utf8"));
+  assert.ok(app.icons.some((i) => i.purpose === "maskable"));
+  for (const { src, sizes } of app.icons) { const png = readFileSync("site/" + src); assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, sizes, src); }
+});
 test("підпис завжди справжній, а без підпису лишається таємницею", () => {
   assert.deepEqual(honestCards(people, [card("1", "b", "Оля"), card("2", "a", null)]).map((c) => c.signature), ["Тарас", null]);
 });

@@ -23,6 +23,8 @@ try {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.setViewport({ width, height: 800 });
+    // Старий iPhone (iOS 15): без roundRect гра має малювати те саме й без помилок
+    if (width < 600) await page.evaluateOnNewDocument(() => { delete CanvasRenderingContext2D.prototype.roundRect; });
     const click = (t) => page.locator(`::-p-xpath(//button[contains(., "${t}") and not(@hidden)])`).click();
     const has = (t) => page.waitForFunction((t) => document.body.innerText.includes(t), { timeout: 5000 }, t);
     const look = async (n) => {

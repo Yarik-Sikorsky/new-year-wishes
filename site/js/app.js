@@ -455,9 +455,9 @@ function showBoard(room, hands, steps) {
   const add = (id, n) => {
     const place = document.getElementById("of-" + id);
     if (gifts.has(id) || !WISHES[n] || !place) return;
-    gifts.set(id, n);
+    gifts.set(id, n); place.classList.add("gifted");
     if (!place.querySelector(".slips")) { place.querySelector("p")?.remove(); place.append(h("div", { className: "slips" })); }
-    place.querySelector(".slips").prepend(h("article", { className: "slip gift" }, giftCat(), h("b", { textContent: "Особливе побажання" }), h("p", { textContent: WISHES[n] }), h("small", { textContent: "Від котика, який створив цю гру" })));
+    place.querySelector(".slips").prepend(h("article", { className: "slip gift" }, h("div", { className: "thanks", textContent: "Дякую за донат!" }), giftCat(), h("b", { textContent: "Особливе побажання" }), h("p", { textContent: WISHES[n] }), h("small", { textContent: "Від котика, який створив цю гру" })));
   };
   const share = (n) => store.saveGift(room.id, n).catch((e) => console.warn("Побажання лишилося тільки в цьому браузері", e));
   const kept = myGift(storage, room.id);

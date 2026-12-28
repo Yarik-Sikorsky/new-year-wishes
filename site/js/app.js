@@ -7,7 +7,7 @@ import { createMaker } from "./maker.js";
 import { createTables } from "./tables.js";
 import { buddy, createScene, peek, portrait, thinker, thought, trio, visit as touchMe } from "./scene.js";
 import { holdWand } from "./sparkler.js";
-import { SONGS, friendSong, mute, preload, wake } from "./sound.js";
+import { SONGS, friendSong, mute, preload, rememberSong, wake } from "./sound.js";
 import { WISHES, keepGift, myGift } from "./gifts.js";
 import { giftCat, mountTreat } from "./treat.js";
 import { createShare } from "./share.js";
@@ -305,8 +305,9 @@ function showRoom(room) {
     if (kind && people.some((p) => p.id === id)) store.touch(room.id, id, kind).catch(() => {}); // дотик не вартий повідомлення про помилку
   });
   // Приймач спільний: ви перемкнули мелодію, і друзі це побачать. Надсилаємо лише ту, на якій зупинилися
-  let songTimer;
-  scene.onSong((n) => { clearTimeout(songTimer); if (n !== null && mine()) songTimer = setTimeout(() => store.saveSong(room.id, n).catch(() => {}), 1500); });
+  let songTimer, wanted = null, late; // wanted: мелодія друга, яку його котик ще не ввімкнув
+  const tune = (t) => { if (wanted === t) { wanted = null; friendSong(t.song); } };
+  scene.onSong((n) => { clearTimeout(songTimer); wanted = null; if (n !== null && mine()) songTimer = setTimeout(() => store.saveSong(room.id, n).catch(() => {}), 1500); });
   // Друг торкнувся вашого котика. Поки ви не за столом, збираємо імена й показуємо їх разом, коли повернетеся
   let missed = [], line = [], busy = null, since = store.now();
   const short = (name) => (name.length > 12 ? name.slice(0, 11) + "…" : name);
@@ -314,17 +315,18 @@ function showRoom(room) {
   const showTouch = (...args) => { touchMe(guest, cats.get(me), ...args); busy = setTimeout(nextTouch, 5600); };
   function nextTouch() {
     clearTimeout(busy); busy = null;
-    if (away()) { missed.push(...line); line = []; return; }
+    if (away()) { missed.push(...line.filter((t) => t.kind !== "radio")); line = []; if (wanted) tune(wanted); return; }
     if (!mine() || room.drawAt - store.now() < 68000) return; // в останню хвилину всі сидять на місцях
     const pets = missed.filter((t) => t.kind === "pet"), names = [...new Set((pets.length ? pets : missed).map((t) => t.from))].map((id) => people.find((p) => p.id === id)).filter(Boolean).map((p) => short(p.name));
     missed = [];
     if (names.length) return showTouch(null, pets.length ? "pet" : "poke", `Вас ${pets.length ? "гладили" : "штурхали"}: ${names.length > 2 ? `${names[0]} і ще ${names.length - 1}` : names.join(", ")}`);
     const t = line[0], p = t && people.find((x) => x.id === t.from);
     if (!p) return t && (line.shift(), nextTouch());
-    const born = scene.leaveSeat(p.id, t.kind === "radio");
+    const radio = t.kind === "radio", born = scene.leaveSeat(p.id, radio && { text: `${short(p.name)} вмикає ${SONGS[t.song][1]}`, turn: () => tune(t) });
     if (!born) return (busy = setTimeout(nextTouch, 700)); // друга саме гладять або всі обіймаються: він прийде трохи згодом
     line.shift();
-    showTouch(cats.get(p.id), t.kind, `${short(p.name)} ${t.kind === "radio" ? `вмикає ${SONGS[t.song][1]}` : t.kind === "pet" ? "гладить вас" : "штурхає вас"}`, born);
+    if (radio) return (busy = setTimeout(nextTouch, 5600)); // він іде не до вас, а до приймача: усе малює сцена
+    showTouch(cats.get(p.id), t.kind, `${short(p.name)} ${t.kind === "pet" ? "гладить вас" : "штурхає вас"}`, born);
   }
   const back = () => { if (!document.hidden) since = store.now(); };
   const gather = setInterval(() => { if (!busy && (missed.length || line.length)) nextTouch(); }, 1200);
@@ -339,12 +341,14 @@ function showRoom(room) {
   });
   const stopSongs = store.watchSong(room.id, (t) => {
     if (t.from === me || !SONGS[t.song]) return;
-    friendSong(t.song);
-    if (t.at < since || away()) return; // давнє перемикання не показуємо, лише запам'ятали мелодію
-    line = line.filter((x) => x.kind !== "radio"); if (line.length < 3) line.push({ ...t, kind: "radio" });
+    wanted = t = { ...t, kind: "radio" };
+    if (t.at < since) { wanted = null; return rememberSong(t.song); } // перемкнули ще до вас
+    if (away()) return tune(t); // ви на іншому екрані: котика не видно, але музика вмикається
+    clearTimeout(late); late = setTimeout(tune, 15000, t); // котик не зміг підійти: мелодія однаково зміниться
+    line = line.filter((x) => x.kind !== "radio"); if (line.length < 3) line.push(t);
     if (!busy) nextTouch();
   });
-  cleanup.push(() => { clearTimeout(songTimer); stopSongs(); scene.onSong(() => {}); });
+  cleanup.push(() => { clearTimeout(songTimer); clearTimeout(late); wanted = null; stopSongs(); scene.onSong(() => {}); });
   cleanup.push(() => { clearTimeout(hints[0]); clearInterval(hints[1]); clearInterval(gather); clearTimeout(busy); stopTouches(); scene.onTouch(() => {}); document.removeEventListener("visibilitychange", back); });
   $("alone").replaceChildren(h("p", { textContent: "За столом поки тільки ви" }), invite());
   edit(null);

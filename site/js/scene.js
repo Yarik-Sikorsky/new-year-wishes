@@ -107,6 +107,7 @@ function drawReach(g, look, x, y, a, s, length = 330) {
 export const TRIP = 5200;
 const ramp = (t, a, b) => ease(Math.min(1, Math.max(0, (t - a) / (b - a))));
 const awayAt = (t) => ramp(t, 0, 0.14) * (1 - ramp(t, 0.88, 1)); // 1: за столом його вже немає
+const pressAt = (t) => (t > 0.36 && t < 0.52 ? Math.max(0, Math.sin((t - 0.36) * (Math.PI / 0.04))) : 0); // лапка двічі тисне на ручку приймача
 const hereAt = (t) => ramp(t, 0.15, 0.27) * (1 - ramp(t, 0.79, 0.87)); // 1: він поруч із вами
 /** Ваш котик, друг поруч і підпис. friend null: лише підпис про тих, хто приходив без вас. born: той самий початок, що й у сцени. */
 export function visit(canvas, look, friend, kind, text, born = performance.now()) {
@@ -115,20 +116,19 @@ export function visit(canvas, look, friend, kind, text, born = performance.now()
   const cx = w - 72, edge = h - 11, s = 0.3, fx = cx - 88; // edge: край стікера, fx: місце друга
   const step = (now) => {
     if (canvas.turn !== turn) return;
-    const t = (now - born) / life, sec = (now - born) / 1000, song = kind === "radio", beat = song && !calm ? Math.sin(sec * 5.2) * hereAt(t) : 0; // з приймачем обоє гойдаються в такт
+    const t = (now - born) / life, sec = (now - born) / 1000;
     if (t >= 1 || !canvas.isConnected) { canvas.style.visibility = "hidden"; own.style.opacity = ""; return; }
     requestAnimationFrame(step);
-    const here = friend ? hereAt(t) : 0, arm = friend && !song ? ramp(t, 0.26, 0.34) * (1 - ramp(t, 0.73, 0.79)) : 0, felt = arm > 0.9, shown = friend ? here : Math.min(1, t * 8, (1 - t) * 8);
+    const here = friend ? hereAt(t) : 0, arm = friend ? ramp(t, 0.26, 0.34) * (1 - ramp(t, 0.73, 0.79)) : 0, felt = arm > 0.9, shown = friend ? here : Math.min(1, t * 8, (1 - t) * 8);
     g.setTransform(q, 0, 0, q, 0, 0); g.clearRect(0, 0, w, h);
     const cy = h - 49 - 22 * ramp(t, 0, 0.12) * (1 - ramp(t, 0.9, 1)), fy = h + 81 - 152 * here; // ваш трохи підводиться, друг виринає з-за стікера
     const poke = kind === "poke" ? Math.max(0, Math.sin(sec * 7)) ** 3 : 0, m = calm ? 0 : Math.sin(sec * 4.2);
-    const mood = song ? (hereAt(t) > 0.9 ? "purr" : null) : !friend ? (kind === "pet" ? "love" : "meow") : felt ? (kind === "pet" ? "purr" : "meow") : null;
+    const mood = !friend ? (kind === "pet" ? "love" : "meow") : felt ? (kind === "pet" ? "purr" : "meow") : null;
     on(g, 3, () => {
       g.save(); g.beginPath(); g.rect(0, -400, w, edge + 400); g.clip();
-      if (here > 0) { g.save(); g.translate(fx + 8 * arm, fy); g.rotate(0.06 * arm + 0.05 * beat); g.scale(s, s); drawCat(friend); drawFace(friend, { mood: song ? (here > 0.9 ? "laugh" : null) : felt ? (kind === "pet" ? "love" : "wink") : null, look: [0.9, 0.1] }); g.restore(); }
-      g.save(); g.translate(cx + (felt && !calm ? (kind === "pet" ? Math.sin(sec * 60) * 0.7 : poke * 6) : 0), cy); g.rotate((kind === "pet" ? -0.05 * arm : 0) - 0.05 * beat); g.scale(s, s); drawCat(look);
+      if (here > 0) { g.save(); g.translate(fx + 8 * arm, fy); g.rotate(0.06 * arm); g.scale(s, s); drawCat(friend); drawFace(friend, { mood: felt ? (kind === "pet" ? "love" : "wink") : null, look: [0.9, 0.1] }); g.restore(); }
+      g.save(); g.translate(cx + (felt && !calm ? (kind === "pet" ? Math.sin(sec * 60) * 0.7 : poke * 6) : 0), cy); g.rotate(kind === "pet" ? -0.05 * arm : 0); g.scale(s, s); drawCat(look);
       drawFace(look, { mood, look: friend ? [-0.9, 0] : [-0.6, -0.8] }); g.restore();
-      if (song && here > 0) drawRadio(fx - 76, edge - 17 + 70 * (1 - here), true, calm ? 0.4 : sec, 0.8);
       if (arm > 0.02) {
         const from = [fx + 26, fy + 56], to = kind === "pet" ? [cx - 8 + m * 9, cy + 2 + Math.abs(m) * 4] : [cx - 34 + poke * 9, cy + 34];
         drawLongArm(friend, from, [from[0] + (to[0] - from[0]) * arm, from[1] + (to[1] - from[1]) * arm], kind === "pet" ? 26 * arm : -14, s);
@@ -154,7 +154,7 @@ export function visit(canvas, look, friend, kind, text, born = performance.now()
 export function createScene(canvas) {
   const view = canvas.getContext("2d");
   let W = 390, k = 1, room, front, pane, lights, table, hat, count = 0, seats = [], people = [], key = "", focus = null, shake = 0, dark = 0, last60 = null;
-  let hint = null, onTouch = () => {}, onSong = () => {}, borrowed = 0; // borrowed: коли друг узяв приймач зі столу, щоб показати вам
+  let hint = null, onTouch = () => {}, onSong = () => {}, tuner = null; // tuner: друг, який саме перемикає приймач
   let alarm = 0, nextAlarm = 0, alarmSide = 1; // тривога за вікном: коли почалася й коли наступна
   let low = 0, lit = 0, since = 0; // остання хвилина: наскільки присів повний стіл, коли запалили вогники, коли почалася секунда
   let turn = 0; // який листочок зараз показуємо
@@ -261,6 +261,20 @@ export function createScene(canvas) {
       view.beginPath(); view.moveTo(a + r, b); view.arcTo(a + 2 * half, b, a + 2 * half, y, r); view.arcTo(a + 2 * half, y, a, y, r); view.lineTo(w.x + 7, y); view.lineTo(w.x, y + 9); view.lineTo(w.x - 6, y); view.arcTo(a, y, a, b, r); view.arcTo(a, b, a + r, b, r); view.closePath();
       view.fillStyle = "#fffdf5"; view.strokeStyle = "#0f0e0f"; view.lineWidth = 2.6; view.lineJoin = "round"; view.stroke(); view.fill(); view.fillStyle = "#0f0e0f"; view.fillText(w.text, x, y - 11); view.restore();
     }
+  }
+  /** Друг біля приймача: виринає з-за стікера поруч, двічі тисне лапкою на ручку, і мелодія змінюється саме тоді. Потім трохи гойдається в такт і йде. */
+  function drawTuner(now, sec) {
+    if (!tuner) return;
+    const t = (now - tuner.born) / TRIP, here = hereAt(t), [a, b] = radioAt(W), s = 0.3, x = a + 70, y = b - 12 + 150 * (1 - here), arm = ramp(t, 0.28, 0.36) * (1 - ramp(t, 0.58, 0.66)), beat = tuner.done && !calm ? Math.sin(sec * 3.4) * here : 0;
+    if (!tuner.done && t > 0.44) { tuner.done = true; tuner.turn(); words.push({ id: "radio", text: tuner.text, x, y: b - 34, born: now, life: TRIP * 0.52 }); }
+    if (t >= 1) return void (tuner = null);
+    if (here <= 0) return;
+    on(view, null, () => {
+      view.save(); view.beginPath(); view.rect(0, 0, W, b + 130); view.clip(); // нижче стікера його не видно
+      view.save(); view.translate(x, y); view.rotate(-0.07 * arm + 0.05 * beat); view.scale(s, s); drawCat(tuner.look); drawFace(tuner.look, { mood: tuner.done && arm < 0.5 ? "purr" : null, look: [-0.9, 0.5] }); view.restore();
+      if (arm > 0.02) { const from = [x - 24, y + 60], to = [a + 19, b + 4 + pressAt(t) * 6 - (1 - arm) * 8]; drawLongArm(tuner.look, from, [from[0] + (to[0] - from[0]) * arm, from[1] + (to[1] - from[1]) * arm], 24 * arm, s); }
+      view.restore();
+    });
   }
   const say = (s, text) => { for (let i = words.length - 1; i >= 0; i--) if (words[i].id === s.id && words[i].text) words.splice(i, 1); words.push({ id: s.id, text, x: s.x, y: s.t - (nameLift(s.look) + 14) * s.s - 14, born: performance.now(), life: 1500 }); };
 
@@ -396,15 +410,16 @@ export function createScene(canvas) {
     if (!final) names();
     view.drawImage(table, 0, 0, W, H);
     on(view, null, () => { for (const s of seats) if (s.row === 0) for (const q of [-1, 1]) if (s.arm !== q && !(hug > 0.25 && s.dir === q) && s.away < 0.1 && bravo < 0.05) drawPaw(s.look, ...pawAt(W, s, q), s.s); });
-    if (!(borrowed && now - borrowed > TRIP * 0.13 && now - borrowed < TRIP * 0.89)) { const [a, b] = radioAt(W); on(view, null, () => drawRadio(a, b, radioOn(), calm ? 0.4 : sec, 0.92)); }
+    { const [a, b] = radioAt(W), press = tuner ? pressAt((now - tuner.born) / TRIP) : 0; on(view, null, () => drawRadio(a, b + press * 2.5, radioOn() || !!tuner?.done, calm ? 0.4 : sec, 0.92)); }
     // Опівночі світло гасне, як у першому варіанті: лишаються шапка, гірлянда й салют
     dark += ((stage === "night" ? 0.74 : final ? (last60 <= 10 ? 0.42 : 0.2) : 0) - dark) * 0.14;
     if (dark > 0.01) { view.fillStyle = `rgba(20,12,52,${dark})`; view.fillRect(0, 0, W, H); }
     if (stage === "night") on(view, null, () => drawBursts(W, sec, calm, 2));
     if (final) { for (const [x, y, r, power, phase] of sparks) drawSparks(view, k, x, y, r, power, sec, phase, calm); names(); } // світло й імена поверх темряви
     drawHint(now);
-    drawWords(now);
     view.save(); view.translate(W / 2, HAT); view.rotate(calm ? 0 : Math.sin(sec * 38) * 0.07 * shake); view.drawImage(hat, -85, -45 - Math.abs(Math.sin(sec * 19)) * 7 * shake, 170, 110); view.restore();
+    drawTuner(now, sec);
+    drawWords(now);
     // Гірлянда: по черзі хвиля, перемикання через одну й повільне дихання. Світить і в темряві
     const show = Math.floor(sec / 7) % 3;
     on(view, null, () => lights.bulbs.forEach((b, i) => { const want = calm ? 0.75 : show === 0 ? 0.12 + 0.88 * Math.max(0, Math.sin(sec * 3.2 - i * 0.75)) : show === 1 ? ((i + Math.floor(sec * 1.4)) % 2 ? 1 : 0.1) : 0.55 + 0.4 * Math.sin(sec * 1.5); b.power = (b.power ?? want) + (want - (b.power ?? want)) * 0.22; glow(b, b.power); }));
@@ -430,7 +445,7 @@ export function createScene(canvas) {
   return {
     setPeople, setCount: (n) => setCount(n),
     /** Який екран малюємо: home, make, table, night, show чи empty. low: панель невисока, тож лапи можна опустити. */
-    stage(name, low = true) { if (name !== stage) { if (!["table", "show", "night", "make"].includes(name)) stopRadio(); if (heard) { heard = 0; quietScene(); } hint = null; for (const s of seats) { s.trip = null; s.away = 0; } alarm = 0; nextAlarm = performance.now() + 9000; } stage = name; if (name !== "make") star = null; const y = low ? 300 : 235; if (y !== PAWS) { PAWS = y; welcome = null; } },
+    stage(name, low = true) { if (name !== stage) { if (!["table", "show", "night", "make"].includes(name)) stopRadio(); if (heard) { heard = 0; quietScene(); } hint = null; if (tuner && !tuner.done) tuner.turn(); tuner = null; for (const s of seats) { s.trip = null; s.away = 0; } alarm = 0; nextAlarm = performance.now() + 9000; } stage = name; if (name !== "make") star = null; const y = low ? 300 : 235; if (y !== PAWS) { PAWS = y; welcome = null; } },
     /** Показує великого котика, якого зараз збирають. */
     make(look, { edge, head, place }) {
       const was = star, changed = was && JSON.stringify(was.look) !== JSON.stringify(look);
@@ -456,11 +471,11 @@ export function createScene(canvas) {
     onTouch(f) { onTouch = f; },
     /** Ви перемкнули приймач: номер мелодії або null, коли вимкнули. */
     onSong(f) { onSong = f; },
-    /** Кіт друга йде до вашого: пірнає під стіл. Повертає час початку або null, якщо зараз не може: ви саме гладите його або всі обіймаються. */
-    leaveSeat(id, withRadio) {
+    /** Кіт друга йде до вашого: пірнає під стіл. radio: { text, turn } якщо він іде до приймача; turn спрацює, коли натисне. Повертає час початку або null, якщо зараз не може: ви саме гладите його або всі обіймаються. */
+    leaveSeat(id, radio) {
       const s = seats.find((x) => x.id === id), now = performance.now();
       if (!s || alarm || hint || hand?.cat.id === id) return null;
-      nextAlarm = Math.max(nextAlarm, now + TRIP + 4000); s.pet = null; s.trip = now; if (withRadio) borrowed = now;
+      nextAlarm = Math.max(nextAlarm, now + TRIP + 4000); s.pet = null; s.trip = now; if (radio) tuner = { ...radio, look: s.look, born: now };
       for (let i = words.length - 1; i >= 0; i--) if (words[i].id === id) words.splice(i, 1);
       return now;
     },

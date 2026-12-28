@@ -45,7 +45,7 @@ export function applause() { if (!muted) play("applause", { rate: near(0.1) }); 
 /** Тривога за вікном: далекий м'який звук, а потім глухий «пух». Сам контекст не вмикає: до першого дотику тихо. */
 export function alarmSound(name) {
   if (muted || !ctx) return;
-  const me = (scene ??= { all: [] }); duck(0.3);
+  const me = (scene ??= { all: [] }); duck(HUSH);
   play(name, { loud: name === "puff" ? 0.8 : 1, alive: () => scene === me && !muted }).then((p) => p && (scene === me ? me.all.push(p) : p.stop(0.1)));
 }
 export function quietScene() { if (!scene) return; scene.all.forEach((p) => { try { p.stop(0.6); } catch { /* уже скінчився */ } }); scene = null; duck(1); }
@@ -54,7 +54,8 @@ export function quietScene() { if (!scene) return; scene.all.forEach((p) => { tr
 // Порядок не змінюй: у базі лежить номер мелодії. Нові додавай у кінець
 export const SONGS = [["jazz", "джаз"], ["jingle", "«Джингл белз»"], ["merry", "«Мері крісмес»"]];
 let radio = null, song = 0; // radio: { on, heard } поки приймач увімкнено; heard: скільки мелодій уже перемкнули
-const LOUD = 0.55;
+const LOUD = 0.2; // тихо, як тло: розмова за столом важливіша
+const HUSH = 0.8; // під час тривоги музика лишається тлом: без неї тривога звучить голо й різко (зауваження власника 28.12)
 export const radioOn = () => !!radio;
 const duck = (k) => { if (radio?.on) radio.on.out.gain.setTargetAtTime(LOUD * k, ctx.currentTime, 0.5); };
 const hushSong = (p) => { if (p) { p.src.onended = null; p.stop(0.4); } };
@@ -64,12 +65,17 @@ export function toggleRadio() {
   tune(radio ? (song + 1) % SONGS.length : song, (radio?.heard ?? 0) + 1);
   return song;
 }
-/** Друг перемкнув мелодію: хто слухає, чує нову, а в кого тихо, той почує її, коли ввімкне. */
-export function friendSong(n) { if (n === song || !SONGS[n]) return; if (radio) tune(n, radio.heard); else song = n; }
+/** Друг перемкнув мелодію: вона вмикається в усіх за столом. Хто вимкнув «Звуки котиків», тому сама не заграє. Без жодного дотику браузер мовчить: заграє після першого. */
+export function friendSong(n) {
+  if (!SONGS[n] || (radio && n === song)) return;
+  if (radio || !muted) tune(n, radio?.heard ?? 1); else song = n;
+}
+/** Мелодія, яку ввімкнули ще до вас: лише запам'ятовуємо. */
+export const rememberSong = (n) => { if (!radio && SONGS[n]) song = n; };
 export function stopRadio() { const r = radio; radio = null; hushSong(r?.on); }
 function tune(n, heard) { stopRadio(); song = n; radio = { heard }; next(radio, 0); }
 async function next(me, failed) {
-  const p = await play(SONGS[song][0], { loud: LOUD * (scene ? 0.3 : 1), attack: 0.3, alive: () => radio === me });
+  const p = await play(SONGS[song][0], { loud: LOUD * (scene ? HUSH : 1), attack: 0.3, alive: () => radio === me });
   if (radio !== me) return p?.stop(0.1);
   if (!p && failed) return (radio = null); // немає інтернету: приймач сам вимикається
   if (p) { me.on = p; p.src.onended = () => { if (radio !== me) return; song = (song + 1) % SONGS.length; next(me, 0); }; }

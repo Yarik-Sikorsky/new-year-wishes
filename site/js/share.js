@@ -2,7 +2,7 @@
 import { INSTA, postcard } from "./postcard.js";
 
 /** h, button, toast: помічники з app.js. pick: { get, set } пам'ятає останню обрану картинку на цьому телефоні. */
-export function createShare(box, { h, button, toast, pick }) {
+export function createShare(box, { h, button, toast, pick, onSend = () => {} }) {
   let back = null, turn = 0, now = 1; // now: яку картинку обрано
   const close = () => { turn++; box.hidden = true; box.replaceChildren(); back?.focus(); back = null; };
   box.onclick = (e) => { if (e.target === box) close(); };
@@ -19,6 +19,7 @@ export function createShare(box, { h, button, toast, pick }) {
     };
     const send = async () => {
       if (!blob) return;
+      onSend();
       const file = new File([blob], "kotoshapka.png", { type: "image/png" }), data = { files: [file], text: `Мені випало в котошапці: «${text}». Котошапка в Instagram: https://www.instagram.com/${INSTA}/` };
       try { if (navigator.canShare?.(data)) return await navigator.share(data); } catch (e) { if (e?.name === "AbortError") return; }
       // Комп'ютер або вбудований браузер без списку застосунків: зберігаємо картинку

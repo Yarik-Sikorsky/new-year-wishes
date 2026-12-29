@@ -3,7 +3,7 @@ import test, { before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
-import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, collectionGroup, getCountFromServer, query, where, Timestamp, serverTimestamp } from "firebase/firestore";
+import { arrayUnion, deleteField, increment, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, collectionGroup, getCountFromServer, query, where, Timestamp, serverTimestamp } from "firebase/firestore";
 
 let env;
 const at = (min) => Timestamp.fromMillis(Date.now() + min * 60000);
@@ -205,4 +205,31 @@ test("«Мої столи» після входу: лише власний сп�
   await assertFails(getDocs(collection(env.unauthenticatedContext().firestore(), "users/taras/tables")));
   for (const bad of [{ ...t, note: "x" }, { ...t, title: "я".repeat(61) }, { ...t, title: 5 }, { ...t, drawAt: "завтра" }]) await assertFails(setDoc(mine, bad));
   await assertSucceeds(deleteDoc(mine));
+});
+
+test("лічильник: лише свій запис, список бачить тільки власник гри", async () => {
+  const OWNER = /request\.auth\.uid == '([^']+)'/.exec(readFileSync("firestore.rules", "utf8"))[1];
+  const now = serverTimestamp, fresh = { src: "threads-1", first: now(), days: ["2026-12-29"], dev: "iphone-instagram", ms: 2100 }, mine = doc(db("taras"), "stats/taras");
+  await assertSucceeds(getDoc(mine)); // ще порожньо, але спитати можна
+  await assertSucceeds(setDoc(mine, fresh));
+  // Далі так само, як пише гра: додаємо до вже записаного
+  const add = (o, d = mine) => setDoc(d, o, { merge: true });
+  await assertSucceeds(add({ cat: now(), sat: now(), own: arrayUnion("AbCdEfGhIjKlMnOpQrSt"), seats: { AbCdEfGhIjKlMnOpQrSt: 0 } }));
+  await assertSucceeds(add({ wish: now(), seats: { AbCdEfGhIjKlMnOpQrSt: 1 }, thrown: { "2026-12-29": increment(1) }, err: { "2026-12-29_permission-denied_app-61": increment(1) } }));
+  await assertSucceeds(add({ thrown: { "2026-12-29": increment(1) }, days: arrayUnion("2026-12-30"), open: { AbCdEfGhIjKlMnOpQrSt: 3 }, invite: now(), share: now(), treat: now(), moved: true }));
+  assert.equal((await getDoc(mine)).data().thrown["2026-12-29"], 2);
+  // Чужого не прочитати, не змінити й не створити
+  await assertFails(getDoc(doc(db("olia"), "stats/taras")));
+  await assertFails(add({ ms: 1 }, doc(db("olia"), "stats/taras")));
+  await assertFails(setDoc(doc(db("olia"), "stats/max"), fresh));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), "stats/taras")));
+  await assertFails(getDocs(collection(db("taras"), "stats"))); await assertFails(getCountFromServer(collection(db("taras"), "stats")));
+  await assertSucceeds(getDocs(collection(db(OWNER), "stats"))); await assertSucceeds(getDoc(doc(db(OWNER), "stats/taras")));
+  await assertFails(add({ ms: 1 }, doc(db(OWNER), "stats/taras")));
+  // Стерти, підмінити джерело чи час не можна навіть собі
+  await assertFails(deleteDoc(mine)); await assertFails(setDoc(mine, fresh));
+  for (const bad of [{ src: "druh" }, { first: now() }, { cat: now() }, { cat: at(-60) }, { cat: deleteField() }, { name: "Тарас" }, { dev: "я".repeat(9) }, { dev: "a".repeat(300) }, { ms: "2100" }, { ms: 9e9 }, { moved: false },
+    { days: Array.from({ length: 31 }, (_, i) => `d${i}`) }, { days: ["<img src=x>"] }, { own: ["x".repeat(2001)] }, { own: "AbCd" }, { seats: { a: "багато" } }, { seats: { "<b>": 1 } }, { seats: Object.fromEntries(Array.from({ length: 51 }, (_, i) => ["r" + i, 1])) },
+    { err: Object.fromEntries(Array.from({ length: 11 }, (_, i) => ["e" + i, 1])) }, { thrown: 5 }, { open: { a: { b: 1 } } }]) await assertFails(add(bad));
+  for (const bad of [{ ...fresh, src: "Threads 1" }, { ...fresh, src: "threads-100" }, { ...fresh, first: at(-60) }, { src: "druh" }]) await assertFails(setDoc(doc(db("olia"), "stats/olia"), bad));
 });

@@ -151,7 +151,7 @@ try {
     await page.evaluate(() => { window.copied = ""; Object.defineProperty(navigator, "share", { value: undefined, configurable: true }); Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => { window.copied = t; } }, configurable: true }); });
     await click("Запросити друзів"); await has("Запрошення скопійовано");
     const invited = await page.evaluate(() => window.copied), [words, link] = invited.split("\n");
-    assert.match(words, /^Запрошую тебе за наш новорічний стіл «.+»! .*1 січня о 00:00 дізнаємося/); assert.equal(link, await page.evaluate(() => location.origin + location.pathname + location.hash));
+    assert.match(words, /^Запрошую тебе за наш новорічний стіл «.+»! .*1 січня о 00:00 дізнаємося/); assert.equal(link, await page.evaluate(() => location.origin + location.pathname + "?from=druh" + location.hash));
     const og = await page.$eval('meta[property="og:image"]', (m) => m.content); assert.equal((await fetch(`http://localhost:8099/${og.split("/").pop()}`)).status, 200);
     await page.goto("http://localhost:8099/?at=2020-01-01T00:00", { waitUntil: "domcontentloaded" }); await click("Почати гру"); await has("Час репетиції");
     await page.goto(`http://localhost:8099/?at=${new Date().getFullYear() + 1}-03-05T20:30`, { waitUntil: "domcontentloaded" }); await click("Почати гру"); await has("Репетиція"); await has("5 березня о 20:30");

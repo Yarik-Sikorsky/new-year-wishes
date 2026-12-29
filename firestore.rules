@@ -13,6 +13,31 @@ service cloud.firestore {
         && request.resource.data.drawAt is int;
     }
 
+    // Лічильник гри (site/js/stats.js): один запис на гравця, лише кількості. Пише тільки він сам, усі записи бачить лише власник гри.
+    // Час кроків ставить сервер, а записане раніше не стерти й не підмінити
+    match /stats/{uid} {
+      function owner() { return request.auth != null && request.auth.uid == 'UID_VLASNYKA'; }
+      function mine() { return request.auth != null && request.auth.uid == uid; }
+      function d() { return request.resource.data; }
+      function was() { return resource == null ? {} : resource.data; }
+      function step(k) { return !(k in d()) || (k in was() ? d()[k] == was()[k] : d()[k] == request.time); }
+      function ids(list, most) { return list.size() <= most && list.join('').size() <= most * 60 && list.join('').matches('^[A-Za-z0-9_-]*$'); }
+      function counts(k, most) { return !(k in d()) || (d()[k] is map && ids(d()[k].keys(), most) && d()[k].values().join('').size() <= most * 7 && d()[k].values().join('').matches('^[0-9]*$')); }
+      allow get: if mine() || owner();
+      allow list: if owner();
+      allow create, update: if mine()
+        && d().keys().hasOnly(['src', 'first', 'days', 'dev', 'ms', 'cat', 'sat', 'wish', 'invite', 'share', 'treat', 'own', 'seats', 'thrown', 'open', 'err', 'moved'])
+        && d().keys().hasAll(['src', 'first', 'days', 'dev']) && d().keys().hasAll(was().keys())
+        && d().src is string && d().src.matches('^[a-z]{2,12}(-[0-9]{1,2})?$') && (!('src' in was()) || d().src == was().src)
+        && d().dev is string && d().dev.matches('^[a-z]{2,12}-[a-z]{2,12}$')
+        && (!('ms' in d()) || (d().ms is int && d().ms >= 0 && d().ms <= 600000))
+        && (!('moved' in d()) || d().moved == true)
+        && d().days is list && ids(d().days, 30)
+        && (!('own' in d()) || (d().own is list && ids(d().own, 50)))
+        && counts('seats', 50) && counts('open', 50) && counts('thrown', 30) && counts('err', 10)
+        && step('first') && step('cat') && step('sat') && step('wish') && step('invite') && step('share') && step('treat');
+    }
+
     match /rooms/{roomId} {
       function me() { return request.auth.uid; }
       function signedIn() { return request.auth != null; }

@@ -22,7 +22,7 @@ service cloud.firestore {
       function was() { return resource == null ? {} : resource.data; }
       function step(k) { return !(k in d()) || (k in was() ? d()[k] == was()[k] : d()[k] == request.time); }
       function ids(list, most) { return list.size() <= most && list.join('').size() <= most * 60 && list.join('').matches('^[A-Za-z0-9_-]*$'); }
-      function counts(k, most) { return !(k in d()) || (d()[k] is map && ids(d()[k].keys(), most) && d()[k].values().join('').size() <= most * 7 && d()[k].values().join('').matches('^[0-9]*$')); }
+      function counts(k, most) { return !(k in d()) || (d()[k] is map && ids(d()[k].keys(), most) && d()[k].values().join(',').size() <= most * 7 && d()[k].values().join(',').matches('^([0-9]+(,[0-9]+)*)?$')); }
       allow get: if mine() || owner();
       allow list: if owner();
       allow create, update: if mine()

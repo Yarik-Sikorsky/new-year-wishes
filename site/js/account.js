@@ -38,15 +38,19 @@ export function createAccount({ h, button, note, toast, exit, tone, store, table
   const leave = () => ask("Вийти з акаунта?", ["Столи збережено у вашому акаунті. На цьому пристрої список очиститься, доки не ввійдете знову."],
     button("Вийти", busy(async () => { await sync(); await store.logout(); tables.clear(); if (store.demo) home(); else location.reload(); }), "main"), button("Лишитися", home));
 
+  /** Звична кнопка Google. Значок офіційний, з сервера Google; без інтернету його просто не видно. */
+  const offer = () => h("div", { className: "keep" },
+    h("button", { type: "button", className: "google", onclick: enter }, h("img", { src: "https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg", alt: "", width: 20, height: 20 }), "Увійти через Google"),
+    h("p", { textContent: "Щоб не загубити свої побажання" }));
+
   return {
     sync,
     /** Над «Новий стіл» на екрані «Мої столи». */
     row() {
       const who = store.account();
-      return who ? h("div", { className: "signed" }, h("span", { textContent: `Столи збережено: ${who.name}` }), button("Вийти", leave, "link")) : h("div", { className: "keep" }, h("b", { textContent: "Не загубіть свої побажання" }),
-        h("p", { textContent: "Зараз вони прив'язані до цього телефона. Увійдіть, і вони відкриються всюди." }), button("Увійти через Google", enter));
+      return who ? h("div", { className: "signed" }, h("span", { textContent: `Столи збережено: ${who.name}` }), button("Вийти", leave, "link")) : offer();
     },
     /** На першій сторінці: для тих, хто відкрив гру на новому пристрої. */
-    link: () => (store.account() ? null : h("div", { className: "again" }, h("p", { textContent: "Уже граєте? Увійдіть, щоб побачити свої столи й побажання." }), button("Увійти через Google", enter, "link"))),
+    link: () => (store.account() ? null : offer()),
   };
 }

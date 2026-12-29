@@ -21,8 +21,22 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: shots, path: shots, if-no-files-found: ignore }
+  # Проходить усю гру в справжньому браузері на екранах 375 і 1280
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run test:e2e
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots-e2e, path: shots, if-no-files-found: ignore }
   deploy:
-    needs: test
+    needs: [test, e2e]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions: { pages: write, id-token: write, contents: read }

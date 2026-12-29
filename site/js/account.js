@@ -40,8 +40,8 @@ export function createAccount({ h, button, note, toast, exit, tone, store, table
 
   /** Звична кнопка Google. Значок офіційний, з сервера Google; без інтернету його просто не видно. */
   const offer = () => h("div", { className: "keep" },
-    h("button", { type: "button", className: "google", onclick: enter }, h("img", { src: "https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg", alt: "", width: 20, height: 20 }), "Увійти через Google"),
-    h("p", { textContent: "Щоб не загубити свої побажання" }));
+    h("p", { textContent: "Щоб не загубити свої побажання" }),
+    h("button", { type: "button", className: "google", onclick: enter }, h("img", { src: "https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg", alt: "", width: 20, height: 20 }), "Увійти через Google"));
 
   return {
     sync,

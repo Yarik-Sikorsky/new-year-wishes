@@ -10,7 +10,6 @@ import { createSnack, mountBite } from "./snack.js";
 import { createDresser } from "./dresser.js";
 import { createGaze } from "./gaze.js";
 import { styleCode, styleFrom } from "./rooms.js";
-import { drawHatOf } from "./props.js";
 import { createTables } from "./tables.js";
 import { createAccount } from "./account.js";
 import { createStats, readSource } from "./stats.js";
@@ -273,11 +272,6 @@ function showRoom(room) {
     const back = () => { if (step !== steps) return; delete document.body.dataset.near; scene.gaze(false); show("table"); };
     if ($("gaze").hidden) back(); else gaze.close(back);
   }
-  // «До столу» з шапкою вашого столу: одразу видно, куди вона веде
-  const homeButton = () => {
-    const b = button("До столу", leaveWindow), c = h("canvas", { width: 252, height: 162, ariaHidden: "true" }), g = c.getContext("2d");
-    g.scale(1.86, 1.86); drawHatOf(g, style[3], 68, 30, 5); b.prepend(c); return b;
-  };
   scene.onWindow(goWindow);
   const stopGaze = store.watchGaze(room.id, (list) => { gazers = list; showWatchers(); });
   // Хто закрив гру біля вікна, сам зникне за кілька хвилин. Поки дивитеся, нагадуємо, що ви ще тут
@@ -391,7 +385,7 @@ function showRoom(room) {
     const atTable = view === "table";
     if (isIn) { dropWand(); myCat.replaceChildren(buddy(cats.get(me))); }
     const friends = people.filter((p) => p.id !== me).length;
-    nav(...(view === "gaze" ? [homeButton()] : view === "room" ? [button("Готово", leaveRoom)] : atTable && friends ? [button(`Друзі: ${friends}`, showPeople)] : []));
+    nav(...(view === "gaze" ? [button("До столу", leaveWindow)] : view === "room" ? [button("Готово", leaveRoom)] : atTable && friends ? [button(`Друзі: ${friends}`, showPeople)] : []));
     $("alone").hidden = !atTable || friends > 0;
     $("test").hidden = !atTable || !store.demo; $("paint").hidden = !canDress();
     mineLink.textContent = `Мої: ${cards.length}`; mineLink.hidden = !cards.length;

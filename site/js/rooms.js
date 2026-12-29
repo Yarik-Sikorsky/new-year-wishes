@@ -63,9 +63,17 @@ export function drawBack(g, id, W, o) {
   WALLS[id].wall(g, W, o); clip(g, () => glass(g, o), () => WALLS[id].view(g, o));
 }
 /** Лише вид надвір, без стіни. */
-export const drawView = (g, id, o) => (id ? WALLS[id].view(g, o) : drawOutside(g, o));
+export function drawView(g, id, o) {
+  if (!id) return drawOutside(g, o);
+  const up = raised(id, o), { view, earth } = WALLS[id]; view(g, up);
+  if (earth) { g.fillStyle = earth; g.fillRect(o.x, up.bottom - 1, o.w, o.bottom - up.bottom + 1); }
+}
+/** Вид біля вікна: земля вище, щоб її не закривали котики. Місто й ліс піднімають себе самі (lift). */
+export const raised = (id, o) => { const up = WALLS[id]?.earth ? (o.lift ?? 0) * 0.8 : 0; return up ? { ...o, bottom: o.bottom - up, h: o.h - up, lift: 0 } : o; };
 /** Рухоме за склом (поїзд їде) і перед вікном (пара в лазні). */
-export const drawLive = (g, id, o, sec) => WALLS[id]?.live?.(g, o, sec);
+export function drawLive(g, id, o, sec) {
+  WALLS[id]?.live?.(g, o, sec); if (WALLS[id]?.live && o.lift === 0) { g.fillStyle = WALLS[id].earth; g.fillRect(o.x, o.bottom - 1.5, o.w, 3); } // без рисочки там, де земля стикається зі снігом
+}
 export const drawFront = (g, id, o, sec, W) => WALLS[id]?.front?.(g, o, sec, W);
 /** Рама й те, що висить перед нею. */
 export const drawFrameOf = (g, id, W, o) => (id ? WALLS[id].frame(g, W, o) : drawSash(g, o));

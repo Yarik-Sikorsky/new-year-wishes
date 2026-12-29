@@ -28,12 +28,10 @@ export function nightSky(g, x, y, w, h, seed = 1) {
 export const stars = (g, x, y, w, h, n, seed = 1) => nightSky(g, x, y, w, Math.max(h, w * 0.4), seed);
 
 /* ---------- Краєвиди ---------- */
-/** Небо й земля. seed: щоб у різних кімнатах краєвид трохи відрізнявся. */
-let city = 1, wood = 5; // поки власник обирає в ескізі
-globalThis.addEventListener?.("variant", (e) => { const n = +e.detail || 1; if (n > 4 ? n !== wood : n !== city) { if (n > 4) wood = n; else city = n; dispatchEvent(new Event("nebo")); } });
-export function drawLand(g, o, seed = 1, forest = false) {
+/** Небо й земля. seed: щоб у різних кімнатах краєвид трохи відрізнявся. what: { forest, dark } як у drawPlace. */
+export function drawLand(g, o, seed = 1, what) {
   g.fillStyle = lin(g, 0, o.y, 0, o.bottom - (o.lift ?? 0), [0, "#070a30"], [0.42, "#171d68"], [0.72, "#3f3aa0"], [1, "#8f74d6"]); g.fillRect(o.x, o.y, o.w, o.h + 2);
-  nightSky(g, o.x, o.y, o.w, o.h * 0.8, seed); drawPlace(g, o, forest ? wood : city, seed);
+  nightSky(g, o.x, o.y, o.w, o.h * 0.8, seed); drawPlace(g, o, seed, what);
 }
 
 /* ---------- Рухоме ---------- */

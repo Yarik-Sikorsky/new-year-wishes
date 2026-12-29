@@ -22,7 +22,7 @@ export function createMaker(h, onChange, onSing = () => {}) {
   const form = h("form", { className: "maker" }, ask, paws, dice, tabs, options, go);
 
   const choice = (key, i, className, ...inside) => {
-    const b = h("button", { type: "button", className, ariaLabel: PARTS[key][i], ariaPressed: String(cat[key] === i), onclick: () => { cat = { ...cat, [key]: i }; draw(`.${className}[aria-label="${PARTS[key][i]}"]`); } }, ...inside);
+    const b = h("button", { type: "button", className, ariaLabel: PARTS[key][i], ariaPressed: String(cat[key] === i), onclick: () => { cat = { ...cat, [key]: i, ...(key === "color" && { coat: 0 }) }; draw(`.${className}[aria-label="${PARTS[key][i]}"]`); } }, ...inside);
     return b;
   };
   const pictures = (key) => h("div", { className: "pics " + key }, PARTS[key].map((_, i) => choice(key, i, "pic", thumb(lookOf({ ...cat, [key]: i }), key))));
@@ -36,11 +36,11 @@ export function createMaker(h, onChange, onSing = () => {}) {
     options.dataset.tab = tab; // по 12 варіантів, гортаються вниз: видно край третього ряду, тож зрозуміло, що там є ще
     tabs.replaceChildren(...Object.entries(TABS).map(([key, title]) => h("button", { type: "button", className: "tab", textContent: title, ariaPressed: String(key === tab), onclick: () => { tab = key; draw(".tab[aria-pressed=true]"); } })));
     options.replaceChildren(...(tab === "color"
-      ? [h("div", { className: "roll" }, h("div", { className: "dots" }, PARTS.color.map((_, i) => { const dot = h("i"); dot.style.background = swatch(i); return choice("color", i, "dot", dot); })), pictures("coat"))]
+      ? [h("div", { className: "dots" }, PARTS.color.map((_, i) => { const dot = h("i"); dot.style.background = swatch(i); return choice("color", i, "dot", dot); }))]
       : tab === "voice" ? [voices()] : [pictures(tab)]));
-    const list = options.firstChild, mine = [...list.querySelectorAll("[aria-pressed=true]")].at(-1);
+    const list = options.firstChild, mine = [...list.querySelectorAll("[aria-pressed=true]")][0];
     if (same) list.scrollTop = slid;
-    if (mine && (tab !== "color" || !same)) { // лишаємо, де гортали, але обране завжди видно
+    if (mine) { // лишаємо, де гортали, але обране завжди видно
       const l = list.getBoundingClientRect(), m = mine.getBoundingClientRect();
       if (m.top < l.top || m.bottom > l.bottom) list.scrollTop += m.top - l.top - (m.top < l.top ? 14 : l.height - m.height - 14);
     }

@@ -15,7 +15,7 @@ test("зіпсований запис не ламає гру: кіт усе од
   }
 });
 test("зібраний котик важливіший за випадкового", () => assert.deepEqual(pickCats([{ id: "u1", cat: "202201" }]).get("u1"), lookOf(fromCode("202201"))));
-test("у кожної риси 12 варіантів (шапок і личок 13), назви не повторюються", () => { for (const [k, list] of Object.entries(PARTS)) { assert.equal(list.length, k === "hat" || k === "whisk" ? 13 : 12); assert.equal(new Set(list).size, list.length); } });
+test("у кожної риси 12 варіантів (шапок і личок 13), назви не повторюються", () => { for (const [k, list] of Object.entries(PARTS)) { assert.equal(list.length, k === "coat" ? 4 : k === "hat" || k === "whisk" ? 13 : 12); assert.equal(new Set(list).size, list.length); } });
 test("кожен голос має свій запис і переживає збереження", () => {
   assert.equal(PARTS.voice.length, VOICES);
   PARTS.voice.forEach((_, voice) => { const cat = { ...fromCode("2022010"), voice }, code = toCode(cat); assert.match(code, /^[a-m]{7}$/); assert.deepEqual(fromCode(code), cat); assert.ok(existsSync(new URL(`../site/sounds/meow${voice}.mp3`, import.meta.url))); });
@@ -33,3 +33,4 @@ test("котик без голосу (шість цифр) лишається с
   const { voice, ...rest } = fromCode("202201"); assert.deepEqual(rest, (({ voice: _, ...r }) => r)(fromCode("2022010")));
   assert.equal(fromCode("202201").voice, voice); assert.ok(voice >= 0 && voice < PARTS.voice.length);
 });
+test("нові котики без візерунка", () => { for (let i = 0; i < 50; i++) assert.equal(randomCat().coat, 0); });

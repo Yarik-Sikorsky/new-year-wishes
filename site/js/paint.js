@@ -1,5 +1,5 @@
 // Малюнок на canvas: рівна заливка й товста чорна лінія. Лише малює, нічого не знає про гру.
-import { COATS, HATS as MORE_HATS, IRIS, beard, bridge, face, mouth, overEye, shine, underEye } from "./looks.js";
+import { HATS as MORE_HATS, IRIS, beard, bridge, face, mouth, overEye, shine, underEye } from "./looks.js";
 export const INK = "#0f0e0f";
 let g, seed = 5;
 /** Малює на вказаному полотні. Однакове зерно дає однаковий малюнок. */
@@ -54,12 +54,11 @@ export function drawCat(c) {
   if (c.coat === 1) { const a = Math.round((58 * e) / 172), b = Math.round((88 * e) / 172); P(`M0,42 C-12,72 -34,96 ${-a},118 C${-b},170 ${-b},330 ${-b},520 V1100 H${b} V520 C${b},330 ${b},170 ${a},118 C34,96 12,72 0,42Z`, c.bib); }
   if (c.coat === 2) { P("M-30,2 h16 v24 q-8,16 -16,0z M-8,0 h16 v38 q-8,18 -16,0z M14,2 h16 v24 q-8,16 -16,0z", c.dark); for (const y of [200, 275, 350]) { const a = side(y), b = side(y + 34); mirror(() => P(`M${a},${y} Q${a - 56},${y + 2} ${a - 72},${y + 17} Q${a - 56},${y + 32} ${b},${y + 34}Z`, c.dark)); } }
   if (c.coat === 3) { P("M16,-1 L46,1 L70,-36 Q80,-46 86,-34 C96,-6 99,40 106,72 Q74,128 34,84 Q8,44 16,-1Z", c.dark); E(52 - side(215), 215, 34, 28, c.dark); E(side(290) - 66, 285, 42, 34, c.dark); E(70 - side(340), 345, 26, 22, c.dark); }
-  COATS[c.coat]?.(c, body, side);
   P(`M108,76 C${x1},${y1} ${x2},${y2} ${e},720 V1100 H${e - 30} V720 C${x2 - 28},${y2} ${x1 - 16},${y1} 108,76Z`, "rgba(0,0,0,.08)");
   if (c.size === 7) mirror(() => P("M99,-68 Q108,-20 100,24 Q76,8 56,6 Q80,-30 99,-68Z", "rgba(0,0,0,.17)"));
   else if (c.size !== 8) mirror(() => P("M77,-24 Q88,8 91,22 Q72,12 56,10 Q68,-8 77,-24Z", "rgba(0,0,0,.17)"));
   P(body, null, 8);
-  if (c.size === 8 && c.hat !== 9 && c.hat !== 12) mirror(() => P("M44,-7 Q88,-20 106,34 Q108,46 96,44 Q62,36 44,-7Z", c.coat === 4 ? c.dark : mix(c.col, "#000000", 0.14), 7)); // капловухий
+  if (c.size === 8 && c.hat !== 9 && c.hat !== 12) mirror(() => P("M44,-7 Q88,-20 106,34 Q108,46 96,44 Q62,36 44,-7Z", mix(c.col, "#000000", 0.14), 7)); // капловухий
   if (c.size === 10) mirror(() => { P("M80,-42 L98,-78 M76,-42 L80,-76 M85,-34 L108,-60", null, 7); P("M106,82 L146,104 L116,112 L142,138 L110,136", c.col, 7); }); // китички й баки рисі
   if (c.size === 9) mirror(() => P("M126,116 q10,14 2,30", null, 5));
   if (c.size === 5) P("M-86,214 Q-44,250 0,222 Q44,250 86,214 M0,222 V262", null, 6); // груди качка

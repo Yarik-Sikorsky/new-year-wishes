@@ -4,7 +4,7 @@ const COLORS = [["Рудий", "#d9763a", "#a9521f"], ["Сірий", "#9aa1a4", 
 export const PARTS = {
   size: ["Худий", "Звичайний", "Пухкий", "Тоненький", "Груша", "Качок", "Кулька", "Вухань", "Капловухий", "Щокатий", "Рись", "Пухнастий"],
   color: COLORS.map((c) => c[0]),
-  coat: ["Однотонний", "Манишка", "Смужки", "Плями", "Сіамський", "Шкарпетки", "Триколірний", "Леопард", "Сердечко", "Зірочки", "Светр", "Вишиванка"],
+  coat: ["Однотонний", "Манишка", "Смужки", "Плями"], // не вибирають (рішення власника 29.12), лишився для вже зібраних котиків
   eyes: ["Звичайні", "Сонні", "Хитрі", "З віями", "Різні", "В окулярах", "Стрілки", "Стрілки й тіні", "Сяйливі", "Котячі", "Серденька", "Темні окуляри"],
   whisk: ["Звичайні", "Довгі", "Закручені", "Козацькі", "Пишні", "Борода", "Помада", "Рум'янець", "Веснянки", "Борідка", "Після молока", "Мушка", "Потужна борода"],
   hat: ["Без шапки", "Ковпак", "З помпоном", "Циліндр", "Віночок", "Корона", "Бантик", "Діадема", "Берет", "Хустка", "Роги оленя", "Навушники", "Каска"],
@@ -28,12 +28,12 @@ export function fromCode(code) {
   if (cat.size >= FAR) { cat.size -= FAR; cat.voice += 10; }
   return KEYS.every((k) => PARTS[k][cat[k]] !== undefined) ? cat : null;
 }
-export const randomCat = (random = Math.random) => Object.fromEntries(KEYS.map((k) => [k, Math.floor(random() * PARTS[k].length)]));
+export const randomCat = (random = Math.random) => Object.fromEntries(KEYS.map((k) => [k, k === "coat" ? 0 : Math.floor(random() * PARTS[k].length)]));
 
 /** Риси → кольори й форми, які розуміє paint.js. */
 export function lookOf(cat) {
   const [, col, dark] = COLORS[cat.color];
-  return { ...cat, col, dark, bib: cat.coat === 1 || cat.coat === 5 ? (cat.color === 3 ? "#cfae8b" : "#ebe6dd") : cat.coat === 4 ? dark : null, patch: cat.coat === 3 ? dark : cat.coat === 6 ? (cat.color === 0 ? "#4d4a4c" : "#d9763a") : null, lock: [0, 2, 5, 7, 10].includes(cat.color) ? "#c2b38c" : "#44271a", freckle: cat.color === 2 || cat.color === 5 ? "#e3a878" : "#8a4a2c", hair: [0, 2, 5, 7, 10].includes(cat.color) ? "#f3ecd9" : "#6b3f2a" };
+  return { ...cat, col, dark, bib: cat.coat === 1 ? (cat.color === 3 ? "#cfae8b" : "#ebe6dd") : null, patch: cat.coat === 3 ? dark : null, lock: [0, 2, 5, 7, 10].includes(cat.color) ? "#c2b38c" : "#44271a", freckle: cat.color === 2 || cat.color === 5 ? "#e3a878" : "#8a4a2c", hair: [0, 2, 5, 7, 10].includes(cat.color) ? "#f3ecd9" : "#6b3f2a" };
 }
 /** Котик кожного учасника. Хто його не зібрав, отримує сталого за своїм номером. */
 export function pickCats(people) {

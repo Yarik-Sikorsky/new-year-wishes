@@ -510,7 +510,6 @@ export function createScene(canvas) {
     if (t < 1) on(view, null, () => drawSlip(x, y, w0 + (w1 - w0) * e, e * 7, 0.55 + 0.45 * Math.abs(Math.cos(e * 8))));
   });
 
-  addEventListener("nebo", resize);
   addEventListener("resize", () => { if (Math.abs(innerWidth - (W * innerHeight) / H) > 1 || Math.abs(canvas.height - H * k) > 1) resize(); });
   document.fonts?.load("700 18px Rubik", "Імя").catch(() => {});
   resize();

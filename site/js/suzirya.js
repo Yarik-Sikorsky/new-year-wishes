@@ -1,4 +1,4 @@
-// Сузір'я біля вікна: намалюєте дотиками потрібну форму, і воно лишається на небі. Форми за справжніми зорями.
+// Сузір'я біля вікна: намалюєте дотиками потрібну форму, і воно засвітиться силуетом. Форми за справжніми зорями.
 import { spark } from "./nebo.js";
 
 const INK = "#0f0e0f", YEL = "#ffd23f", clamp = (t) => Math.min(1, Math.max(0, t)), ease = (t) => t * t * (3 - 2 * t);
@@ -42,7 +42,7 @@ function figure(g, id, a) {
   g.save(); g.translate(bx, by); g.rotate(turn); g.scale(s, s); g.lineJoin = g.lineCap = "round"; g.lineWidth = 0.045; g.strokeStyle = "#fff"; g.fillStyle = "#cfd8ff";
   g.globalAlpha = 0.16 * a; g.fill(way); g.globalAlpha = 0.62 * a; g.stroke(way); g.stroke(new Path2D(face)); if (nose) { g.fillStyle = "#fff"; g.beginPath(); g.ellipse(...nose, 0.08, 0.055, 0, 0, 7); g.fill(); } g.restore();
 }
-/** Сузір'я, що лишилося на небі. age: мілісекунди. a: видимість (під час тривоги тьмяніше). */
+/** Знайдене сузір'я. age: мілісекунди. a: видимість (під час тривоги тьмяніше). */
 export function drawFound(g, b, age, now, calm, a = 1) {
   const t = ease(clamp(age / 700)), show = ease(clamp((age - 500) / 1200)), rest = 1 - 0.35 * clamp((age - 5000) / 2500), at = SKY[b.id].at.map((p, i) => { const [x, y] = put(b, p); return [b.from[i].x + (x - b.from[i].x) * t, b.from[i].y + (y - b.from[i].y) * t]; });
   g.save(); g.save(); g.translate(b.x, b.y); g.transform(b.re, b.im, -b.im, b.re, 0, 0); figure(g, b.id, show * rest * a); g.restore();

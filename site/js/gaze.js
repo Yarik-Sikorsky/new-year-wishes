@@ -6,7 +6,7 @@ import { ALL, drawFound, drawName, drawSamples, findSky, nameOf } from "./suziry
 import { drawLive, drawView } from "./rooms.js";
 import { meow } from "./sound.js";
 
-const TOP = 26, H = 844, SILL = 726, INK = "#0f0e0f", REST = 3000, COLORS = ["#ffffff", "#ffe9a8", "#cfe0ff"];
+const TOP = 26, H = 844, SILL = 726, INK = "#0f0e0f", REST = 3000, STAY = 12000, COLORS = ["#ffffff", "#ffe9a8", "#cfe0ff"];
 const ease = (t) => t * t * (3 - 2 * t), clamp = (t) => Math.min(1, Math.max(0, t));
 /** Наскільки котик присів: 1 у мить вибуху, потім обережно визирає. at0: секунди від початку тривоги або -1. */
 export const duckAt = (at0) => (at0 < 0 ? 0 : ease(clamp((at0 - ALARM.hit + 0.12) / 0.24)) * (1 - ease(clamp((at0 - ALARM.calm + 0.3) / 1.1))));
@@ -24,7 +24,7 @@ export function createGaze(canvas, alarmAt) {
   let part0 = 0; // яку частину тривоги вже бачили
   const g = canvas.getContext("2d"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let W = 400, k = 1, q = 2.4, o = null, back = null, room = 0, me = null, friends = [], on0 = false, lids = 1, lidTo = 0, still = false, last = 0, lit = [], tapped = 0, fell = 0, bubbles = [];
-  const found = {}; let tapAt = 0, asked = true, held = null; // знайдені сузір'я, x від середини екрана
+  const found = {}, seen = (b, now) => 1 - clamp((now - b.born - STAY) / 2000); let tapAt = 0, asked = true, held = null; // знайдені сузір'я, x від середини екрана
   function resize() {
     const u = innerHeight / H; W = innerWidth / u; k = u * Math.min(devicePixelRatio || 1, 2); canvas.width = Math.round(innerWidth * k / u); canvas.height = Math.round(innerHeight * k / u);
     if (me) build();
@@ -57,7 +57,7 @@ export function createGaze(canvas, alarmAt) {
     if (fell) comet(g, W * 0.92, 110, Math.min(W * 0.8, 620), (now - fell) / 1500, 4.5);
     if (lit.length && !asked && now - tapAt > 1100) { asked = true; look(now, true); }
   }
-  /** Чи склалося сузір'я. Сім зір видно одразу, п'ять і шість лише після паузи (rested): може, ви ще малюєте Ведмедицю. */
+  /** Чи склалося сузір'я. Воно світиться дванадцять секунд і гасне, а в рахунку лишається. Сім зір видно одразу, п'ять і шість лише після паузи (rested): може, ви ще малюєте Ведмедицю. */
   function look(now, rested) {
     const on = lit.filter((s) => !s.out || s.out > now), more = held && now - held.at < 6000 && held.stars.length + on.length === 7, seven = more ? [...held.stars, ...on] : on, b = seven.length >= 7 ? findSky(seven.slice(-7)) : rested ? findSky(on) : null;
     if (!b) return;
@@ -80,9 +80,9 @@ export function createGaze(canvas, alarmAt) {
       g.drawImage(back, 0, 0, W, H);
       g.save(); g.scale(q, q); drawLive(g, room, o, calm ? 1.9 : sec); if (at0 < 0) on(g, null, () => drawSky(g, o, calm ? 1.9 : sec, calm, -1, 1)); g.restore();
       if (at0 >= 0) on(g, null, () => drawAlarm(W / 2, 30, at0, side, 2.04, true));
-      for (const b of Object.values(found)) { g.save(); g.translate(W / 2, 0); drawFound(g, b, now - b.born, now, calm, at0 < 0 ? 1 : 0.35); g.restore(); } drawLit(now);
+      for (const b of Object.values(found)) { const a = seen(b, now) * (at0 < 0 ? 1 : 0.35); if (a > 0) { g.save(); g.translate(W / 2, 0); drawFound(g, b, now - b.born, now, calm, a); g.restore(); } } drawLit(now);
       if (!calm) { g.fillStyle = "#fff"; for (let i = 0; i < 26; i++) { const v = 34 + (i % 5) * 13, y = (i * 97 + sec * v) % SILL, x = (((i * 173 + Math.sin(sec * 0.6 + i) * 26) % W) + W) % W; g.globalAlpha = 0.85; g.beginPath(); g.arc(x, y, 2 + (i % 4), 0, 7); g.fill(); } g.globalAlpha = 1; }
-      for (const b of Object.values(found)) drawName(g, { ...b, x: b.x + W / 2 }, now - b.born, W, at0 < 0 ? 1 : 0.35); if (at0 < 0) drawSamples(g, found, now);
+      for (const b of Object.values(found)) drawName(g, { ...b, x: b.x + W / 2 }, now - b.born, W, seen(b, now) * (at0 < 0 ? 1 : 0.35)); if (at0 < 0) drawSamples(g, found, now);
       // лише підвіконня: вид займає весь екран. 
       const wood = room ? ["#8a5630", "#a86c3c", "#6a3f22"] : ["#f3ead8", "#ffffff", "#d8ccb8"];
       on(g, null, () => { P(`M-10,${SILL} H${W + 10} V${H + 20} H-10Z`, wood[0], 5); P(`M0,${SILL + 9} H${W}`, null, 6, wood[1]); P(`M-10,${SILL + 44} H${W + 10} V${H + 20} H-10Z`, wood[2], 4); });
@@ -114,7 +114,7 @@ export function createGaze(canvas, alarmAt) {
     g.save(); g.translate(W / 2 + shiver, 716 + 116 * low + breath); g.scale(1.22, 1.22); g.rotate(calm ? 0 : Math.sin(sec * 0.7) * 0.02); drawBackCat(g, me); g.restore();
   }
   const wait = (ms) => new Promise((r) => setTimeout(r, calm ? 0 : ms));
-  addEventListener("resize", resize); addEventListener("nebo", () => { if (on0) resize(); });
+  addEventListener("resize", resize);
   canvas.addEventListener("pointerdown", (e) => {
     const x = (e.clientX * W) / innerWidth, y = (e.clientY * H) / innerHeight, f = friends.slice(0, MAX()).find((f) => f.y !== undefined && Math.abs(x - f.x) < 110 * f.s && y > f.y - 50 * f.s);
     if (f) { f.hop = performance.now(); meow(f.look.voice); return say(f.id, ["Мур!", "Гарно ж як", "Дивись, зірка падає!", "Няв"][Math.floor(Math.random() * 4)], 1500); }

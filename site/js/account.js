@@ -40,12 +40,13 @@ export function createAccount({ h, button, note, toast, exit, tone, store, table
 
   return {
     sync,
-    /** Під «Новий стіл» на екрані «Мої столи». */
+    /** Над «Новий стіл» на екрані «Мої столи». */
     row() {
       const who = store.account();
-      return who ? h("div", { className: "signed" }, h("span", { textContent: `Столи збережено: ${who.name}` }), button("Вийти", leave, "link")) : button("Зберегти столи через Google", enter, "link enter");
+      return who ? h("div", { className: "signed" }, h("span", { textContent: `Столи збережено: ${who.name}` }), button("Вийти", leave, "link")) : h("div", { className: "keep" }, h("b", { textContent: "Не загубіть свої побажання" }),
+        h("p", { textContent: "Зараз вони прив'язані до цього телефона. Увійдіть, і вони відкриються всюди." }), button("Увійти через Google", enter));
     },
     /** На першій сторінці: для тих, хто відкрив гру на новому пристрої. */
-    link: () => (store.account() ? null : button("Уже граєте? Увійти через Google", enter, "link enter")),
+    link: () => (store.account() ? null : h("div", { className: "again" }, h("p", { textContent: "Уже граєте? Увійдіть, щоб побачити свої столи й побажання." }), button("Увійти через Google", enter, "link"))),
   };
 }

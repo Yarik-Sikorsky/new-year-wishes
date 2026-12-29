@@ -55,7 +55,7 @@ try {
   await a.click("Почати гру"); await a.sit("Ярик"); await a.wish("З першого телефона", 1);
   const id = await a.page.evaluate(() => location.hash.slice(1));
   assert.equal(await a.tables(), 1); await a.look("2-guest");
-  await a.click("Зберегти столи через Google"); await a.has("Столи збережено: yaryk@example.com"); await a.look("3-signed");
+  await a.click("Увійти через Google"); await a.has("Столи збережено: yaryk@example.com"); await a.look("3-signed");
   let people = await admin(`rooms/${id}/participants`);
   assert.equal(people.length, 1);
   const uid = people[0].name.split("/").pop();
@@ -67,7 +67,7 @@ try {
   if (!(await b.page.$("#name"))) await b.page.locator("#note button.main").click();
   await b.sit("Гість"); await b.wish("З другого телефона", 1);
   assert.equal((await admin(`rooms/${id}/participants`)).length, 2);
-  await b.tables(); await b.click("Зберегти столи через Google"); await b.has("З поверненням!"); await b.look("4-merge");
+  await b.tables(); await b.click("Увійти через Google"); await b.has("З поверненням!"); await b.look("4-merge");
   await b.click("Перенести"); await b.has("Столи збережено: yaryk@example.com");
   people = await admin(`rooms/${id}/participants`);
   assert.deepEqual(people.map((p) => [p.name.split("/").pop(), p.fields.name.stringValue]), [[uid, "Ярик"]]);
@@ -77,7 +77,7 @@ try {
 
   // 3. Новий телефон: увійшов з першої сторінки, столи на місці; вийшов, список порожній
   const c = await phone();
-  await c.open(); await c.click("Уже граєте?"); await c.has("Мої столи"); await c.has("Столи збережено");
+  await c.open(); await c.click("Увійти через Google"); await c.has("Мої столи"); await c.has("Столи збережено");
   assert.equal(await c.page.$$eval(".tables li", (e) => e.length), 1);
   await c.page.reload(); await c.has("Столи збережено");
   await c.click("Вийти"); await c.has("Вийти з акаунта?"); await c.look("5-leave"); await c.click("Вийти"); await c.has("Уже граєте?");

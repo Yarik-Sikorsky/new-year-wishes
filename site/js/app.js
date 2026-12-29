@@ -106,7 +106,7 @@ function showHome() {
   exit();
   const list = tables.list(store.now());
   tone(list.length ? "tables" : "home");
-  if (list.length) return note(h("div", { className: "stack" }, h("h1", { textContent: "Мої столи" }), h("ul", { className: "tables" }, list.map(tableRow)), h("div", { className: "foot" }, button("Новий стіл", showNewTable, "main"), account.row())));
+  if (list.length) return note(h("div", { className: "stack" }, h("h1", { textContent: "Мої столи" }), h("ul", { className: "tables" }, list.map(tableRow)), account.row(), button("Новий стіл", showNewTable, "main")));
   note(h("div", { className: "stack" }, h("h1", { textContent: "Котошапка" }), steps(), button("Почати гру", (e) => startGame(e.currentTarget), "main"), account.link()));
 }
 const tableRow = (t) => h("li", {}, h("button", { type: "button", onclick: () => (location.hash = t.id) },

@@ -81,7 +81,7 @@ export function createGaze(canvas, alarmAt) {
         g.save(); g.translate(f.x, y); g.scale(f.s, f.s); g.rotate(Math.sign(W / 2 - f.x) * 0.03); drawBackCat(g, f.look, calm ? 0 : Math.sin(sec * 1.8 + i * 2)); g.restore(); f.y = y;
       }
       for (const f of shown) { const top = f.y - (nameLift(f.look) - 4) * f.s - 12; pill(f.name, f.x, top, 15); const b = bubbles.find((x) => x.id === f.id && now - x.born < x.life && now > x.born); if (b) pill(b.text, f.x, top - 32, 17, "#ffd23f"); }
-      if (friends.length > shown.length) pill(`і ще ${friends.length - shown.length}`, W / 2, SILL + 88, 15);
+      if (friends.length > shown.length) pill(`і ще ${friends.length - shown.length}`, W / 2, 104, 15);
       drawMe(sec, low);
       const b = bubbles.find((x) => x.id === "me" && now - x.born < x.life); if (b) pill(b.text, W / 2, 548 + 110 * low, 16, b.text[0] === "Ф" ? "#ffd23f" : "#fff");
     }

@@ -10,6 +10,7 @@ import { createSnack, mountBite } from "./snack.js";
 import { createDresser } from "./dresser.js";
 import { createGaze } from "./gaze.js";
 import { styleCode, styleFrom } from "./rooms.js";
+import { drawHatOf } from "./props.js";
 import { createTables } from "./tables.js";
 import { createAccount } from "./account.js";
 import { createStats, readSource } from "./stats.js";
@@ -272,11 +273,16 @@ function showRoom(room) {
     const back = () => { if (step !== steps) return; delete document.body.dataset.near; scene.gaze(false); show("table"); };
     if ($("gaze").hidden) back(); else gaze.close(back);
   }
+  // «До столу» з шапкою вашого столу: одразу видно, куди вона веде
+  const homeButton = () => {
+    const b = button("До столу", leaveWindow), c = h("canvas", { width: 252, height: 162, ariaHidden: "true" }), g = c.getContext("2d");
+    g.scale(1.86, 1.86); drawHatOf(g, style[3], 68, 30, 5); b.prepend(c); return b;
+  };
   scene.onWindow(goWindow);
   const stopGaze = store.watchGaze(room.id, (list) => { gazers = list; showWatchers(); });
   // Хто закрив гру біля вікна, сам зникне за кілька хвилин. Поки дивитеся, нагадуємо, що ви ще тут
   const stay = setInterval(() => { showWatchers(); if (here && told && !document.hidden) store.saveGaze(room.id, true).catch(console.warn); }, GAZE / 2);
-  cleanup.push(() => { ++steps; clearInterval(stay); stopGaze(); here = false; if (told) tellGaze(0); gaze.hide(); scene.gaze(false); scene.onWindow(() => {}); scene.watchers([]); delete document.body.dataset.near; });
+  cleanup.push(() => { ++steps; clearInterval(stay); stopGaze(); here = false; if (told) tellGaze(0); gaze.hide(); scene.gaze(false); scene.onWindow(() => {}); scene.watchers([]); delete document.body.dataset.near; document.body.removeAttribute("data-street"); });
   $("paint").onclick = () => show("room");
   wear(style);
   const myCat = h("button", { type: "button", id: "mycat", ariaLabel: "Мій котик: змінити", onclick: () => show("maker") });
@@ -285,6 +291,7 @@ function showRoom(room) {
     view = next;
     exit(next === "gaze" ? leaveWindow : next === "room" ? leaveRoom : next === "snack" ? () => show("maker") : next === "maker" && p ? () => show("table") : next === "maker" && room.ownerId !== me ? () => show("intro") : next === "intro" && !tables.list(store.now()).length ? null : toTables);
     tone({ intro: "home", maker: "make", snack: "make", table: "table", room: "table", gaze: "table", full: "table" }[next], next !== "intro");
+    document.body.toggleAttribute("data-street", next === "gaze");
     $("title").textContent = next === "maker" ? "Зберіть свого котика" : next === "snack" ? "Що береш із собою?" : next === "room" ? "Кімната" : next === "gaze" ? "Біля вікна" : room.title;
     if (next === "gaze") note(); else if (next === "room") { note(); dresser.open(style); } else { dresser.close(); note({ intro: introCard, maker: maker.form, snack: snack.form, table: cardForm, full: fullCard }[next]); }
     if (next === "maker") maker.open(was !== "snack" && p && { name: p.name, cat: fromCode(p.cat) }, "Далі");
@@ -384,7 +391,7 @@ function showRoom(room) {
     const atTable = view === "table";
     if (isIn) { dropWand(); myCat.replaceChildren(buddy(cats.get(me))); }
     const friends = people.filter((p) => p.id !== me).length;
-    nav(...(view === "gaze" ? [button("До столу", leaveWindow)] : view === "room" ? [button("Готово", leaveRoom)] : atTable && friends ? [button(`Друзі: ${friends}`, showPeople)] : []));
+    nav(...(view === "gaze" ? [homeButton()] : view === "room" ? [button("Готово", leaveRoom)] : atTable && friends ? [button(`Друзі: ${friends}`, showPeople)] : []));
     $("alone").hidden = !atTable || friends > 0;
     $("test").hidden = !atTable || !store.demo; $("paint").hidden = !canDress();
     mineLink.textContent = `Мої: ${cards.length}`; mineLink.hidden = !cards.length;

@@ -181,3 +181,11 @@ body[data-near] #scene{transform-origin:var(--wx) var(--wy);transform:scale(2.6)
 .paper .check{font-size:15px;gap:8px}.paper .check input{appearance:none;flex:none;width:46px;height:28px;border-radius:99px;background:#0f0e0f4d;position:relative;cursor:pointer}.paper .check input::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:translate .15s}.paper .check input:checked{background:var(--ink)}.paper .check input:checked::after{translate:18px 0;background:var(--yellow)}
 @media(max-width:385px){.paper .row .main{padding:6px 13px;font-size:15px}.paper .check{font-size:14px;gap:6px}.paper .check input{width:42px}.paper .check input:checked::after{translate:14px 0}}
 body[data-mini]{background:#9a7bff;--on:#0f0e0f}.grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}.look{font-size:15px;gap:7px}.look .shot{height:104px;border-radius:20px}.pic{border-radius:20px}
+/* Верх читається в кожній кімнаті й на тлі салюту: під назвою й відліком м'яка тінь */
+body:is([data-lit]:not([data-mini]),[data-street]):is([data-tone=table],[data-tone=show],[data-tone=night]) header::before{content:"";position:absolute;inset:-22px -100vw -34px;z-index:-1;pointer-events:none;background:linear-gradient(#0f0e0f94,#0f0e0f78 55%,#0f0e0f00)}
+/* Кнопка «До столу» біля вікна (варіанти для ескізу) */
+[data-street] #nav button{display:flex;white-space:nowrap;align-items:center;justify-content:center;gap:9px}[data-street] #nav canvas{display:none;flex:none}
+[data-street][data-btn="1"] #nav button{background:var(--yellow);font-size:17px;font-weight:900;padding:6px 20px;min-height:48px;box-shadow:0 0 0 3px var(--ink)}
+[data-street]:is([data-btn="2"],[data-btn="3"]) #nav{position:fixed;left:50%;translate:-50% 0;bottom:16px;z-index:1}
+[data-street][data-btn="2"] #nav{width:min(440px,calc(100vw - 32px))}[data-street][data-btn="2"] #nav button{width:100%;min-height:60px;border-radius:22px;background:var(--ink);color:#fff;font-size:19px;box-shadow:0 0 0 3px #fff}
+[data-street][data-btn="3"] #nav button{min-height:70px;padding:4px 28px 4px 14px;border-radius:99px;background:var(--yellow);font-size:21px;font-weight:900;letter-spacing:-.02em;box-shadow:0 0 0 4px var(--ink)}[data-street][data-btn="3"] #nav canvas{display:block;width:84px;height:54px}

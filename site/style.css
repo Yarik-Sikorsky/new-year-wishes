@@ -105,8 +105,9 @@ ol{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:10px;font
 @media(max-height:640px){#ask{padding:8px 14px 11px}#ask span{font-size:16px;margin-bottom:6px}#ask input{height:42px;font-size:20px}.options{--h:116px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:385px){.paper .row{gap:6px 8px}.paper .check{gap:7px}.paper .row .main{padding:6px 14px;font-size:16px}}
-/* Голоси: картки як у шапок, гортаються вниз, видно край третього ряду */
-.options.tall{height:calc(var(--h) + 28px)}.pics.voices{grid-auto-rows:calc((var(--h) - 10px)/2);align-content:start;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;margin:-4px;padding:4px}.voices::-webkit-scrollbar{display:none}
+/* Конструктор: по 12 варіантів, гортаються вниз, видно край третього ряду */
+.options{height:calc(var(--h) + 28px)}.options>*{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;margin:-4px;padding:4px}.options>::-webkit-scrollbar{display:none}
+.maker .pics{grid-auto-rows:calc((var(--h) - 10px)/2);align-content:start}.maker .pics.coat{grid-template-columns:repeat(3,1fr)}.roll .dots{display:grid;grid-template-columns:repeat(6,1fr);justify-items:center;gap:4px;margin-bottom:10px}
 .voices .pic{display:grid;place-items:center;align-content:center;gap:7px;font-size:14px}.wave{display:flex;align-items:center;gap:4px;height:32px}.wave i{width:6px;border-radius:3px;background:var(--ink)}
 /* Друг торкається вашого котика */
 #guest{position:absolute;right:0;bottom:calc(100% - 12px);width:340px;height:200px;pointer-events:none;visibility:hidden}

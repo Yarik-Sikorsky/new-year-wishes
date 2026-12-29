@@ -5,22 +5,25 @@ import { VOICES } from "../site/js/sound.js";
 import { PARTS, fromCode, lookOf, pickCats, randomCat, toCode } from "../site/js/cats.js";
 
 test("котик переживає збереження в базі без змін", () => {
-  for (let i = 0; i < 500; i++) { const cat = randomCat(), code = toCode(cat); assert.match(code, /^[0-9]{7}$/); assert.deepEqual(fromCode(code), cat); }
+  for (let i = 0; i < 500; i++) { const cat = randomCat(), code = toCode(cat); assert.match(code, /^[a-l]{7}$/); assert.deepEqual(fromCode(code), cat); }
 });
 test("зіпсований запис не ламає гру: кіт усе одно є, і щоразу той самий", () => {
-  for (const cat of [undefined, null, "", "999999", "12", "abcdef", 123456, {}]) {
+  for (const cat of [undefined, null, "", "zzzzzzz", "abcdefz", "12", "abcdef", 123456, {}]) {
     assert.equal(fromCode(cat), null);
     const [a, b] = [pickCats([{ id: "u1", cat }]), pickCats([{ id: "u1", cat }])];
     assert.deepEqual(a.get("u1"), b.get("u1")); assert.match(a.get("u1").col, /^#/);
   }
 });
 test("зібраний котик важливіший за випадкового", () => assert.deepEqual(pickCats([{ id: "u1", cat: "202201" }]).get("u1"), lookOf(fromCode("202201"))));
-test("усі варіанти вміщуються в сім цифр", () => { for (const [k, list] of Object.entries(PARTS)) assert.ok(list.length <= (k === "voice" ? 20 : k === "size" ? 5 : 10)); });
+test("у кожної риси рівно 12 варіантів, назви не повторюються", () => { for (const list of Object.values(PARTS)) { assert.equal(list.length, 12); assert.equal(new Set(list).size, 12); } });
 test("кожен голос має свій запис і переживає збереження", () => {
   assert.equal(PARTS.voice.length, VOICES);
-  PARTS.voice.forEach((_, voice) => { const cat = { ...fromCode("2022010"), voice }, code = toCode(cat); assert.match(code, /^[0-9]{7}$/); assert.deepEqual(fromCode(code), cat); assert.ok(existsSync(new URL(`../site/sounds/meow${voice}.mp3`, import.meta.url))); });
+  PARTS.voice.forEach((_, voice) => { const cat = { ...fromCode("2022010"), voice }, code = toCode(cat); assert.match(code, /^[a-l]{7}$/); assert.deepEqual(fromCode(code), cat); assert.ok(existsSync(new URL(`../site/sounds/meow${voice}.mp3`, import.meta.url))); });
 });
-test("котики, збережені до нових голосів, не змінилися", () => { assert.equal(toCode(fromCode("1322455")), "1322455"); assert.equal(fromCode("1322455").voice, 5); assert.equal(fromCode("202201").voice, 1); });
+test("котики зі старими цифровими рядками не змінилися", () => {
+  assert.deepEqual(fromCode("1322455"), { size: 1, color: 3, coat: 2, eyes: 2, whisk: 4, hat: 5, voice: 5 });
+  assert.equal(fromCode("202201").voice, 1); assert.deepEqual([fromCode("6322451").size, fromCode("6322451").voice], [1, 11]);
+});
 test("без вибору коти в різних людей різні", () => {
   const people = Array.from({ length: 15 }, (_, i) => ({ id: "u" + i }));
   assert.ok(new Set([...pickCats(people).values()].map((c) => JSON.stringify(c))).size >= 14);

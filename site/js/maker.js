@@ -3,7 +3,7 @@ import { PARTS, lookOf, randomCat, swatch } from "./cats.js";
 import { pawPair, thumb } from "./scene.js";
 import { meow } from "./sound.js";
 
-const TABS = { size: "Фігура", color: "Колір", eyes: "Очі", whisk: "Вуса", hat: "Шапка", voice: "Голос" };
+const TABS = { size: "Фігура", color: "Колір", eyes: "Очі", whisk: "Личко", hat: "Шапка", voice: "Голос" };
 // Хвилька показує характер голосу
 const WAVES = [[6, 12, 18, 13, 7], [20, 28, 32, 27, 18], [7, 21, 8, 18, 6], [26, 10, 29, 9, 22], [12, 24, 32, 28, 22, 16, 11], [6, 11, 17, 24, 32], [14, 30, 32, 30, 14], [30, 22, 26, 20, 24], [18, 26, 12], [5, 10, 14, 9], [32, 25, 18, 12, 7], [26, 32, 32, 32, 26]];
 
@@ -32,15 +32,16 @@ export function createMaker(h, onChange, onSing = () => {}) {
     return b;
   }));
   function draw(focus) {
-    const slid = options.querySelector(".voices")?.scrollTop ?? 0;
-    options.classList.toggle("tall", tab === "voice"); // видно край третього ряду, тож зрозуміло, що голоси гортаються вниз
+    const slid = options.firstChild?.scrollTop ?? 0, same = options.dataset.tab === tab;
+    options.dataset.tab = tab; // по 12 варіантів, гортаються вниз: видно край третього ряду, тож зрозуміло, що там є ще
     tabs.replaceChildren(...Object.entries(TABS).map(([key, title]) => h("button", { type: "button", className: "tab", textContent: title, ariaPressed: String(key === tab), onclick: () => { tab = key; draw(".tab[aria-pressed=true]"); } })));
     options.replaceChildren(...(tab === "color"
-      ? [h("div", { className: "dots" }, PARTS.color.map((_, i) => { const dot = h("i"); dot.style.background = swatch(i); return choice("color", i, "dot", dot); })), pictures("coat")]
+      ? [h("div", { className: "roll" }, h("div", { className: "dots" }, PARTS.color.map((_, i) => { const dot = h("i"); dot.style.background = swatch(i); return choice("color", i, "dot", dot); })), pictures("coat"))]
       : tab === "voice" ? [voices()] : [pictures(tab)]));
-    const list = options.querySelector(".voices"), mine = list?.querySelector("[aria-pressed=true]");
-    if (mine) { // лишаємо, де гортали, але обраний голос завжди видно
-      list.scrollTop = slid; const l = list.getBoundingClientRect(), m = mine.getBoundingClientRect();
+    const list = options.firstChild, mine = [...list.querySelectorAll("[aria-pressed=true]")].at(-1);
+    if (same) list.scrollTop = slid;
+    if (mine && (tab !== "color" || !same)) { // лишаємо, де гортали, але обране завжди видно
+      const l = list.getBoundingClientRect(), m = mine.getBoundingClientRect();
       if (m.top < l.top || m.bottom > l.bottom) list.scrollTop += m.top - l.top - (m.top < l.top ? 14 : l.height - m.height - 14);
     }
     if (focus) form.querySelector(focus)?.focus({ preventScroll: true }); // кнопки щойно перемальовано, повертаємо місце для клавіатури

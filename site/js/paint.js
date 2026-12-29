@@ -1,4 +1,5 @@
 // Малюнок на canvas: рівна заливка й товста чорна лінія. Лише малює, нічого не знає про гру.
+import { COATS, HATS as MORE_HATS, IRIS, bridge, face, mouth, overEye, shine, underEye } from "./looks.js";
 export const INK = "#0f0e0f";
 let g, seed = 5;
 /** Малює на вказаному полотні. Однакове зерно дає однаковий малюнок. */
@@ -26,8 +27,17 @@ const shade = (x, y, a, b) => E(x, y, a, b, "rgba(0,0,0,.25)");
 // Одиниці кота: (0, 0) це маківка між вухами, голова завширшки близько 215. half і top: скільки місця треба пухкому котові й шапці.
 export const CAT = { half: 242, top: 116 };
 const MILK = "#ebe6dd";
-const SIDES = [[116, 190, 122, 400, 126], [140, 210, 160, 440, 172], [186, 140, 226, 280, 234]]; // боки: худий, звичайний, пухкий
-const BODY = SIDES.map(([x1, y1, x2, y2, e]) => `M${-e},1100 L${-e},720 C${-x2},${y2} ${-x1},${y1} -108,76 C-99,40 -96,-6 -86,-34 Q-80,-46 -70,-36 L-46,1 Q0,-5 46,1 L70,-36 Q80,-46 86,-34 C96,-6 99,40 108,76 C${x1},${y1} ${x2},${y2} ${e},720 L${e},1100Z`);
+// боки: худий, звичайний, пухкий, тоненький, груша, качок, кулька, вухань, капловухий, щокатий, рись, пухнастий
+const SIDES = [[116, 190, 122, 400, 126], [140, 210, 160, 440, 172], [186, 140, 226, 280, 234], [72, 150, 62, 330, 86], [104, 250, 226, 330, 236], [262, 110, 168, 330, 118], [312, 96, 262, 400, 96], [136, 210, 156, 440, 166], [150, 170, 186, 380, 196], [214, 76, 92, 250, 150], [150, 190, 180, 400, 190], [172, 150, 196, 340, 204]];
+const EAR = "L-46,1 Q0,-5 46,1 L70,-36 Q80,-46 86,-34 C96,-6 99,40 108,76";
+const HEADS = { 7: ["C-104,40 -122,-34 -112,-82 Q-106,-98 -92,-84 L-40,1", "Q0,-5 40,1 L92,-84 Q106,-98 112,-82 C122,-34 104,40 108,76"], 8: ["C-106,34 -88,-2 -50,-6", "Q0,-12 50,-6 C88,-2 106,34 108,76"] };
+const BODY = SIDES.map(([x1, y1, x2, y2, e], i) => {
+  const [left, right] = HEADS[i] ?? ["C-99,40 -96,-6 -86,-34 Q-80,-46 -70,-36", EAR];
+  if (i !== 11) return `M${-e},1100 L${-e},720 C${-x2},${y2} ${-x1},${y1} -108,76 ${left} ${right} C${x1},${y1} ${x2},${y2} ${e},720 L${e},1100Z`;
+  let l = "", r = ""; // пухнастий: шерсть пасмами по боках
+  for (let y = 84; y < 720; y += 44) { const a = catSide(i, y + 32) + 15, b = catSide(i, y + 44) - 7; r += ` Q${a - 8},${y + 8} ${a},${y + 34} L${b},${y + 44}`; l = ` L${-a},${y + 34} Q${8 - a},${y + 8} ${7 - catSide(i, y)},${y}` + l; }
+  return `M${-e},1100 L${-e},720${l} L-108,76 ${left} ${right}${r} L${e},1100Z`;
+});
 /** Половина ширини кота на висоті y. */
 export function catSide(size, y) {
   const [x1, y1, x2, y2, e] = SIDES[size];
@@ -36,7 +46,7 @@ export function catSide(size, y) {
   return e;
 }
 /** На скільки над маківкою писати ім'я, щоб не закрити шапку. */
-export const nameLift = (c) => (c.hat === 4 ? 66 : c.hat ? 112 : 50);
+export const nameLift = (c) => (c.hat === 4 || c.hat === 11 ? (c.size === 7 ? 104 : 66) : c.hat ? 116 : c.size === 7 ? 104 : c.size === 10 ? 82 : 50);
 /** Тулуб і шапка без обличчя: обличчя домальовує drawFace, щоб воно могло змінюватися. */
 export function drawCat(c) {
   const body = BODY[c.size], [x1, y1, x2, y2, e] = SIDES[c.size], side = (y) => catSide(c.size, y);
@@ -44,11 +54,17 @@ export function drawCat(c) {
   if (c.coat === 1) { const a = Math.round((58 * e) / 172), b = Math.round((88 * e) / 172); P(`M0,42 C-12,72 -34,96 ${-a},118 C${-b},170 ${-b},330 ${-b},520 V1100 H${b} V520 C${b},330 ${b},170 ${a},118 C34,96 12,72 0,42Z`, c.bib); }
   if (c.coat === 2) { P("M-30,2 h16 v24 q-8,16 -16,0z M-8,0 h16 v38 q-8,18 -16,0z M14,2 h16 v24 q-8,16 -16,0z", c.dark); for (const y of [200, 275, 350]) { const a = side(y), b = side(y + 34); mirror(() => P(`M${a},${y} Q${a - 56},${y + 2} ${a - 72},${y + 17} Q${a - 56},${y + 32} ${b},${y + 34}Z`, c.dark)); } }
   if (c.coat === 3) { P("M16,-1 L46,1 L70,-36 Q80,-46 86,-34 C96,-6 99,40 106,72 Q74,128 34,84 Q8,44 16,-1Z", c.dark); E(52 - side(215), 215, 34, 28, c.dark); E(side(290) - 66, 285, 42, 34, c.dark); E(70 - side(340), 345, 26, 22, c.dark); }
+  COATS[c.coat]?.(c, body, side);
   P(`M108,76 C${x1},${y1} ${x2},${y2} ${e},720 V1100 H${e - 30} V720 C${x2 - 28},${y2} ${x1 - 16},${y1} 108,76Z`, "rgba(0,0,0,.08)");
-  mirror(() => P("M77,-24 Q88,8 91,22 Q72,12 56,10 Q68,-8 77,-24Z", "rgba(0,0,0,.17)"));
+  if (c.size === 7) mirror(() => P("M99,-68 Q108,-20 100,24 Q76,8 56,6 Q80,-30 99,-68Z", "rgba(0,0,0,.17)"));
+  else if (c.size !== 8) mirror(() => P("M77,-24 Q88,8 91,22 Q72,12 56,10 Q68,-8 77,-24Z", "rgba(0,0,0,.17)"));
   P(body, null, 8);
-  if (c.size === 2) P("M-46,150 Q0,176 46,150", null, 5);
-  HATS[c.hat]?.();
+  if (c.size === 8) mirror(() => P("M44,-7 Q88,-20 106,34 Q108,46 96,44 Q62,36 44,-7Z", c.coat === 4 ? c.dark : mix(c.col, "#000000", 0.14), 7)); // капловухий
+  if (c.size === 10) mirror(() => { P("M80,-42 L98,-78 M76,-42 L80,-76 M85,-34 L108,-60", null, 7); P("M106,82 L146,104 L116,112 L142,138 L110,136", c.col, 7); }); // китички й баки рисі
+  if (c.size === 9) mirror(() => P("M126,116 q10,14 2,30", null, 5));
+  if (c.size === 5) P("M-86,214 Q-44,250 0,222 Q44,250 86,214 M0,222 V262", null, 6); // груди качка
+  if (c.size === 2 || c.size === 6) P("M-46,150 Q0,176 46,150", null, 5);
+  (HATS[c.hat] ?? MORE_HATS[c.hat])?.();
 }
 const HATS = [
   null,
@@ -67,6 +83,7 @@ const RED = "#7c1f22", TEAR = "#a9dcec";
 /** mood: null звичайне обличчя | wide очі широко відкриті | laugh | love | cry | grump | cool. look: погляд від -1 до 1. */
 export function drawFace(c, { mood, blink, look = [0, 0] } = {}) {
   const [lx, ly] = look;
+  if (c.eyes === 7) mirror(() => underEye(c, mood));
   both((k) => {
     const x = 54 * k;
     if (mood === "purr") { P(`M${x - 25},80 Q${x},50 ${x + 25},80`, null, 8); E(82 * k, 104, 17, 10, "rgba(236,110,110,.5)"); }
@@ -79,8 +96,9 @@ export function drawFace(c, { mood, blink, look = [0, 0] } = {}) {
       if (blink) P(`M${x - 24},74 Q${x},84 ${x + 24},74`, null, 7);
       else {
         E(x, 72, 25, 23, "#fdfdfb", 6.5);
-        if (c.eyes === 4) { E(px, py, 15.5, 16.5, k < 0 ? "#58b4d6" : "#e8b23c", 3); E(px, py, 7.5, 11, INK); } else E(px, py, 12.5, low ? 12 : 14.5, INK);
-        E(px + 4, py - (low ? 2 : 6), 4.4, 4.4, "#ffffff");
+        if (c.eyes === 4) { E(px, py, 15.5, 16.5, k < 0 ? "#58b4d6" : "#e8b23c", 3); E(px, py, 7.5, 11, INK); } else if (IRIS[c.eyes]) { const big = c.eyes === 8 ? 18 : 15.5; E(px, py, big, big + 1, IRIS[c.eyes], 3); if (c.eyes === 9) E(px, py, 3.8, 14, INK); else E(px, py, 8.5, 10, INK); }
+        else E(px, py, 12.5, low ? 12 : 14.5, INK);
+        if (c.eyes === 8) shine(c, px, py); else E(px + 4, py - (low ? 2 : 6), 4.4, 4.4, "#ffffff");
       }
       const lid = c.patch && k > 0 ? c.patch : c.col;
       g.save(); g.scale(k, 1);
@@ -100,12 +118,15 @@ export function drawFace(c, { mood, blink, look = [0, 0] } = {}) {
     g.save(); g.scale(k, 1);
     if (c.eyes === 3 && mood !== "laugh") P(mood && mood !== "meow" && mood !== "wink" ? "M78,38 l9,-9 M86,47 l11,-6 M69,32 l5,-10" : "M66,50 l7,-14 M74,57 l13,-11 M79,66 l15,-5", null, 5);
     if (c.eyes === 5) { const big = ["wide", "love", "cry", "grump", "cool"].includes(mood) ? 7 : 0; E(54, 72, 39 + big, 37 + big, big ? null : "rgba(255,255,255,.25)", 7, "#b5352c"); }
+    overEye(c, mood, blink);
     P(WHISKERS[c.whisk] ?? "M113,80 Q134,74 154,74 M116,94 Q136,94 156,100", null, 5);
     g.restore();
   });
   if (c.eyes === 5) P("M-15,68 Q0,58 15,68", null, 7, "#b5352c");
+  bridge(c, mood);
   if (c.whisk === 5) { P("M-84,104 Q-62,96 -40,108 Q0,96 40,108 Q62,96 84,104 Q104,136 84,158 Q84,190 54,196 Q38,226 0,232 Q-38,226 -54,196 Q-84,190 -84,158 Q-104,136 -84,104Z", "#fbf8f0", 6.5); P("M-34,168 q-6,14 4,26 M34,168 q6,14 -4,26 M0,176 v26", null, 4, "#b9b1a0"); }
-  if (mood === "laugh") { P("M-36,106 Q0,116 36,106 Q34,160 0,160 Q-34,160 -36,106Z", RED, 6); P("M-20,150 Q0,128 20,150 Q12,157 0,157 Q-12,157 -20,150Z", "#ee8f8a"); }
+  if (mouth(c, mood)) { /* помаду намальовано */ }
+  else if (mood === "laugh") { P("M-36,106 Q0,116 36,106 Q34,160 0,160 Q-34,160 -36,106Z", RED, 6); P("M-20,150 Q0,128 20,150 Q12,157 0,157 Q-12,157 -20,150Z", "#ee8f8a"); }
   else if (mood === "love") P("M-22,108 Q0,132 22,108", null, 6);
   else if (mood === "cry" || mood === "grump") P("M-20,126 Q0,104 20,126", null, 6);
   else if (mood === "cool") P("M-14,114 Q8,122 26,104", null, 6);
@@ -113,6 +134,7 @@ export function drawFace(c, { mood, blink, look = [0, 0] } = {}) {
   else if (mood === "meow") { P("M-17,104 Q0,98 17,104 Q18,142 0,142 Q-18,142 -17,104Z", RED, 6); P("M-10,136 Q0,122 10,136 Q5,140 0,140 Q-5,140 -10,136Z", "#ee8f8a"); }
   else if (mood === "hiss") { P("M-22,122 Q0,100 22,122 Q16,136 0,136 Q-16,136 -22,122Z", RED, 5.5); P("M-13,114 L-9,123 L-4,111Z", "#ffffff", 2); }
   else P("M0,92 Q-4,104 -14,102 M0,92 Q4,104 14,102", null, 4.5);
+  face(c);
   if (MOUSTACHE[c.whisk]) mirror(() => P(MOUSTACHE[c.whisk], c.hair, 5.5));
   P("M-7,84 Q0,80 7,84 Q6,92 0,94 Q-6,92 -7,84Z", INK, 2);
 }
@@ -131,7 +153,7 @@ export function drawClap(c, open, up) {
 }
 export function drawPaw(c, x, y, s) { at(x, y, 0, () => { E(0, 0, 29, 22, c.bib ?? c.col, 7.5); P("M-8,5 v12 M8,5 v12", null, 4.5); }, s); }
 
-export { P, E, at }; // для food.js
+export { P, E, at, inside, mirror }; // для food.js і looks.js
 /* ---------- Кімната і стіл ---------- */
 export const SCALE = 0.359; // предмети намальовано у великих одиницях
 const FRAME = "#e2ddd4";

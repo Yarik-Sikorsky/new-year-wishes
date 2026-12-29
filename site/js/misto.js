@@ -117,8 +117,9 @@ function spruces(w, seed) {
 }
 const WOOD = [pines, spruces];
 
-/** Намалювати землю: n 1–4 місто, 5–6 ліс. o як у вікна; lift піднімає землю, house: де цікаве, щоб його не закривали котики. */
+/** Місто й ліс далеко й низько: більшість вікна займає небо, на ньому малюють сузір'я (власник 29.12).
+    Намалювати землю: n 1–4 місто, 5–6 ліс. o як у вікна; lift піднімає землю, house: де цікаве, щоб його не закривали котики. */
 export function drawPlace(ctx, o, n, seed = 1) {
-  const s = Math.min(1.7, Math.max(o.kind === "slit" ? 0.62 : 0.85, o.h / 165)), was = g; g = ctx; g.save(); g.translate(o.x, o.bottom - (o.lift ?? 0)); g.scale(s, s);
+  const s = o.lift ? 0.84 : o.kind === "slit" ? 0.46 : 0.64, was = g; g = ctx; g.save(); g.translate(o.x, o.bottom - (o.lift ?? 0)); g.scale(s, s);
   const w = o.w / s, f = o.house ?? (o.wide ? 0.68 : 0.34); n > 4 ? WOOD[n - 5](w, seed) : CITY[n - 1](w, f, seed); g.globalAlpha = 1; g.restore(); g = was;
 }

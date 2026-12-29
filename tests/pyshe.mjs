@@ -37,6 +37,9 @@ try {
   // 4. Почав і передумав: за кілька секунд блокнот зникає, записки немає
   await wait(1800); await b.page.type("#text", "Хм"); await sees(a, 1); await sees(a, 0); assert.equal((await a.page.evaluate(() => window.threw)).length, 2);
 
+  // 4а. Дописав, довго перечитував і лише тоді кинув: записка теж летить
+  await wait(1800); await b.page.type("#text", " добре"); await sees(a, 1); await sees(a, 0); await b.click("Кинути в шапку"); await b.has("Мої: 4"); await threw(a, 3);
+
   // 5. Пишуть обоє: кожен бачить лише іншого
   await wait(1800); await b.page.type("#text", "м"); await a.page.type("#text", "І я"); await sees(a, 1); await sees(b, 1);
   assert.notDeepEqual(await a.page.evaluate(() => window.writers), await b.page.evaluate(() => window.writers));

@@ -193,7 +193,8 @@ function showRoom(room) {
     const spot = last === null ? null : scene.countPlace(last); big.style.top = spot ? `calc(${spot[0]} * var(--u))` : ""; big.style.fontSize = spot ? `calc(${spot[1]} * var(--u))` : "";
     document.body.toggleAttribute("data-final", Boolean(spot) && last <= 10);
     if (last === null) dropWand(); else if (!wand && myCat.firstChild) { myCat.replaceChildren(buddy(cats.get(me), [1])); wand = holdWand(myCat, cats.get(me), () => (room.drawAt - store.now()) / 1000, matchMedia("(prefers-reduced-motion: reduce)").matches); }
-    $("clock").textContent = last !== null ? "Остання хвилина!" : `через ${d ? days(d) + " " : ""}${p(Math.floor(s / 3600) % 24)}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`;
+    $("clock").classList.toggle("word", last !== null);
+    $("clock").textContent = last !== null ? "Остання хвилина!" : `${d ? days(d) + " " : ""}${p(Math.floor(s / 3600) % 24)}:${p(Math.floor(s / 60) % 60)}${d ? "" : ":" + p(s % 60)}`;
   };
 
   // Друг за посиланням спершу бачить пояснення, організатор уже бачив його на першій сторінці

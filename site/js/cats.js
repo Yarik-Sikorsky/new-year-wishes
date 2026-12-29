@@ -1,5 +1,5 @@
 // З чого складається котик. У базі це рядок із семи цифр (старі котики без голосу мають шість), по одній на кожну рису в порядку PARTS.
-const COLORS = [["Рудий", "#d9763a", "#a9521f"], ["Сірий", "#9aa1a4", "#6b7276"], ["Чорний", "#4d4a4c", "#2b282a"], ["Білий", "#e9e5dd", "#b99d7f"], ["Рожевий", "#dd979e", "#b96d76"], ["Синій", "#28506a", "#173548"], ["Бузковий", "#a893c4", "#7d679c"]];
+const COLORS = [["Рудий", "#ff8a3d", "#d9601a"], ["Сірий", "#b7c0cc", "#8791a1"], ["Чорний", "#443d52", "#28222f"], ["Білий", "#fffaf2", "#e0b88c"], ["Рожевий", "#ff9fb2", "#f0708b"], ["Синій", "#2b83e6", "#1a5cb0"], ["Бузковий", "#c3a8ff", "#9674ea"]];
 // Порядок і номери не змінюй: за ними вже збережено котів. Нові варіанти додавай лише в кінець списку.
 export const PARTS = {
   size: ["Худий", "Звичайний", "Пухкий"],
@@ -31,7 +31,7 @@ export const randomCat = (random = Math.random) => Object.fromEntries(KEYS.map((
 /** Риси → кольори й форми, які розуміє paint.js. */
 export function lookOf(cat) {
   const [, col, dark] = COLORS[cat.color];
-  return { ...cat, col, dark, bib: cat.coat === 1 ? (cat.color === 3 ? "#cfae8b" : "#ebe6dd") : null, patch: cat.coat === 3 ? dark : null, hair: [0, 2, 5].includes(cat.color) ? "#f3ecd9" : "#6b3f2a" };
+  return { ...cat, col, dark, bib: cat.coat === 1 ? (cat.color === 3 ? "#cfae8b" : "#fffaf2") : null, patch: cat.coat === 3 ? dark : null, hair: [0, 2, 5].includes(cat.color) ? "#fffaf0" : "#6b3f2a" };
 }
 /** Котик кожного учасника. Хто його не зібрав, отримує сталого за своїм номером. */
 export function pickCats(people) {

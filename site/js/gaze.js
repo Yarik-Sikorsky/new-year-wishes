@@ -3,7 +3,7 @@ import { ALARM, E, P, catSide, drawAlarm, drawCat, drawPaw, nameLift, on } from 
 import { drawSky } from "./view.js";
 import { comet, spark } from "./nebo.js";
 import { ALL, drawFound, drawName, drawSamples, findSky, nameOf } from "./suzirya.js";
-import { drawLive, drawView } from "./rooms.js";
+import { drawLive, drawView, raised } from "./rooms.js";
 import { meow } from "./sound.js";
 
 const TOP = 26, H = 844, SILL = 726, INK = "#0f0e0f", REST = 3000, STAY = 12000, COLORS = ["#ffffff", "#ffe9a8", "#cfe0ff"];
@@ -30,9 +30,9 @@ export function createGaze(canvas, alarmAt) {
     if (me) build();
   }
   function build() {
-    q = W > 760 ? 2.7 : 2.4; o = { x: 0, y: 0, w: W / q, h: SILL / q, bottom: SILL / q, cols: 1, wide: false, R: 40 };
+    q = W > 760 ? 2.7 : 2.4; o = { x: 0, y: 0, w: W / q, h: SILL / q, bottom: SILL / q, cols: 1, wide: false, R: 40, lift: W > 760 ? 32 : 52 };
     back = document.createElement("canvas"); back.width = canvas.width; back.height = canvas.height;
-    const b = back.getContext("2d"); b.scale(k * q, k * q); b.save(); b.beginPath(); b.rect(0, 0, o.w, o.h); b.clip(); const low = { ...o, y: TOP, h: o.h - TOP, lift: W > 760 ? 26 : 38, house: W > 760 ? 0.2 : 0.3 }; on(b, 29, () => drawView(b, room, low)); b.restore(); b.setTransform(1, 0, 0, 1, 0, 0); const cut = Math.ceil((TOP + 1) * k * q); const dot = document.createElement("canvas"); dot.width = dot.height = 1; dot.getContext("2d").drawImage(back, 0, cut, back.width, 1, 0, 0, 1, 1); // верх під назвою: віддзеркалене небо, що переходить у рівний колір, без видимої межі
+    const b = back.getContext("2d"); b.scale(k * q, k * q); b.save(); b.beginPath(); b.rect(0, 0, o.w, o.h); b.clip(); const low = { ...o, y: TOP, h: o.h - TOP, house: W > 760 ? 0.2 : 0.3 }; on(b, 29, () => drawView(b, room, low)); b.restore(); b.setTransform(1, 0, 0, 1, 0, 0); const cut = Math.ceil((TOP + 1) * k * q); const dot = document.createElement("canvas"); dot.width = dot.height = 1; dot.getContext("2d").drawImage(back, 0, cut, back.width, 1, 0, 0, 1, 1); // верх під назвою: віддзеркалене небо, що переходить у рівний колір, без видимої межі
     b.save(); b.scale(1, -1); b.drawImage(back, 0, cut, back.width, cut, 0, -cut, back.width, cut); b.restore();
     const [cr, cg, cb] = dot.getContext("2d").getImageData(0, 0, 1, 1).data, fade = b.createLinearGradient(0, 0, 0, cut); fade.addColorStop(0, `rgb(${cr},${cg},${cb})`); fade.addColorStop(0.55, `rgb(${cr},${cg},${cb})`); fade.addColorStop(1, `rgba(${cr},${cg},${cb},0)`); b.fillStyle = fade; b.fillRect(0, 0, back.width, cut);
   }
@@ -78,7 +78,7 @@ export function createGaze(canvas, alarmAt) {
     if (part !== part0) { part0 = part; if (part === 1) { lit = []; fell = 0; bubbles = bubbles.filter((b) => b.id !== "me"); } if (part === 2) friends.slice(0, 2).forEach((f, i) => say(f.id, i ? "Ой!" : "Ховайся!", 1500)); if (part === 3) { const f = friends[0]; f ? say(f.id, "Фух… збили!", 2200) : say("me", "Фух… збили!", 2200); } }
     if (!still) {
       g.drawImage(back, 0, 0, W, H);
-      g.save(); g.scale(q, q); drawLive(g, room, o, calm ? 1.9 : sec); if (at0 < 0) on(g, null, () => drawSky(g, o, calm ? 1.9 : sec, calm, -1, 1)); g.restore();
+      g.save(); g.scale(q, q); drawLive(g, room, raised(room, o), calm ? 1.9 : sec); if (at0 < 0) on(g, null, () => drawSky(g, o, calm ? 1.9 : sec, calm, -1, 1)); g.restore();
       if (at0 >= 0) on(g, null, () => drawAlarm(W / 2, 30, at0, side, 2.04, true));
       for (const b of Object.values(found)) { const a = seen(b, now) * (at0 < 0 ? 1 : 0.35); if (a > 0) { g.save(); g.translate(W / 2, 0); drawFound(g, b, now - b.born, now, calm, a); g.restore(); } } drawLit(now);
       if (!calm) { g.fillStyle = "#fff"; for (let i = 0; i < 26; i++) { const v = 34 + (i % 5) * 13, y = (i * 97 + sec * v) % SILL, x = (((i * 173 + Math.sin(sec * 0.6 + i) * 26) % W) + W) % W; g.globalAlpha = 0.85; g.beginPath(); g.arc(x, y, 2 + (i % 4), 0, 7); g.fill(); } g.globalAlpha = 1; }

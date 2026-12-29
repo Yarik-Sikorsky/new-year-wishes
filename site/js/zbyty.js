@@ -79,7 +79,7 @@ export function createZbyty(canvas, { size, team, pill, cheer, onPlay }) {
     if (!playing) return;
     const p = at(e); try { canvas.setPointerCapture(e.pointerId); } catch { /* і без цього працює */ }
     if (onList(p) && !near(aimAt(e, p), wide > 0.5 ? 60 : 130).length) { // під пальцем шахед: це постріл, а не список
-      if (!pick) pick = { id: e.pointerId, y0: p.y, from: scroll, moved: 0 }; touched = true; return; }
+      if (!pick) pick = { id: e.pointerId, y0: p.y, from: scroll, moved: 0, slip: wide < 0.5 && !hand && time - fired < 0.8 }; touched = true; return; }
     if (!hand) { hand = { id: e.pointerId }; lamp = aimAt(e, p); }
   });
   canvas.addEventListener("pointermove", (e) => {
@@ -88,7 +88,8 @@ export function createZbyty(canvas, { size, team, pill, cheer, onPlay }) {
     if (hand ? hand.id === e.pointerId : e.pointerType === "mouse" && !onList(p)) lamp = aimAt(e, p);
   });
   const up = (e) => {
-    if (pick?.id === e.pointerId) { const i = pick.moved > 8 ? Math.round(scroll) : Math.round(chosen + (at(e).y - LIST) / STEP); pick = null; choose(i); return; }
+    if (pick?.id === e.pointerId) { if (pick.slip && pick.moved <= 8) { pick = null; return; } // щойно стріляли: це промах повз шахеда, а не вибір зброї
+      const i = pick.moved > 8 ? Math.round(scroll) : Math.round(chosen + (at(e).y - LIST) / STEP); pick = null; choose(i); return; }
     if (hand?.id !== e.pointerId) return;
     hand = null; lock = null; if (playing && e.type === "pointerup" && !WEAPONS[chosen].hold && time >= ready[chosen] && lamp.y < head - 30) fire(chosen);
   };
@@ -100,7 +101,7 @@ export function createZbyty(canvas, { size, team, pill, cheer, onPlay }) {
     time += dt; if (time > READY) left -= dt; const W = size(), w = WEAPONS[chosen];
     const sway = !touched && !calm && time > 0.5 && time < 2.9 ? Math.sin((time - 0.5) * 2.62) * 0.42 : 0; // список сам хитається туди-сюди: видно, що його гортають
     if (!pick) scroll += (chosen + sway - scroll) * Math.min(1, dt * 14);
-    wide += ((pick || time < until ? 1 : 0) - wide) * Math.min(1, dt * 9);
+    wide += (((pick && !(pick.slip && pick.moved <= 8)) || time < until ? 1 : 0) - wide) * Math.min(1, dt * 9);
     if (time > next && left > 2.2) { spawn(); next = time + 1.2 - Math.min(time - READY, ROUND) * 0.018 + Math.random() * 0.3; }
     for (const d of drones) {
       d.x += d.dir * d.v * dt; if (d.hp >= d.full || time - (d.puffed ?? 0) < 0.045) continue; // підбитий тягне дим

@@ -12,7 +12,8 @@ const browser = await launch({ executablePath: process.env.CHROME || "/usr/bin/g
 const run = async (width, height, way, no) => {
   const page = await browser.newPage(), errors = []; page.on("pageerror", (e) => errors.push(e.message)); await page.setViewport({ width, height, hasTouch: width < 760 });
   await page.evaluateOnNewDocument(() => { // бот бачить, де намальовано шахедів
-    window.seen = []; let at = null; const move = CanvasRenderingContext2D.prototype.translate;
+    window.seen = []; window.siren = []; let at = null; // siren: коли вмикався запис сирени (він довший за 5 секунд, «пух» коротший)
+    const play = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { if (!this.loop && Math.abs(this.buffer.duration - 5.85) < 0.12) siren.push(performance.now()); return play.apply(this, a); }; const move = CanvasRenderingContext2D.prototype.translate;
     CanvasRenderingContext2D.prototype.translate = function (x, y) { at = [x, y]; return move.call(this, x, y); };
     const draw = CanvasRenderingContext2D.prototype.drawImage; CanvasRenderingContext2D.prototype.drawImage = function (c, x, y, w, ...a) { if (x === -90 && w === 180 && at) seen.push([...at, performance.now()]); return draw.call(this, c, x, y, w, ...a); };
   });
@@ -31,7 +32,12 @@ const run = async (width, height, way, no) => {
     } else await sleep(40);
   }
   if (page.d) await page.mouse.up();
-  const text = await page.$eval("#zbyto", (e) => e.innerText.replace(/\n+/g, " | ")); await snap("kinets"); console.log(width, "зброя", way, text, Math.round((Date.now() - t0) / 1000) + " с");
+  const text = await page.$eval("#zbyto", (e) => e.innerText.replace(/\n+/g, " | ")); await snap("kinets"); const rang = await page.evaluate(() => siren.length); assert.ok(rang >= 6, `сирена замовкла під час бою: ${rang}`);
+  if (way === 2) { // підсумок зникає сам, далі тиша й небо
+    await page.waitForFunction(() => document.getElementById("zbyto").hidden, { timeout: 9000 }); await sleep(600); await snap("nebo"); await sleep(30000); assert.equal(await page.evaluate(() => siren.length), rang, "сирена лунає після бою"); assert.ok(await page.$eval("#zbyty", (e) => e.hidden));
+    console.log(width, "після бою 38 секунд тихо, сирен за бій:", rang); await page.waitForSelector("#zbyty:not([hidden])", { timeout: 40000 }); console.log(width, "наступна тривога прийшла"); await sleep(500); await page.click("#zbyty .main"); await sleep(900); await page.click("#back"); await sleep(200); assert.ok(await page.$eval("#zbyto", (e) => e.hidden)); assert.deepEqual(errors, []); return page.close();
+  }
+  console.log(width, "зброя", way, text, Math.round((Date.now() - t0) / 1000) + " с");
   // «Ще раз», стрілка спиняє лише гру, далі «До столу»
   await page.click("#zbyto .main"); await sleep(600); assert.ok(await page.$eval("#zbyto", (e) => e.hidden)); await page.click("#back"); await sleep(200);
   assert.equal(await page.$eval("#gaze", (e) => e.hidden), false); assert.ok(await page.$eval("#zbyty", (e) => e.hidden));

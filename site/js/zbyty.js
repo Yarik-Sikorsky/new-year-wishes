@@ -16,8 +16,9 @@ export function createZbyty(canvas, { size, team, pill, cheer, onPlay }) {
   const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
   const go = el("section", { id: "zbyty", hidden: true }, el("h2", { textContent: "Летять шахеди!" }), el("p", { textContent: "Зіб'ємо їх разом?" }), el("div", { className: "duo" }, el("button", { type: "button", textContent: "Ні", onclick: () => { asking = false; refused = true; buttons(); } }), el("button", { type: "button", className: "main", textContent: "Збиваємо!", onclick: () => start() })));
   go.setAttribute("role", "status");
-  const title = el("h2", { tabIndex: -1 }), line = el("p"), card = el("section", { id: "zbyto", hidden: true }, title, line, el("button", { type: "button", className: "main", textContent: "Ще раз", onclick: () => start() }));
-  canvas.after(go, card);
+  const title = el("h2", { tabIndex: -1 }), line = el("p"), shut = document.getElementById("pclose").cloneNode(true), card = el("section", { id: "zbyto", hidden: true }, shut, title, line, el("button", { type: "button", className: "main", textContent: "Ще раз", onclick: () => start() }));
+  shut.id = ""; shut.classList.add("shut"); shut.onclick = () => stop(); canvas.after(go, card);
+  let over0 = 0, timer = 0; // коли скінчився бій; за скільки підсумок сам зникає
   let asking = false, refused = false, playing = false, allowed = true, open = false; // asking: саме питаємо, refused: на цю тривогу вже сказали «ні»
   let left = 0, time = 0, next = 0, last = 0, hits = 0, all = 0, head = 600, me = null, food = 2;
   let drones = [], flying = [], bits = [], smoke = [], booms = [], hand = null, lamp = null, fired = -9, ready = [], lock = null, dron = null;
@@ -26,15 +27,16 @@ export function createZbyty(canvas, { size, team, pill, cheer, onPlay }) {
 
   const buttons = () => { go.hidden = !open || !allowed || !asking || playing || !card.hidden; };
   function start() {
+    clearTimeout(timer);
     playing = true; asking = false; left = ROUND; time = 0; next = READY; last = 0; hits = all = 0; drones = []; flying = []; bits = []; smoke = []; booms = []; hand = pick = lock = dron = null; lamp = { x: size() / 2, y: 300 }; fired = -9; ready = WEAPONS.map(() => 0);
     scroll = chosen; touched = false; wide = 1; until = READY + 0.6; told = 0; card.hidden = true; buttons(); onPlay(true);
   }
-  function stop() { if (!playing && card.hidden) return false; playing = false; card.hidden = true; hand = pick = null; buttons(); onPlay(false); return true; }
+  function stop() { if (!playing && card.hidden) return false; clearTimeout(timer); playing = false; card.hidden = true; hand = pick = null; buttons(); onPlay(false); return true; }
   function finish() {
     playing = false; hand = pick = null; let best = 0;
     try { best = +localStorage.getItem("zbyto") || 0; if (hits > best) localStorage.setItem("zbyto", hits); } catch { /* без рекорду теж добре */ }
     title.textContent = hits ? `Збито ${hits} із ${all}` : "Цього разу втекли"; line.textContent = hits && hits === all ? "Небо чисте. Жоден не пролетів!" : hits > best && best ? "Це ваш новий рекорд!" : best > hits ? `Ваш рекорд: ${best}` : "Котики вами пишаються";
-    card.hidden = false; buttons(); meow(me?.voice); title.focus({ preventScroll: true });
+    card.hidden = false; buttons(); onPlay(false); over0 = performance.now(); timer = setTimeout(stop, 7000); meow(me?.voice); title.focus({ preventScroll: true });
   }
   const paw = () => ({ x: size() / 2, y: head - 54 });
 
@@ -76,7 +78,7 @@ export function createZbyty(canvas, { size, team, pill, cheer, onPlay }) {
   const onList = (p) => p.x > size() - (wide > 0.5 ? 100 : 76) && Math.abs(p.y - LIST) < 215;
   const choose = (i) => { i = clamp(i, 0, WEAPONS.length - 1); if (i !== chosen) { chosen = i; lock = dron = null; told = Math.max(time, READY - 1.5); } until = Math.max(until, time + 1.5); };
   canvas.addEventListener("pointerdown", (e) => {
-    if (!playing) return;
+    if (!playing) { if (!card.hidden && performance.now() - over0 > 1000) stop(); return; } // дотик до неба прибирає підсумок
     const p = at(e); try { canvas.setPointerCapture(e.pointerId); } catch { /* і без цього працює */ }
     if (onList(p) && !near(aimAt(e, p), wide > 0.5 ? 60 : 130).length) { // під пальцем шахед: це постріл, а не список
       if (!pick) pick = { id: e.pointerId, y0: p.y, from: scroll, moved: 0, slip: wide < 0.5 && !hand && time - fired < 0.8 }; touched = true; return; }

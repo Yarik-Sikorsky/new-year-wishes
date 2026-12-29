@@ -411,7 +411,7 @@ export function createScene(canvas) {
     else if (!alarm && now > nextAlarm && !hand && !hint) { alarm = now + (gazing === "far" ? ASK : LEAD); alarmSide = Math.random() < 0.5 ? -1 : 1; }
     let at0 = alarm ? (now - alarm) / 1000 : -1;
     if (at0 > ALARM.end) { alarm = 0; at0 = -1; quiet = now; nextAlarm = now + 32000 + Math.random() * 22000; }
-    const part = !alarm ? 0 : at0 < ALARM.hit ? 1 : 2; // 1: тривога, 2: збили
+    const part = truce ? 1 : !alarm ? 0 : at0 < ALARM.hit ? 1 : 2; // 1: тривога (і весь час, поки збивають біля вікна), 2: збили
     if (part !== heard) { heard = part; siren = now; part ? alarmSound(part === 1 ? "alarm" : "puff") : quietScene(); }
     else if (part === 1 && now - siren > SIREN && at0 < 0.6) { siren = now; alarmSound("alarm"); }
     if (gazing === "far") { walkers(); return; } // стіл не видно, але тривога йде своїм часом
@@ -573,8 +573,8 @@ export function createScene(canvas) {
     sing() { if (star) star.sing = performance.now() + 520; },
     /** Показувати тривогу за вікном чи ні. */
     raids(yes) { raids = yes; if (!yes) alarm = 0; },
-    /** Поки збивають шахедів біля вікна, звичайна тривога чекає. */
-    truce(yes) { if (truce && !yes) { quiet = performance.now(); nextAlarm = quiet + 32000; } truce = yes; if (yes) alarm = 0; },
+    /** Поки збивають шахедів біля вікна, звичайна тривога чекає, а сирена лунає. Збили: тиша й довша пауза. */
+    truce(yes) { if (truce && !yes) { quiet = performance.now(); nextAlarm = quiet + 45000 + Math.random() * 20000; } truce = yes; if (yes) alarm = 0; },
     /** Коти плескають тому, хто кинув записку. Лише на його екрані. */
     applaud() {
       const here = seats.filter((s) => !s.trip);

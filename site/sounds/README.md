@@ -1,6 +1,6 @@
 # Звідки звуки
 
-Записи з freesound.org, CC0, крім голосів із підписом CC BY 3.0 (скорочено, вирівняно гучність, змінено висоту):
+Записи з freesound.org, CC0, крім записів із підписом CC BY 3.0 (скорочено, вирівняно гучність, змінено висоту):
 - `applause.mp3`: «Small Crowd Clapping 2», snakebarney, https://freesound.org/people/snakebarney/sounds/138114/
 - `meow0.mp3` Ніжний: «Cat meowing x5», peridactyloptrix, https://freesound.org/people/peridactyloptrix/sounds/214759/
 - `meow1.mp3` Басок: «cat meow», tuberatanka, https://freesound.org/people/tuberatanka/sounds/110011/
@@ -19,6 +19,7 @@
 Голоси взято з добірки ESC-50: https://github.com/karolpiczak/ESC-50
 - `hiss.mp3`: «catAttack», Zabuhailo, https://freesound.org/people/Zabuhailo/sounds/146972/
 - `alarm.mp3`: «01052010 Tornado siren test», thaighaudio, https://freesound.org/people/thaighaudio/sounds/121532/ (приглушено, додано відлуння й спад)
+- `jet.mp3` рев реактивного: «Jet over Rosemont Horizon Parking Lot», Terwelp, https://freesound.org/people/Terwelp/sounds/24796/ , CC BY 3.0 (скорочено, вище, тихіше, плавний початок і кінець)
 
 Зроблено для гри: `purr.mp3`, `puff.mp3`.
 

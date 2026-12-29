@@ -31,6 +31,22 @@ export function drawShahed(g, x, y, dir, tilt, s, sec, faint = false) {
   const b = Math.sin(sec * 31) * 24; g.strokeStyle = "#a9b4cc"; g.lineWidth = 3; g.lineCap = "round"; g.beginPath(); g.moveTo(-63 - b * 0.3, -b); g.lineTo(-63 + b * 0.3, b); g.stroke();
   g.drawImage(body(), -90, -90, 180, 180); g.restore();
 }
+let jet = null;
+function jetBody() { // той самий корпус без гвинта: сопло, повітрозабірник і червоний ніс (вибір власника 30.12)
+  if (jet) return jet;
+  jet = canvas(180 * SCALE, 180 * SCALE); const g = jet.getContext("2d"); g.scale(SCALE, SCALE); g.translate(90, 90); g.lineJoin = "round";
+  const part = (d, fill, line, w) => { const p = new Path2D(d); g.fillStyle = fill; g.fill(p); if (line !== "none") { g.strokeStyle = line; g.lineWidth = w; g.stroke(p); } };
+  PARTS.forEach((p, i) => { if (i < 3 || i > 5) part(...p); });
+  part("M-50,-9 L-68,-7 V7 L-50,9Z", "#6d7585", "#a9b4cc", 2); part("M-68,-7 L-73,-5.5 V5.5 L-68,7Z", "#1b1f2b", "#a9b4cc", 1.6); part("M-6,9 Q2,19 -8,19 H-30 L-38,9Z", "#1b1f2b", "#a9b4cc", 2); part("M57.6,7.6 V-7.6 Q63,-6 66.4,-0.5 Q64,5 57.6,7.6Z", "#ff6b57", "#ffd0c6", 1.6);
+  return jet;
+}
+/** Реактивний: замість гвинта полум'я. Решта, як у drawShahed. */
+export function drawJet(g, x, y, dir, tilt, s, sec) {
+  g.save(); g.translate(x, y); g.scale(s * dir, s); g.rotate(tilt); puffAt(g, -88, 0, 46, "glow", 0.8);
+  const long = 70 * (1 + Math.sin(sec * 23) * 0.1);
+  for (const [k, w, tone] of [[1, 10, "#ff7a2a"], [0.68, 7, "#ffc04a"], [0.36, 4, "#fff8e0"]]) { const l = long * k, q = g.createLinearGradient(-72, 0, -72 - l, 0); q.addColorStop(0, tone); q.addColorStop(1, tone + "00"); g.fillStyle = q; g.beginPath(); g.moveTo(-72, -w); g.quadraticCurveTo(-72 - l * 0.55, -w, -72 - l, 0); g.quadraticCurveTo(-72 - l * 0.55, w, -72, w); g.fill(); }
+  g.drawImage(jetBody(), -90, -90, 180, 180); g.restore();
+}
 // М'які плями: малюються один раз, далі лише копіюються
 const soft = new Map(), TONES = { smoke: [[0, "rgba(74,76,98,.8)"], [0.6, "rgba(59,61,84,.5)"], [1, "rgba(44,46,72,0)"]], glow: [[0, "rgba(255,154,60,.55)"], [1, "rgba(255,90,30,0)"]], red: [[0, "rgba(224,69,28,.95)"], [1, "rgba(163,42,20,0)"]], org: [[0, "rgba(255,138,42,1)"], [1, "rgba(255,90,30,0)"]], yel: [[0, "rgba(255,215,102,1)"], [1, "rgba(255,154,46,0)"]], wht: [[0, "rgba(255,251,230,1)"], [0.5, "rgba(255,233,160,.8)"], [1, "rgba(255,192,74,0)"]] };
 export function puffAt(g, x, y, r, tone, alpha) {

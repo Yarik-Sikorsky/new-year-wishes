@@ -42,7 +42,7 @@ try {
     await page.waitForFunction(() => window.hinted, { timeout: 12000 }); await look("0b-hint");
     await page.waitForFunction(() => getComputedStyle(document.getElementById("guest")).visibility === "visible", { timeout: 26000 }); await new Promise((r) => setTimeout(r, 2300)); await look("0c-visit");
     await page.waitForFunction(() => getComputedStyle(document.getElementById("guest")).visibility === "hidden", { timeout: 8000 });
-    // Біля вікна: котик іде до вікна, відкривається вулиця, салют від дотику, назад кнопкою й стрілкою телефона
+    // Біля вікна: котик іде до вікна, відкривається вулиця, зірка від дотику, назад кнопкою й стрілкою телефона
     const window1 = [width < 600 ? 110 : 540, 130], street = (yes) => page.waitForFunction((yes) => document.getElementById("gaze").hidden !== yes, { timeout: 8000 }, yes);
     for (const back of [() => click("До столу"), () => page.evaluate(() => history.back())]) {
       await page.mouse.click(...window1); await has("Біля вікна"); await street(true); await new Promise((r) => setTimeout(r, 1500)); await page.mouse.click(width / 2, 220); await new Promise((r) => setTimeout(r, 900)); await look("0e-window");
@@ -125,11 +125,13 @@ try {
     for (let i = 0; i < 3; i++) { await page.click("#foto .shutter"); await new Promise((r) => setTimeout(r, 250)); }
     assert.equal(new Set(await page.$$eval("#foto .roll i", (all) => all.map((e) => e.style.backgroundImage))).size, 3, "кадри фотосету однакові");
     const album = (kind) => page.waitForFunction((kind) => { const f = document.getElementById("foto"); return f.dataset.step === "done" && f.querySelector("h2").textContent === kind && f.querySelectorAll(".looks img[src]").length === 2; }, { timeout: 30000 }, kind);
-    await album("Селфі"); await new Promise((r) => setTimeout(r, 700)); await look("5e-album"); const retake = () => page.$$eval("#foto .duo button", (all) => all.some((b) => b.textContent === "Ще дубль" && b.offsetParent)); assert.ok(await retake(), "немає «Ще дубль»"); assert.ok(await inside("#foto .duo button, #foto canvas, #foto .looks button"), "альбом не вміщується");
+    // Знято: одразу результати, фото чекає на картці, перезняти не можна
+    await page.waitForSelector("#foto[hidden]"); await has("Кому що дісталося"); await page.waitForFunction(() => document.querySelectorAll(".fotocard img[src]").length === 2); await look("5-board"); await page.click(".fotocard");
+    await album("Селфі"); await new Promise((r) => setTimeout(r, 700)); await look("5e-album"); const retake = () => page.$$eval("#foto .duo button", (all) => all.some((b) => b.textContent === "Ще дубль" && b.offsetParent)); assert.ok(!(await retake()), "фото можна перезняти"); assert.ok(await page.$eval("#foto .duo", (e) => e.lastChild.clientWidth > e.clientWidth - 4), "«Надіслати» не на всю ширину"); assert.ok(await inside("#foto .duo button, #foto canvas, #foto .looks button"), "альбом не вміщується");
     await page.evaluate(() => document.querySelectorAll("#foto .looks button")[1].click()); await album("Фотосет"); await look("5f-set");
     await page.click("#foto .who-in"); assert.equal(await page.$eval("#foto input", (e) => e.checked), false); await page.click("#foto .shut");
-    await page.waitForSelector("#foto[hidden]"); await has("Кому що дісталося"); await page.waitForFunction(() => document.querySelectorAll(".fotocard img[src]").length === 2); await look("5-board");
-    await page.click(".fotocard"); await album("Фотосет"); assert.ok(!(await retake()), "зафіксоване фото можна перезняти"); assert.ok(await page.$eval("#foto .duo", (e) => e.lastChild.clientWidth > e.clientWidth - 4), "«Надіслати» не на всю ширину"); await look("5h-kept"); assert.equal(await page.$eval("#foto input", (e) => e.checked), false, "вимкнені імена не запам'яталися"); await page.keyboard.press("Escape"); await page.waitForSelector("#foto[hidden]");
+    await page.waitForSelector("#foto[hidden]"); await has("Кому що дісталося");
+    await page.click(".fotocard"); await album("Фотосет"); assert.equal(await page.$eval("#foto input", (e) => e.checked), false, "вимкнені імена не запам'яталися"); await page.keyboard.press("Escape"); await page.waitForSelector("#foto[hidden]");
     assert.equal(await page.$$eval(".slip:not(.gift)", (e) => e.length), 13);
     assert.equal(await page.$$eval("#of-taras1 .gift", (e) => e.length), 1, "побажання котика в друга не видно");
     assert.equal(await page.$$eval("img:not(.fotocard img)", (e) => e.length), 0, "HTML у картці виконався");

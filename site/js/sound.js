@@ -45,8 +45,8 @@ export function hiss(pitch = 1) { if (!muted) play("hiss", { rate: pitch * near(
 export async function meow(voice = 0, grumpy = false) { if (muted) return; const m = await play("meow" + (voice < VOICES ? voice : 0), { rate: (grumpy ? 0.8 : 1) * near(0.07) }); if (grumpy) setTimeout(() => m?.stop(0.12), 380); }
 /** М'який «пух», коли збили шахеда у грі біля вікна. Музику не стишує. */
 export function puff() { if (!muted) play("puff", { rate: 0.85 * near(0.2), loud: 0.9 }); }
-/** Тихий «пах» автомата в тій самій грі. */
-export function shot() { if (!muted) play("puff", { rate: 3 * near(0.2), loud: 0.16 }); }
+/** Постріл у тій самій грі: тихий «пах», для ракет нижчий і гучніший. */
+export function shot(rate = 3, loud = 0.16) { if (!muted) play("puff", { rate: rate * near(0.2), loud }); }
 export function applause() { if (!muted) play("applause", { rate: near(0.1) }); }
 /** Тривога за вікном: далека сирена, а потім глухий «пух». Сам контекст не вмикає: до першого дотику тихо. */
 export function alarmSound(name) {

@@ -271,7 +271,7 @@ function showRoom(room) {
     here = true; show("gaze"); tellGaze();
     css.setProperty("--wx", x * 100 + "%"); css.setProperty("--wy", y * 100 + "%");
     setTimeout(() => { if (step === steps) document.body.dataset.near = ""; }, calm ? 0 : 1000);
-    setTimeout(async () => { if (step !== steps) return; await gaze.open(style, cats.get(me)); if (step === steps) scene.gaze("far"); }, calm ? 0 : 1450);
+    setTimeout(async () => { if (step !== steps) return; await gaze.open(style, cats.get(me), myFood()); if (step === steps) scene.gaze("far"); }, calm ? 0 : 1450);
   }
   function leaveWindow() {
     if (!here) return;

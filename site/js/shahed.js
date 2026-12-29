@@ -49,6 +49,7 @@ export function makeBoom(x, y, size, vx, born) {
 }
 /** Вогонь швидко розгортається, холоне від жовтого до червоного, лишається дим. Без миготіння: спалах один і м'який. */
 export function drawBoom(g, b, time) {
+  if (time - b.born > BOOM) return;
   const t = time - b.born, s = b.size, open = 1 - (1 - clamp(t / 0.42)) ** 3, up = -16 * t * t, drift = b.vx * 0.25 * (1 - Math.exp(-t * 2));
   g.save(); g.translate(b.x + drift, b.y); g.scale(s, s);
   puffAt(g, 0, 0, 150 * (0.5 + 0.5 * open), "glow", clamp(t / 0.06) * (1 - clamp(t / 0.95)));

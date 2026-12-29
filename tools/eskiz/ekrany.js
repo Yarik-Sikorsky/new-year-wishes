@@ -7,13 +7,12 @@ const hra = async (x) => { await vikno(x); (await x.until(() => x.$("#zbyty:not(
 export const screens = [["hra", "Одразу гра", hra], ["vikno", "Від тривоги", vikno], ["stil", "Від столу"]];
 
 /** Варіанти на вибір, можна жодного. У коді «Стане» номер лежить у document.body.dataset.variant ("1", "2"…), зміна: подія "variant" на window. */
-export const variants = ["Автомат", "Ліхтарик", "Рогатка", "Сніжки"];
+export const variants = [];
 /** На яких екранах показувати кнопки варіантів. Порожньо: на всіх. */
 // export const variantsOn = ["stil"];
 
 /** Дрібні підміни лише для ескізу: [файл, було, стало, "old" або "new"; без останнього в обох]. Рядок має траплятися один раз. */
-export const patches = [["js/scene.js", "SOON = 6000;", "SOON = /go=hra/.test(location.search) ? 100 : 2500;", "new"],
-  ["js/zbyty.js", "? +document.body.dataset.variant : 1);", "? 5 - document.body.dataset.variant : 4);", "new"]]; // в ескізі автомат перший
+export const patches = [["js/scene.js", "SOON = 6000,", "SOON = /go=hra/.test(location.search) ? 100 : 2500,", "new"]];
 
 /** Скільки чекати перед знімком, мс. */
 export const wait = 8200;

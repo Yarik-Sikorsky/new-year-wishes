@@ -42,7 +42,17 @@ function pose(p, n, set, k = 1) {
 /** Котик на своєму місці. back: іде від нас, обличчя не видно. */
 function kitty(g, look, p, { face, tilt = 0, rise = 1, back = false }) {
   g.save(); g.translate(p.x, p.y + (1 - rise) * 900); g.translate(0, 480 * p.s); g.rotate(tilt); g.translate(0, -480 * p.s); g.scale(p.s, p.s);
-  const e = catSide(look.size, 720); P(`M${-e},1060 V2300 H${e} V1060Z`, look.col, 8); drawCat(back ? { ...look, back: true, coat: look.coat === 1 ? 0 : look.coat } : look); P(`M${-e + 4},1040 H${e - 4} V1130 H${-e + 4}Z`, look.col, 0.01); // довгий тулуб: низ ніколи не в кадрі
+  // На фото котики пухкі: донизу ширшають, а не звужуються (вибір власника 29.12). Голова й шапка ті самі, тулуб свій
+  const hip = Math.min(222, 176 + (catSide(look.size, 720) - 126) * 0.3), body = `M108,74 C118,170 ${hip},270 ${hip},400 C${hip * 1.03},560 ${hip * 1.12},760 ${hip * 1.16},1000 V2300 H${-hip * 1.16} V1000 C${-hip * 1.12},760 ${-hip * 1.03},560 ${-hip},400 C${-hip},270 -118,170 -108,74`, wide = (y) => 108 + (hip - 108) * Math.min(1, (y - 76) / 260);
+  P(body + "Z", look.col, 0.01);
+  if (look.coat === 1 && !back) P(`M0,60 C-60,110 ${-hip * 0.6},240 ${-hip * 0.62},400 V2300 H${hip * 0.62} V400 C${hip * 0.6},240 60,110 0,60Z`, look.bib, 0.01);
+  for (const k of [-1, 1]) { g.save(); g.scale(k, 1);
+    if (look.coat === 2) for (const y of [190, 265, 340]) P(`M${wide(y)},${y} Q${wide(y) - 56},${y + 2} ${wide(y) - 72},${y + 14} Q${wide(y) - 50},${y + 32} ${wide(y + 32)},${y + 32}Z`, look.dark, 0.01);
+    if (look.coat === 3 && k > 0) { g.fillStyle = look.dark; for (const [x, y, a, b] of [[-60, 215, 34, 28], [70, 285, 42, 34], [-20, 350, 26, 22]]) { g.beginPath(); g.ellipse(x, y, a, b, 0, 0, TAU); g.fill(); } }
+    if (look.size === 10) P("M106,82 L146,104 L116,112 L142,138 L110,136", look.col, 7);
+    g.restore(); }
+  P(body, null, 8);
+  g.save(); g.beginPath(); g.rect(-400, -400, 800, 477); g.clip(); drawCat(back ? { ...look, back: true, coat: look.coat === 1 ? 0 : look.coat } : look); g.restore();
   if (!back) drawFace(look, face);
   g.restore();
 }
@@ -95,13 +105,6 @@ function ground(g, d, t, w, h) {
   g.drawImage(keep(d, `street${w}x${h}`, () => { const c = sheet(w, h), s = c.getContext("2d"), end = line / q; s.scale(q, q); on(s, 29, () => drawView(s, 0, { x: 0, y: -8, w: w / q, h: end + 8, bottom: end, cols: 1, wide: false, R: 56 })); s.fillStyle = "#e8edff"; s.fillRect(0, end - 20, w / q, h); return c; }), 0, 0, w, h);
   g.save(); g.scale(q, q); on(g, 29, () => drawSky(g, { x: 0, y: 30, w: w / q, h: line / q - 30, bottom: line / q, cols: 1, wide: true, R: 58 }, t.calm ? 2.05 : t.sec, false, -1, 1)); g.restore();
 }
-/** Сніг під ногами: тло для селфі, знятого згори. */
-const snow = (d, w, h) => keep(d, `snow${w}x${h}`, () => {
-  const c = sheet(w, h), g = c.getContext("2d"), q = g.createRadialGradient(w / 2, h * 0.75, 60, w / 2, h * 0.6, h * 0.8); q.addColorStop(0, "#8f9ae0"); q.addColorStop(0.45, "#5a5fc4"); q.addColorStop(1, "#2a2b80"); g.fillStyle = q; g.fillRect(0, 0, w, h);
-  g.fillStyle = "#ffffff"; for (let i = 0; i < 150; i++) { g.globalAlpha = 0.25 + ((i * 37) % 60) / 100; g.beginPath(); g.arc((i * 397) % w, (i * 733) % h, 2 + (i % 5) * 1.4, 0, TAU); g.fill(); }
-  g.globalAlpha = 0.28; g.fillStyle = "#23246e"; for (let i = 0; i < 16; i++) { const x = ((i * 311) % w), y = 120 + ((i * 457) % (h * 0.7)); for (const [a, b, z] of [[0, 0, 15], [-15, -17, 6], [0, -22, 6], [15, -17, 6]]) { g.beginPath(); g.arc(x + a, y + b, z, 0, TAU); g.fill(); } } // котячі сліди
-  return c;
-});
 /** Лапа, що тримає телефон: від плеча тонка, біля самої камери величезна й виходить за край кадру. */
 function reach(g, look, from, to, thin, wide) {
   const a = Math.atan2(to[1] - from[1], to[0] - from[0]), nx = -Math.sin(a), ny = Math.cos(a), mid = [(from[0] + to[0]) / 2 + nx * 40, (from[1] + to[1]) / 2 + ny * 40], w2 = mix(thin, wide, 0.42);
@@ -112,27 +115,24 @@ function reach(g, look, from, to, thin, wide) {
     size: ширина й висота сцени. low: скільки місця внизу закривають кнопки, high: скільки вгорі назва. */
 export function drawScene(g, d, t, [w, h] = [W, HIGH], { low = 0, high = 0 } = {}) {
   const walk = t.walk ?? 0, all = d.people, me = Math.max(0, all.findIndex((p) => p.me)), rest = all.filter((_, i) => i !== me), few = rest.length;
-  const tall = h > w * 1.25, broad = Math.min(w, 1700), left = (w - broad) / 2, end = h - low * (1 - walk) * 0.25, big = tall ? 1.6 : 1.3;
-  const angle = d.angle ?? "near", old = angle === "old", top = angle === "top", rim = (k) => (old ? 0 : 1 - k);
-  const near = !old ? { x: tall ? w * 0.46 : w / 2 + 330, y: tall ? h - (h < 1720 ? 590 : 690) : h - 450, s: tall ? (h < 1720 ? 2.05 : 2.35) : 1.95, step: 0, gap: 420 } : { x: w > 1200 ? w / 2 + 400 : w - 330 - (big - 1.3) * 120, y: end - 222 * (big / 1.3) - (tall ? 60 : 0), s: big, step: 0, gap: 420 };
-  const base = old ? near.y - (tall ? 390 : 323) : tall ? near.y - (h < 1720 ? 340 : 400) : 620, sky = 430 + high, up = Math.min(sky, base - 170), wide = old || tall ? broad - 200 : near.x - 400;
-  const a = rows(few, wide, Math.max(few > 12 ? up - 38 : up, base - 760), few < 5 ? base - 45 : base, few < 3 ? 1.1 : tall ? 1.02 : 0.92, 330), last = h - 450 - low * (tall ? 0.8 : 0.3);
-  const b = rows(all.length, broad - 190, Math.max(few > 12 ? sky - 30 : sky + 20, last - 780), few < 5 ? last - 50 : last, tall ? 1.15 : 1, 330);
+  const tall = h > w * 1.25, short = tall && h < 1720, broad = Math.min(w, 1700), left = (w - broad) / 2;
+  const near = { x: tall ? w * 0.46 : w / 2 + 330, y: tall ? h - (short ? 590 : 680) : h - 450, s: tall ? (short ? 1.9 : 2.15) : 1.95, step: 0, gap: 420 };
+  // на телефоні двоє друзів стоять обабіч, решта рядами над головою того, хто знімає; на широкому екрані всі ліворуч
+  const pair = tall && few > 2 ? 2 : 0, back = few - pair, sky = 430 + high, base = tall ? near.y - (!pair ? 340 : back > 6 ? 400 : short ? 440 : 545) : 620, up = Math.min(sky, base - 170);
+  const a = rows(Math.max(1, back), tall ? broad - 150 : near.x - 450, Math.max(back > 12 ? up - 38 : up, base - 760), base - (!tall && few < 5 ? 45 : 0), few < 3 ? 1.1 : tall ? 0.95 : 0.92, 300), most = few > 12 ? sky - 30 : sky + 20, last = Math.max(most + (few > 6 ? 330 : 190), h - 450 - low * (tall ? 0.8 : 0.3)); // на низькому екрані ряди не злипаються
+  const b = rows(all.length, broad - 190, Math.max(most, last - 780), few < 5 ? last - 50 : last, tall ? 1.15 : 1, 330);
   a.forEach((p) => {
-    p.x += left + (old ? (few < 4 ? -30 : 78) : 100);
-    if (old) return;
-    if (!tall) { p.x += 60 - left; return; } // на широкому екрані друзі ліворуч від нього
-    const side = (p.x - near.x) / (w / 2); p.y += side * side * 210; p.lean = side * 0.2; // тісняться навколо голови того, хто знімає
-  }); b.forEach((p) => { p.x += left + 95; });
+    p.x += left + (tall ? 75 : 115 - left); if (!tall) return;
+    const off = (p.x - w / 2) / (w / 2); p.y += off * off * 45; p.lean = off * 0.16;
+  });
+  if (pair) { const s = Math.max(0.8, Math.min(0.96, a[0].s * 1.12)); for (const k of [-1, 1]) a.push({ i: 0, x: w / 2 + k * (w / 2 - 185), y: near.y - (short ? 225 : 250), s, gap: 300, step: back > 6 ? 200 * s : 0, edge: k, lean: k * 0.1 }); }
+  b.forEach((p) => { p.x += left + 95; });
   const place = (q, i, k) => ({ ...(k < 1 ? q : i), x: mix(q.x, i.x, k), y: mix(q.y, i.y, k), s: mix(q.s, i.s, k) });
   g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip();
-  g.translate(w / 2, h / 2); g.rotate((old ? -0.045 : 0.05) * (1 - walk)); g.scale(1.1, 1.1); g.translate(-w / 2, -h / 2); // камеру тримають криво, як завжди
+  g.translate(w / 2, h / 2); g.rotate(0.05 * (1 - walk)); g.scale(1.1, 1.1); g.translate(-w / 2, -h / 2); // камеру тримають криво, як завжди
   ground(g, d, t, w, h);
-  if (top && walk < 1) { g.save(); g.globalAlpha = 1 - walk; g.drawImage(snow(d, w, h), 0, 0); g.restore(); }
   digits(g, d.year, w / 2, 268 + high, 210, 168, true);
   const lit = [], tags = [], small = few > 12 ? 25 : 31; let arm = null;
-  const flat = g, bend = top && walk < 1 ? 1 - walk : 0; // знято згори: тіла донизу звужуються
-  if (bend) { const c = (d.kept.bend ??= sheet(w, h)); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } g = c.getContext("2d"); g.clearRect(0, 0, w, h); }
   on(g, null, () => {
   all.forEach((q, i) => {
     if (i === me && walk < 1) return;
@@ -146,16 +146,16 @@ export function drawScene(g, d, t, [w, h] = [W, HIGH], { low = 0, high = 0 } = {
   if (walk < 1) { // котик гравця: великий, бо тримає телефон; потім розвертається, підстрибом іде до своїх і стає обличчям
     const q = all[me], rise = t.rise ? t.rise(0) : 1, p = place(near, b[me], walk), going = walk > 0.02;
     if (going) p.y -= Math.abs(Math.sin(walk * Math.PI * 4)) * 34 * (1.2 - walk);
-    kitty(g, q.look, p, { face: { mood: t.set == null ? undefined : ["laugh", "love", "wink"][(d.take ?? 0) % 3], look: old ? [0.2, 0.2] : [0.15, -0.1] }, tilt: going ? Math.sin(walk * Math.PI * 8) * 0.03 : old ? 0.09 : -0.07, rise, back: going && walk < 0.86 });
-    sparks(g, [wand(g, q.look, p, -1, t, 3, rise)], t, old ? 95 : 70);
+    kitty(g, q.look, p, { face: { mood: t.set == null ? undefined : ["laugh", "love", "wink"][(d.take ?? 0) % 3], look: [0.15, -0.1] }, tilt: going ? Math.sin(walk * Math.PI * 8) * 0.03 : -0.06, rise, back: going && walk < 0.86 });
+    sparks(g, [wand(g, q.look, p, -1, t, 3, rise)], t, 70);
     arm = [q.look, p, rise];
-    if (d.names && rise > 0.98) tag(g, q.name, q.look, { ...p, x: p.x + (going ? 0 : 26), s: p.s * 0.94, step: 0, gap: 420 }, Math.round(mix(old ? 38 : 46, small, walk)));
+    if (d.names && rise > 0.98) tag(g, q.name, q.look, { ...p, x: p.x + (going ? 0 : 26), s: p.s * 0.94, step: 0, gap: 420 }, Math.round(mix(44, small, walk)));
   }
   });
-  if (bend) { const c = g.canvas, from = Math.round(h * 0.6), n = Math.round((h - from) / 4), step = (h - from) / n; g = flat; g.drawImage(c, 0, 0, w, from, 0, 0, w, from); for (let i = 0; i < n; i++) { const k = 1 - bend * 0.5 * ((i + 0.5) / n) ** 1.3, y = from + i * step; g.drawImage(c, 0, y, w, step + 1, w * 0.47 * (1 - k), y, w * k, step + 1); } }
-  if (arm && !old && walk < 0.25) on(g, null, () => { // лапа тримає телефон і вертається, щойно котик рушає
-    const [look, p, rise] = arm, k = Math.min(1, walk / 0.22), hand = [mix(w + 120, p.x + 260, k), mix(h * (top ? 0.62 : 0.74), p.y + 420, k) + (1 - rise) * 900], shoulder = [p.x + 100 * p.s, p.y + 335 * p.s + (1 - rise) * 900];
-    reach(g, look, shoulder, hand, 25 * p.s, mix(tall ? 215 : 170, 40, k));
+  if (arm && walk < 0.25) on(g, null, () => { // лапа тримає телефон і вертається, щойно котик рушає
+    const [look, p, rise] = arm, k = Math.min(1, walk / 0.22), hand = [mix(w + 120, p.x + 260, k), mix(h * 0.6, p.y + 420, k) + (1 - rise) * 900], shoulder = [p.x + 95 * p.s, p.y + 262 * p.s + (1 - rise) * 900];
+    reach(g, look, shoulder, hand, 24 * p.s, mix(125, 40, k));
+    const q = Math.atan2(hand[1] - shoulder[1], hand[0] - shoulder[0]); g.strokeStyle = look.col; g.lineCap = "butt"; g.lineWidth = 48 * p.s - 13; g.beginPath(); g.moveTo(shoulder[0] - 14, shoulder[1] - 14 * Math.tan(q)); g.lineTo(shoulder[0] + 85 * p.s * Math.cos(q), shoulder[1] + 85 * p.s * Math.sin(q) + 5); g.stroke(); // плече зливається з тулубом
   });
   g.restore();
 }

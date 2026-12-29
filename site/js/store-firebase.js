@@ -80,6 +80,9 @@ export async function createStore(config) {
       const s = await fs.getDoc(roomRef(id));
       return s.exists() ? { id, ...s.data(), drawAt: s.data().drawAt.toMillis() } : null;
     },
+    // Вигляд кімнати: одне поле столу, змінює лише організатор
+    saveLook: (id, look) => fs.updateDoc(roomRef(id), { look }),
+    watchLook: (id, cb) => fs.onSnapshot(roomRef(id), (s) => cb(s.data()?.look), console.warn),
     watchParticipants: (id, cb, fail) => fs.onSnapshot(people(id), (s) => cb(rows(s)), fail),
     watchMyCards: (id, cb, fail) =>
       fs.onSnapshot(myCards(id), (s) => { used.set(id, s.docs.map((d) => d.id)); cb(rows(s)); }, fail),

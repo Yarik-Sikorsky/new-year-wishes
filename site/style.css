@@ -63,6 +63,11 @@ ol{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:10px;font
 [data-tone=tables] #note{top:0;bottom:0;left:0;right:0;margin:auto;translate:none;max-width:460px;width:auto;padding:56px 20px 24px;border-radius:0;background:none;color:#fff;overflow:auto}[data-tone=tables] .stack{min-height:100%;align-content:start;grid-template-rows:auto 1fr auto}[data-tone=tables] #note h1{font-size:46px;margin:0 4px 10px}[data-tone=tables] .main{background:#fff;color:var(--ink);position:sticky;bottom:0}
 .tables{list-style:none;margin:0;padding:0;display:grid;gap:14px;align-content:start}.tables button{position:relative;display:grid;align-content:start;gap:6px;width:100%;height:200px;padding:22px;overflow:hidden;border-radius:28px;background:var(--yellow);text-align:left}.tables li:nth-child(4n+2) button{background:var(--coral)}.tables li:nth-child(4n+3) button{background:var(--green)}.tables li:nth-child(4n+4) button{background:#b9a8ff}
 .tables b{font-size:27px;line-height:1.05;letter-spacing:-.02em;font-weight:900;max-height:2.1em;overflow:hidden}.tables small{font-size:15px;font-weight:500}.tables canvas{position:absolute;right:4px;bottom:0;width:300px;height:112px}
+/* Вхід через Google, необов'язковий */
+[data-tone=tables] .stack{grid-template-rows:auto 1fr auto auto}[data-tone=tables] .main{box-shadow:0 24px #0f0e0f}.signed .link{color:#fff}
+.keep{display:grid;gap:6px;text-align:center;font-size:15px}.keep p{color:var(--soft)}[data-tone=tables] .keep p{color:#d5d1cb}
+.google{display:flex;align-items:center;justify-content:center;gap:12px;min-height:50px;border-radius:20px;background:#fff;color:#1f1f1f;box-shadow:inset 0 0 0 1px #747775;font-weight:500;font-size:16px}[data-tone=tables] .google{background:#131314;color:#e3e3e3;box-shadow:inset 0 0 0 1px #8e918f}
+.signed{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;font-size:15px}.signed span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Показ */
 #bars{position:fixed;inset:8px 20px auto;display:flex;gap:4px}#bars i{flex:1;height:5px;border-radius:9px;background:#0f0e0f33}#bars i.on{background:var(--ink)}
 /* Списки */

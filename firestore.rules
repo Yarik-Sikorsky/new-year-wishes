@@ -3,6 +3,16 @@ rules_version = '2';
 // а після нього не дає нічого змінити. Час перевіряє сервер, а не телефон.
 service cloud.firestore {
   match /databases/{database}/documents {
+    // «Мої столи» того, хто ввійшов через Google: власний список, більше його ніхто не бачить
+    match /users/{uid}/tables/{roomId} {
+      allow read, delete: if request.auth != null && uid == request.auth.uid;
+      allow create, update: if request.auth != null && uid == request.auth.uid
+        && roomId.size() <= 40
+        && request.resource.data.keys().hasOnly(['title', 'drawAt'])
+        && request.resource.data.title is string && request.resource.data.title.size() <= 60
+        && request.resource.data.drawAt is int;
+    }
+
     match /rooms/{roomId} {
       function me() { return request.auth.uid; }
       function signedIn() { return request.auth != null; }

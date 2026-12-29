@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "start": "npx --yes http-server@14.1.1 site -p 8080 -c-1",
-    "test": "node --test tests/distribute.test.js tests/seat.test.js tests/cats.test.js tests/tables.test.js tests/fair.test.js tests/gifts.test.js tests/food.test.js",
+    "test": "node --test tests/distribute.test.js tests/seat.test.js tests/cats.test.js tests/tables.test.js tests/account.test.js tests/fair.test.js tests/gifts.test.js tests/food.test.js",
     "test:rules": "npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-wishes \"node --test tests/rules.test.js\"",
+    "test:login": "npx --yes firebase-tools@14 emulators:exec --only auth,firestore --project demo-wishes \"node tests/login.mjs\"",
     "test:e2e": "node tests/e2e.mjs"
   },
   "devDependencies": {

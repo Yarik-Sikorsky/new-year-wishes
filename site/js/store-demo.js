@@ -9,6 +9,7 @@ const samples = [
   ["sofia4", "Навчишся готувати щось, крім пельменів", null], ["sofia4", "Закохаєшся. Знову в каву", null],
   ["den15", "Пробіжиш марафон. Серіалів", null], ["den15", "Усі твої посилки прийдуть вчасно", "Денис"],
 ];
+let google = null;
 let shift = 0;
 const rooms = new Map();
 const uid = () => crypto.getRandomValues(new Uint32Array(3)).join("").slice(0, 16);
@@ -37,6 +38,14 @@ export function createStore() {
       }
       return ME;
     },
+    // Вхід через Google: у демо вигаданий, нічого не зберігає
+    account: () => google,
+    async login() { google = { name: "yaryk@gmail.com" }; return null; },
+    async moveTo() {},
+    async logout() { google = null; },
+    loadTables: async () => [],
+    async saveTable() {},
+    async dropTable() {},
     async createRoom({ title, drawAt }) {
       const id = "demo-" + uid();
       rooms.set(id, {

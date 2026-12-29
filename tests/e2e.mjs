@@ -58,7 +58,7 @@ try {
     const phone = () => page.evaluate(() => history.back()), at = (t) => page.waitForFunction((t) => document.getElementById("title").textContent === t, { timeout: 5000 }, t), settle = () => new Promise((r) => setTimeout(r, 250));
     // Прикрасити кімнату: кнопка під «Друзі», набори, окремі речі, вибір лишається за столом
     await page.waitForSelector("#paint:not([hidden])"); await page.locator("#paint").click(); await at("Кімната"); await has("Бліндаж"); await page.waitForFunction(() => document.querySelectorAll(".look canvas").length === 21); await look("2h-room");
-    const chosen = () => page.$eval(".look[aria-pressed=true]", (e) => e.innerText.trim()); assert.equal(await chosen(), "Вітальня"); await click("Бліндаж"); assert.equal(await chosen(), "Бліндаж"); await click("Шапка"); assert.equal(await chosen(), "Флісова"); await click("Чарівна"); await click("Набори"); assert.equal(await chosen(), "Ваша"); await click("Нова пошта"); await new Promise((r) => setTimeout(r, 700)); await look("2i-room");
+    const chosen = () => page.$eval(".look[aria-pressed=true]", (e) => e.innerText.trim()); assert.equal(await chosen(), "Вітальня"); await click("Бліндаж"); assert.equal(await chosen(), "Бліндаж"); await click("Шапка"); assert.equal(await chosen(), "Флісова"); await click("Чарівна"); await click("Гірлянда"); assert.equal(await chosen(), "Прапорці"); await click("Рибки"); await click("Набори"); assert.equal(await chosen(), "Ваша"); await click("Нова пошта"); await new Promise((r) => setTimeout(r, 700)); await look("2i-room");
     await click("Готово"); await has("Кімнату прикрашено"); await has("Ваше побажання"); await look("2j-dressed");
     await page.locator("#paint").click(); await at("Кімната"); assert.equal(await chosen(), "Нова пошта"); await page.locator('.cube').click(); await settle(); await phone(); await has("Ваше побажання"); await settle();
     // Кожна кімната, стіл, дерево й шапка малюються без помилок, на вузькому й широкому екрані
@@ -66,7 +66,7 @@ try {
       const r = await import("/js/rooms.js"), { on } = await import("/js/paint.js"), bad = [], g = document.createElement("canvas").getContext("2d");
       const go = (name, f) => { try { on(g, 1, f); } catch (e) { bad.push(name + ": " + e.message); } };
       for (const W of [390, 1400]) { r.ROOMS.forEach((n, i) => go(n + W, () => { const o = r.paneOf(i, W, r.hangOf(i, 66)); r.drawBack(g, i, W, o); r.drawLive(g, i, o, 2); r.drawFrameOf(g, i, W, o); r.drawFront(g, i, o, 2, W); if (r.isLit(i)) r.drawMood(g, i, W, 844, o); })); r.TABLES.forEach((n, i) => go(n + W, () => r.drawTableOf(g, i, W, 844))); r.TREES.forEach((n, i) => go(n + W, () => { if (!(r.drawTreeOf(g, i, W)?.length > 3)) throw new Error("немає вогників"); })); }
-      r.HATS.forEach((n, i) => go(n, () => r.drawHatOf(g, i, 85, 45, 20))); return bad;
+      const { garland } = await import("/js/paint.js"); r.GARLANDS.forEach((n, i) => go(n, () => { const l = garland(390, 66); r.drawGarlandOf(g, i, l); l.bulbs.forEach((b, k) => r.glowOf(g, i, b, k, k / 9)); })); r.HATS.forEach((n, i) => go(n, () => r.drawHatOf(g, i, 85, 45, 20))); return bad;
     }), []);
     // Страва в лапці вашого котика: дотик до неї відкушує, а не відкриває конструктор
     const bites = () => page.$eval("#snackcat", (c) => c.toDataURL()); await page.waitForSelector("#bite:not([hidden])"); const whole = await bites();

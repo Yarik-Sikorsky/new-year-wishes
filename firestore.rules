@@ -29,11 +29,11 @@ service cloud.firestore {
         && request.resource.data.title.size() <= 60
         && request.resource.data.drawAt is timestamp
         && request.resource.data.drawAt > request.time;
-      // Організатор може змінити лише вигляд кімнати: чотири номери зі списків у site/js/rooms.js.
+      // Організатор може змінити лише вигляд кімнати: чотири чи п'ять номерів (п'ятий: гірлянда) зі списків у site/js/rooms.js.
       // Назву й дату вже не змінити: інакше розподіл можна було б наблизити й підглянути
       allow update: if signedIn() && resource.data.ownerId == me() && request.time < resource.data.drawAt
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['look'])
-        && request.resource.data.look is string && request.resource.data.look.matches('^[0-9]{1,2}([.][0-9]{1,2}){3}$');
+        && request.resource.data.look is string && request.resource.data.look.matches('^[0-9]{1,2}([.][0-9]{1,2}){3,4}$');
       allow delete: if false;
 
       match /participants/{uid} {

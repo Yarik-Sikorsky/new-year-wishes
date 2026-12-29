@@ -1,13 +1,13 @@
 // Котик-розробник на екрані результатів: визирає згори, дістається до банки (щоразу інакше, ways.js), просить пригостити.
 // Тут і рух, і малювання цієї сцени. Гра про неї знає лише mountTreat(). Котик власний, у конструкторі його немає.
 import { INK, drawCat, drawFace, drawPaw, on } from "./paint.js";
-import { fromCode, lookOf } from "./cats.js";
+import { CROWN, LOOK, arm, devFace, figure, leg, shoe, tail } from "./rozrobnyk.js";
 import { MAX_GIFTS, WISHES } from "./gifts.js";
 import { makeWays } from "./ways.js";
 
 const JAR = "https://send.monobank.ua/jar/8hN4oJRtaH"; // банка власника гри
 const TEXT = "Я котик, який розробив гру «Котошапка». Якщо вона потішила тебе і твоїх друзів, можеш мене пригостити.";
-const LOOK = lookOf(fromCode("121500")), RED = "#b5352c", BOOT = "#7a5cff", BOOT_D = "#5638d6", SCARF = "#2fcf9a", CROWN = lookOf(fromCode("121505")), BASE = 262, RAD = Math.PI / 180;
+const RAD = Math.PI / 180;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), soft = (t) => t * t * (3 - 2 * t), drop = (t) => t * t;
 const TURN = "hat-exit"; // який вихід був останнім, пам'ятає браузер
 let turn = 0;
@@ -17,14 +17,6 @@ let hinted = false, answered = false, glad = false, hugs = 0; // до закри
 /* ---------- Малювання ---------- */
 const S = (g, d, f, l, c = INK) => { const p = new Path2D(d); if (f) { g.fillStyle = f; g.fill(p); } if (l) { g.lineWidth = l; g.lineCap = g.lineJoin = "round"; g.strokeStyle = c; g.stroke(p); } };
 const O = (g, x, y, a, b, f, l, c = INK) => { g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); if (f) { g.fillStyle = f; g.fill(); } if (l) { g.lineWidth = l; g.strokeStyle = c; g.stroke(); } };
-/** Гумовий чобіт. k: куди дивиться носок (-1 вліво, 1 вправо, 0 на нас). */
-function boot(g, x, y, k, a = 0) {
-  g.save(); g.translate(x, y); g.rotate(a); if (k > 0) g.scale(-1, 1);
-  if (k) { S(g, "M-19,-44 H20 V4 Q20,14 12,14 H-34 Q-46,12 -42,0 Q-38,-10 -22,-13 Q-18,-18 -19,-44Z", BOOT, 5.5); S(g, "M-43,8 H20 V16 Q20,20 15,20 H-36 Q-44,18 -43,8Z", "#ffc93c", 5); S(g, "M-9,-28 V-10", null, 5, "#b7a6ff"); }
-  else { S(g, "M-21,-44 H21 L24,2 Q26,15 14,15 H-14 Q-26,15 -24,2Z", BOOT, 5.5); S(g, "M-25,7 H25 V15 Q25,21 18,21 H-18 Q-25,21 -25,15Z", "#ffc93c", 5); S(g, "M-10,-28 V-10", null, 5, "#b7a6ff"); }
-  S(g, k ? "M-23,-50 H24 V-37 H-23Z" : "M-25,-50 H25 V-37 H-25Z", BOOT_D, 5); g.restore();
-}
-const arm = (g, x1, y1, x2, y2, bend) => { const d = `M${x1},${y1} Q${(x1 + x2) / 2 + bend},${(y1 + y2) / 2 + 14} ${x2},${y2}`; S(g, d, null, 31); S(g, d, null, 20, LOOK.col); drawPaw(LOOK, x2, y2, 0.8); };
 /** Сноуборд: одна широка дошка з двома кріпленнями. w: наскільки видно верх дошки. */
 function plank(g, x, y, a, s = 1, w = 27) {
   g.save(); g.translate(x, y); g.rotate(a); g.scale(s, s);
@@ -72,8 +64,8 @@ const link = (text, onclick) => Object.assign(el("a", "t-main", text, onclick), 
 
 /** Котик визирає з-за картки з особливим побажанням, очі сердечками, лапки на її краю. Край картки на висоті 66. */
 export function giftCat() {
-  const c = el("canvas", "peeker"), g = c.getContext("2d"); c.width = 360; c.height = 252; g.scale(3, 3);
-  on(g, 1, () => { g.save(); g.beginPath(); g.rect(0, 0, 120, 66); g.clip(); g.translate(60, 21); g.scale(0.4, 0.4); drawCat(LOOK); drawFace(LOOK, { mood: "love" }); g.restore(); for (const e of [-1, 1]) drawPaw(LOOK, 60 + e * 45, 68, 0.46); });
+  const c = el("canvas", "peeker"), g = c.getContext("2d"); c.width = 360; c.height = 330; g.scale(3, 3); g.translate(0, 26);
+  on(g, 1, () => { g.save(); g.beginPath(); g.rect(0, -26, 120, 92); g.clip(); g.translate(60, 21); g.scale(0.4, 0.4); drawCat(LOOK); drawFace(LOOK, { mood: "love" }); g.restore(); for (const e of [-1, 1]) drawPaw(LOOK, 60 + e * 45, 68, 0.46); });
   return c;
 }
 
@@ -91,14 +83,13 @@ export function mountTreat(host, onWish, mine, owe) {
   let k = 1, H = 844, E = 0, HX = 312, ground = 600;
   const HANG = () => ({ x: HX, y: -103, s: 0.76, r: 180 }), HALF = () => ({ x: 236, y: ground * 0.55, s: 0.6 }), SIT = () => ({ x: 122, y: ground + 5, s: 0.76, r: 0 }), HUG = () => ({ x: 190, y: ground + 5, s: 0.8, r: 0 });
   let at = { ...HANG(), y: -270 }, pose = "hang", mood = "calm", dir = -1, sweet = 0, peek = 0, look = LOOK, near = 0, res = 2, calling = false, board = false, tow = false, lean = 0, team = null, run = 0, timers = [], alive = true, frame = 0;
-  let q = 0, qv = 0, facing = -1, lag = 0, lagv = 0, phase = 0, ox = at.x, oy = at.y, vx = 0, vy = 0, clock = 0, scarf = [], snow = [], bits = [], dirty = false;
+  let q = 0, qv = 0, facing = -1, lag = 0, lagv = 0, phase = 0, ox = at.x, oy = at.y, vx = 0, vy = 0, clock = 0, snow = [], bits = [], dirty = false;
   const isOpen = () => root.classList.contains("open"), later = (f, ms) => timers.push(setTimeout(f, ms)), stop = () => { run++; timers.forEach(clearTimeout); timers = []; }, pause = (ms) => new Promise((r) => later(r, ms));
   const place = () => { const z = pose === "hang" ? 0 : q; cat.style.transform = `translate(${at.x}px,${at.y + (pose === "hang" ? peek : 0)}px) rotate(${at.r}deg) scale(${at.s * (1 - z * 0.75)},${at.s * (1 + z)})`; };
   const kick = (v) => { if (!calm) qv += v; }; // поштовх: мінус стискає, плюс витягує
   const feel = (m) => { mood = m; if (calm) draw(); }, speak = (text) => { say.textContent = text; say.classList.toggle("on", Boolean(text)); }, hint = (on) => tip.classList.toggle("on", on);
   /** Точка на котику (у його одиницях) → місце на сцені, і навпаки. */
   const world = (lx, ly) => { const a = (lx - 150) * at.s, b = (ly - 330) * at.s, c = Math.cos(at.r * RAD), s = Math.sin(at.r * RAD); return [at.x + a * c - b * s, at.y + a * s + b * c]; };
-  const local = (px, py) => { const a = px - at.x, b = py - at.y, c = Math.cos(at.r * RAD), s = Math.sin(at.r * RAD); return [150 + (a * c + b * s) / at.s, 330 + (-a * s + b * c) / at.s]; };
 
   function layout() {
     k = clamp(innerWidth, 300, 460) / 390; H = innerHeight / k; E = Math.max(0, (innerWidth / k - 390) / 2); HX = 312 + Math.min(E, 110);
@@ -110,23 +101,13 @@ export function mountTreat(host, onWish, mine, owe) {
   function stand() { if (card.offsetHeight) ground = H - 16 - card.offsetHeight; card.style.top = `${ground}px`; jar.style.top = `${ground - 164}px`; ask.style.top = `${HALF().y + 16}px`; }
   function fill(...parts) { card.replaceChildren(...parts); stand(); if (isOpen() && (pose === "sit" || pose === "wait")) move(SIT(), 260); if (pose === "hug") move(HUG(), 260); if (pose === "close") move(CLOSE(), 260); }
 
-  /* ---------- Фізика: пружність тіла, шарф, сніг ---------- */
+  /* ---------- Фізика: пружність тіла, сніг ---------- */
   function physics(dt, t) {
     const dx = at.x - ox, dy = at.y - oy, far = Math.hypot(dx, dy); ox = at.x; oy = at.y;
-    if (far > 70) { vx = vy = 0; scarf = []; } else { vx += (dx / dt - vx) * 0.35; vy += (dy / dt - vy) * 0.35; }
+    if (far > 70) { vx = vy = 0; } else { vx += (dx / dt - vx) * 0.35; vy += (dy / dt - vy) * 0.35; }
     if (pose === "walk") phase += (Math.min(far, 20) * Math.PI) / (66 * at.s); // крок залежить від пройденого шляху, ноги не ковзають
     qv += (-330 * q - 15 * qv) * dt; q = clamp(q + qv * dt, -0.3, 0.24); facing += (dir - facing) * Math.min(1, dt * 11);
     lagv += ((-vx * 0.09 - lag) * 80 - lagv * 7) * dt; lag = clamp(lag + lagv * dt, -34, 34);
-    if (pose === "hang") scarf = [];
-    else {
-      const side = pose === "fly" ? 1 : -facing, [ax, ay] = world(150 + side * 60, 204), seg = 17 * at.s, speed = Math.hypot(vx, vy);
-      if (!scarf.length) scarf = Array.from({ length: 10 }, (_, i) => ({ x: ax + side * i, y: ay + i * seg, ox: ax + side * i, oy: ay + i * seg }));
-      for (let s = 0; s < 3; s++) {
-        scarf[0].x = ax; scarf[0].y = ay; scarf.forEach((p, i) => { if (i) { p.ox -= side * 0.02; p.oy += Math.sin(t * 17 - i * 0.9) * speed * 0.00014 * i; } }); // тріпоче від швидкості
-        chain(scarf, seg, dt / 3, 1150 * at.s, 7.5, 12);
-        for (let i = 2; i < scarf.length; i++) { const a = scarf[i - 2], b = scarf[i], ex = b.x - a.x, ey = b.y - a.y, d = Math.hypot(ex, ey) || 0.001, m = seg * 1.82; if (d < m) { const f = ((m - d) / d) * 0.5; b.x += ex * f; b.y += ey * f; if (i > 2) { a.x -= ex * f * 0.5; a.y -= ey * f * 0.5; } } } // тканина не складається гармошкою
-      }
-    }
     effects(dt);
   }
   /** Шар під котиком: олені, сніг, рибки й сердечка. */
@@ -153,64 +134,43 @@ export function mountTreat(host, onWish, mine, owe) {
   /* ---------- Котик ---------- */
   function face(g, t) {
     const blink = !calm && t % 3.7 < 0.13, m = mood === "joy" ? "laugh" : mood === "cry" ? (pose === "hang" ? "grump" : "cry") : mood === "love" || mood === "purr" ? mood : null;
-    if (m || sweet < 0.04) return drawFace(look, { mood: m, blink: blink && !m, look: [pose === "walk" || pose === "ride" ? dir * 0.8 : Math.sin(t * 0.9) * 0.5, 0.2] });
-    drawFace({ ...LOOK, eyes: 0 }, {}); // «милі очі»: виростають і блищать
-    const w = sweet, sh = calm ? 0 : Math.sin(t * 7) * 1.3;
-    for (const e of [-1, 1]) {
-      const cx = 54 * e, r = 25 + 17 * w;
-      if (blink) { O(g, cx, 71, r, r * 0.98, LOOK.col); S(g, `M${cx - 32},74 Q${cx},92 ${cx + 32},74`, null, 7); }
-      else { O(g, cx, 71, r, r * 0.98, "#fdfdfb", 6); O(g, cx, 72 - w * 2, 13 + 18 * w, 14 + 18 * w, "#63aede", 3.5); O(g, cx, 72 - w * 3, 11 + 12 * w, 12 + 13 * w, INK); O(g, cx + 9 + sh, 60 - w * 3, 4 + 6 * w, 4 + 6 * w, "#fff"); O(g, cx - 9 + sh, 82, 5 * w, 5 * w, "#fff"); O(g, cx + sh * 0.6, 97, 15 * w, 4 * w, "rgba(214,242,255,.9)"); }
-      O(g, cx, 71, 39 + 8 * w, 37 + 8 * w, null, 7, RED); S(g, `M${e * 26},${18 - 12 * w} Q${e * 52},${10 - 4 * w} ${e * 80},${16 + 8 * w}`, null, 7 * w + 0.01);
-    }
-    S(g, "M-9,66 Q0,57 9,66", null, 7, RED);
+    devFace(g, look, { mood: m, blink: blink && !m, sweet, sh: calm ? 0 : Math.sin(t * 7) * 1.3 * sweet, look: [pose === "walk" || pose === "ride" ? dir * 0.8 : Math.sin(t * 0.9) * 0.5, 0.2] });
   }
-  function scarfTail(g) {
-    if (scarf.length < 3) return; const pts = scarf.map((p) => local(p.x, p.y)), d = "M" + pts.map((p) => p.map((v) => v.toFixed(1)).join(",")).join("L"), n = pts.length - 1, [ex, ey] = pts[n], [px, py] = pts[n - 1];
-    const line = (w, c, dash) => { g.save(); g.lineJoin = "round"; g.lineCap = "butt"; if (dash) g.setLineDash(dash); g.lineWidth = w; g.strokeStyle = c; g.stroke(new Path2D(d)); g.restore(); };
-    g.save(); g.translate(ex, ey); g.rotate(Math.atan2(ey - py, ex - px)); for (const y of [-9, 0, 9]) { S(g, `M-2,${y} H15`, null, 9); S(g, `M-2,${y} H14`, null, 4, "#fff"); } S(g, "M-3,-14 V14", null, 5); g.restore();
-    line(33, INK); line(22, SCARF); line(22, "#ffc93c", [11, 27]);
-  }
-  const scarfLoop = (g) => { S(g, "M66,190 Q150,226 234,190 L238,212 Q150,250 62,212Z", SCARF, 5.5); S(g, "M104,207 L101,229 M150,215 V237 M196,207 L199,229", null, 8, "#ffc93c"); };
-  const tail = (g, d) => { S(g, d, null, 27); S(g, d, null, 16, LOOK.col); };
-  function body(g, t, turn = 0, low = 0) {
-    g.save(); g.beginPath(); g.moveTo(0, -10); g.lineTo(300, -10); g.lineTo(300, BASE - 14); g.quadraticCurveTo(150, BASE + 18, 0, BASE - 14); g.clip(); g.translate(150, 88); g.scale(0.74, 0.74); drawCat(look); g.restore();
-    S(g, `M50,${BASE - 8} Q150,${BASE + 13} 250,${BASE - 8}`, null, 5.6); g.save(); g.translate(150 + turn, 88 + low); g.scale(0.74, 0.74); face(g, t); g.restore();
-  }
-  const leg = (g, x1, x2, y2) => { S(g, `M${x1},${BASE - 4} L${x2},${y2}`, null, 34); S(g, `M${x1},${BASE - 4} L${x2},${y2}`, null, 23, LOOK.col); };
+  const body = (g, t, turn = 0, low = 0) => figure(g, look, turn, low, () => face(g, t));
   const poses = {
     hang(g, t) { body(g, t); for (const e of [-1, 1]) drawPaw(LOOK, 150 + e * 112, 197 + peek * 1.3, 1.05); }, // видно голову й лапки, що тримаються за край
     ride(g, t) { // борд під ногами; за оленями тримається за повід
-      const c = clamp(vy * 0.05, -16, 20) + Math.sin(t * 6) * 3, f = facing; scarfTail(g); plank(g, 150, 312, 0, 1.12, 15); tail(g, `M${150 - f * 70},236 Q${150 - f * 132},222 ${150 - f * 128},${168 + c} T${150 - f * 112},${124 + c}`);
-      leg(g, 112, 96, 276); leg(g, 188, 204, 276); boot(g, 96, 296, dir); boot(g, 204, 296, dir); g.save(); g.translate(150, 300); g.rotate(lean); g.translate(-150, -288); body(g, t, f * 10); scarfLoop(g);
-      if (tow) { arm(g, 150 - dir * 58, 208, 150 + dir * 116, 222, 0); arm(g, 150 + dir * 58, 206, 150 + dir * 126, 206, 0); } else { arm(g, 84, 206, 34, 168 + c, -8); arm(g, 216, 206, 266, 168 - c, 8); } g.restore();
+      const c = clamp(vy * 0.05, -16, 20) + Math.sin(t * 6) * 3, f = facing; plank(g, 150, 312, 0, 1.12, 15); tail(g, `M${150 - f * 36},250 Q${150 - f * 132},222 ${150 - f * 128},${168 + c} T${150 - f * 112},${124 + c}`);
+      leg(g, 130, 98, 276); leg(g, 170, 202, 276); shoe(g, 96, 296, dir); shoe(g, 204, 296, dir); g.save(); g.translate(150, 300); g.rotate(lean); g.translate(-150, -288); body(g, t, f * 10);
+      if (tow) { arm(g, 150 - dir * 30, 224, 150 + dir * 116, 222, 0); arm(g, 150 + dir * 38, 222, 150 + dir * 126, 206, 0); } else { arm(g, 112, 220, 40, 168 + c, -8); arm(g, 188, 220, 260, 168 - c, 8); } g.restore();
     },
     walk(g, t) { // на двох ногах, у чоботях, борд під однією лапкою
       const sad = mood === "cry", p = calm ? 0.8 : phase, sway = Math.sin(p) * (sad ? 0.03 : 0.055) + dir * (sad ? 0.05 : 0.03), bob = Math.abs(Math.cos(p)) * (sad ? 3 : 7), foot = (a) => ({ dx: dir * Math.cos(p + a) * (sad ? 17 : 24), up: Math.max(0, Math.sin(p + a)) * (sad ? 7 : 20) }), A = foot(0), B = foot(Math.PI);
-      const tilt = () => { g.save(); g.translate(150, 310); g.rotate(sway); g.translate(-150, -310 - bob); }, w = Math.sin(t * 5) * 9 - lag * dir * 0.6, b = 150 - dir * 74;
+      const tilt = () => { g.save(); g.translate(150, 310); g.rotate(sway); g.translate(-150, -310 - bob); }, w = Math.sin(t * 5) * 9 - lag * dir * 0.6, b = 150 - dir * 36;
       tilt(); tail(g, sad ? `M${b},246 Q${150 - dir * 128},262 ${150 - dir * 122 + w * 0.3},306` : `M${b},240 Q${150 - dir * 136},236 ${150 - dir * 126 + w},182 T${150 - dir * 116 + w * 1.5},134`); g.restore();
-      for (const [lx, f] of dir < 0 ? [[178, B], [122, A]] : [[122, B], [178, A]]) { const y = 300 - f.up; leg(g, lx, lx + f.dx, y - 30); boot(g, lx + f.dx, y, dir, dir * f.up * 0.014); }
-      tilt(); const sw = Math.sin(p) * (sad ? 5 : 20); scarfTail(g); body(g, t, facing * 9, sad ? 9 : 0); scarfLoop(g);
-      if (board) { plank(g, 150 - dir * 86, 208, -Math.PI / 2 + dir * 0.13, 0.92); arm(g, 150 - dir * 58, 210, 150 - dir * 100, 238, -dir * 26); } else arm(g, 150 - dir * 64, 208, 150 - dir * 88 + sw * dir, 248, -dir * 16);
-      arm(g, 150 + dir * 66, 208, 150 + dir * 88 + sw * dir, 248, dir * 16); g.restore();
+      for (const [lx, f] of dir < 0 ? [[168, B], [132, A]] : [[132, B], [168, A]]) { const y = 300 - f.up; leg(g, lx, lx + f.dx, y - 30); shoe(g, lx + f.dx, y, dir, dir * f.up * 0.014); }
+      tilt(); const sw = Math.sin(p) * (sad ? 5 : 20); body(g, t, facing * 9, sad ? 9 : 0);
+      if (board) { plank(g, 150 - dir * 86, 208, -Math.PI / 2 + dir * 0.13, 0.92); arm(g, 150 - dir * 36, 222, 150 - dir * 100, 238, -dir * 26); } else arm(g, 150 - dir * 38, 222, 150 - dir * 74 + sw * dir, 248, -dir * 16);
+      arm(g, 150 + dir * 38, 222, 150 + dir * 74 + sw * dir, 248, dir * 16); g.restore();
     },
     sit(g, t) { // стоїть біля банки: однією лапкою тримає борд, другою показує на банку
       const joy = mood === "joy", up = joy ? -46 : mood === "cry" ? 58 : 0, w = calm ? 0 : Math.sin(t * (joy ? 9 : 2.4)) * 9 + lag, tap = mood === "beg" && !calm ? Math.max(0, Math.sin(t * 5)) * 0.12 : 0;
-      tail(g, `M216,240 Q276,${250 + up * 0.2} ${268 + w},${196 + up} T${262 + w * 1.6},${152 + up * 1.3}`); if (board) plank(g, 22, 204, -Math.PI / 2 + 0.05, 0.98);
-      g.save(); g.translate(0, joy && !calm ? -Math.abs(Math.sin(t * 7)) * 16 : 0); leg(g, 116, 112, 272); leg(g, 184, 188, 272); boot(g, 108, 300, -1); boot(g, 192, 300, 1, tap); scarfTail(g); body(g, t); scarfLoop(g);
-      arm(g, 86, 206, board ? 34 : 74, board ? 196 : 240, -10); arm(g, 214, 206, 270, 146 + (calm ? 0 : Math.sin(t * 4) * 6), 14); g.restore();
+      tail(g, `M182,258 Q268,${268 + up * 0.1} ${268 + w},${196 + up} T${262 + w * 1.6},${152 + up * 1.3}`); if (board) plank(g, 22, 204, -Math.PI / 2 + 0.05, 0.98);
+      g.save(); g.translate(0, joy && !calm ? -Math.abs(Math.sin(t * 7)) * 16 : 0); leg(g, 130, 128, 272); leg(g, 170, 172, 272); shoe(g, 126, 300, -1); shoe(g, 174, 300, 1, -tap); body(g, t);
+      arm(g, 110, 222, board ? 34 : 82, board ? 204 : 254, -10); arm(g, 190, 220, 266, 152 + (calm ? 0 : Math.sin(t * 4) * 6), 14); g.restore();
     },
     hug(g, t) { // притулився, лапки навколо банки
-      const w = calm ? 0 : Math.sin(t * 2.4) * 9 + lag; tail(g, `M84,240 Q20,226 ${26 - w},170 T${40 - w * 1.6},112`); leg(g, 116, 112, 272); leg(g, 184, 188, 272); boot(g, 108, 300, 1); boot(g, 190, 300, 1);
-      g.save(); g.translate(150, 300); g.rotate(0.1 + (calm ? 0 : Math.sin(t * 5) * 0.02)); g.translate(-150, -300); body(g, t, 8); scarfLoop(g); arm(g, 196, 198, 280, 150, 10); arm(g, 176, 222, 276, 214, -6); g.restore();
+      const w = calm ? 0 : Math.sin(t * 2.4) * 9 + lag; tail(g, `M118,258 Q20,250 ${26 - w},170 T${40 - w * 1.6},112`); leg(g, 130, 128, 272); leg(g, 170, 172, 272); shoe(g, 124, 300, 1); shoe(g, 174, 300, 1);
+      g.save(); g.translate(150, 300); g.rotate(0.1 + (calm ? 0 : Math.sin(t * 5) * 0.02)); g.translate(-150, -300); body(g, t, 8); arm(g, 188, 214, 280, 150, 10); arm(g, 172, 240, 276, 222, -6); g.restore();
     },
     close(g, t) { // притулився до екрана: обіймає того, хто дивиться
-      const w = calm ? 0 : Math.sin(t * 2.4) * 5; scarfTail(g); body(g, t); scarfLoop(g);
-      for (const e of [-1, 1]) { arm(g, 150 + e * 62, 214, 150 + e * 116, 168 + w * e, e * 10); }
+      const w = calm ? 0 : Math.sin(t * 2.4) * 5; body(g, t);
+      for (const e of [-1, 1]) { arm(g, 150 + e * 40, 226, 150 + e * 116, 168 + w * e, e * 10); }
     },
   };
   poses.wait = poses.sit;
   const ways = makeWays({
-    at, sim, kick, spray, SIT, chain, body, scarfTail, scarfLoop, leg, arm, boot, tail,
+    at, sim, kick, spray, SIT, chain, body, leg, arm, shoe, tail,
     set(o) { pose = o.pose ?? pose; }, lag: () => lag, ground: () => ground,
   }, ride);
   Object.assign(poses, ways.poses);
@@ -259,7 +219,7 @@ export function mountTreat(host, onWish, mine, owe) {
   async function leave() {
     stop(); ask.classList.remove("on"); feel(glad ? "joy" : "cry"); pose = "walk"; dir = 1; at.r = 0; const near = { x: HX, y: clamp(at.y, 150, 230), s: 0.46 };
     if (at.y > 0 && at.x < 390 + E && !await move(near, pace(near, glad ? 330 : 125))) return;
-    board = false; pose = "sit"; if (!await move(HANG(), 480, soft, 26)) return; pose = "hang"; scarf = []; place(); if (calm) draw();
+    board = false; pose = "sit"; if (!await move(HANG(), 480, soft, 26)) return; pose = "hang"; place(); if (calm) draw();
     if (glad) { feel("calm"); return invite(); } calling = true; speak("Ех…"); later(() => { speak(""); calling = false; }, 2600); later(() => feel("calm"), 6000);
   }
   /** Котик уже нагорі: каже, що є ще побажання, або нагадує про необране. */

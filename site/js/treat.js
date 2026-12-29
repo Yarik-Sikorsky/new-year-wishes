@@ -1,7 +1,7 @@
 // Котик-розробник на екрані результатів: визирає згори, дістається до банки (щоразу інакше, ways.js), просить пригостити.
 // Тут і рух, і малювання цієї сцени. Гра про неї знає лише mountTreat(). Котик власний, у конструкторі його немає.
 import { INK, drawCat, drawFace, drawPaw, on } from "./paint.js";
-import { CROWN, LOOK, arm, figure, leg, shoe, tail } from "./rozrobnyk.js";
+import { CROWN, LOOK, arm, devFace, figure, leg, shoe, tail } from "./rozrobnyk.js";
 import { MAX_GIFTS, WISHES } from "./gifts.js";
 import { makeWays } from "./ways.js";
 
@@ -82,7 +82,7 @@ export function mountTreat(host, onWish, mine, owe) {
   // Сцена намальована на ширину 390. E: скільки місця лишається з кожного боку на широкому екрані
   let k = 1, H = 844, E = 0, HX = 312, ground = 600;
   const HANG = () => ({ x: HX, y: -103, s: 0.76, r: 180 }), HALF = () => ({ x: 236, y: ground * 0.55, s: 0.6 }), SIT = () => ({ x: 122, y: ground + 5, s: 0.76, r: 0 }), HUG = () => ({ x: 190, y: ground + 5, s: 0.8, r: 0 });
-  let at = { ...HANG(), y: -270 }, pose = "hang", mood = "calm", dir = -1, peek = 0, look = LOOK, near = 0, res = 2, calling = false, board = false, tow = false, lean = 0, team = null, run = 0, timers = [], alive = true, frame = 0;
+  let at = { ...HANG(), y: -270 }, pose = "hang", mood = "calm", dir = -1, sweet = 0, peek = 0, look = LOOK, near = 0, res = 2, calling = false, board = false, tow = false, lean = 0, team = null, run = 0, timers = [], alive = true, frame = 0;
   let q = 0, qv = 0, facing = -1, lag = 0, lagv = 0, phase = 0, ox = at.x, oy = at.y, vx = 0, vy = 0, clock = 0, snow = [], bits = [], dirty = false;
   const isOpen = () => root.classList.contains("open"), later = (f, ms) => timers.push(setTimeout(f, ms)), stop = () => { run++; timers.forEach(clearTimeout); timers = []; }, pause = (ms) => new Promise((r) => later(r, ms));
   const place = () => { const z = pose === "hang" ? 0 : q; cat.style.transform = `translate(${at.x}px,${at.y + (pose === "hang" ? peek : 0)}px) rotate(${at.r}deg) scale(${at.s * (1 - z * 0.75)},${at.s * (1 + z)})`; };
@@ -134,7 +134,7 @@ export function mountTreat(host, onWish, mine, owe) {
   /* ---------- Котик ---------- */
   function face(g, t) {
     const blink = !calm && t % 3.7 < 0.13, m = mood === "joy" ? "laugh" : mood === "cry" ? (pose === "hang" ? "grump" : "cry") : mood === "love" || mood === "purr" ? mood : null;
-    drawFace(look, { mood: m, blink: blink && !m, look: [pose === "walk" || pose === "ride" ? dir * 0.8 : Math.sin(t * 0.9) * 0.5, 0.2] });
+    devFace(g, look, { mood: m, blink: blink && !m, sweet, sh: calm ? 0 : Math.sin(t * 7) * 1.3 * sweet, look: [pose === "walk" || pose === "ride" ? dir * 0.8 : Math.sin(t * 0.9) * 0.5, 0.2] });
   }
   const body = (g, t, turn = 0, low = 0) => figure(g, look, turn, low, () => face(g, t));
   const poses = {
@@ -175,7 +175,7 @@ export function mountTreat(host, onWish, mine, owe) {
   }, ride);
   Object.assign(poses, ways.poses);
   function draw(now = 800) {
-    const t = now / 1000;
+    const t = now / 1000, goal = mood === "beg" ? 1 : 0; sweet = calm ? goal : sweet + (goal - sweet) * 0.09;
     if (!calm) { const dt = clamp((now - clock) / 1000, 0.001, 0.034); clock = now; physics(dt, t); peek += ((pose !== "hang" || calling ? 0 : -10 + Math.sin(t * 1.3) * 3) - peek) * 0.09; place(); }
     ctx.setTransform(res, 0, 0, res, 90 * res, 40 * res); ctx.clearRect(-90, -40, 480, 370); on(ctx, 1, (g) => poses[pose](g, t));
   }

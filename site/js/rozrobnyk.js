@@ -1,11 +1,27 @@
-// Котик-розробник: темна рись у ковпаку й темних окулярах, зелена куртка, джинси, кросівки (вибір власника 29.12). Лише малює, рух у treat.js і ways.js.
-import { INK, catSide, drawCat, drawPaw } from "./paint.js";
+// Котик-розробник: темна рись у ковпаку, великі голубі очі, зелена куртка, джинси, кросівки (вибір власника 29.12). Лише малює, рух у treat.js і ways.js.
+import { INK, catSide, drawCat, drawFace, drawPaw } from "./paint.js";
 import { fromCode, lookOf } from "./cats.js";
 
-export const LOOK = lookOf(fromCode("kcalabb")), CROWN = { ...LOOK, hat: 5 }; // CROWN: танцює в короні
+export const LOOK = lookOf(fromCode("kcaaabb")), CROWN = { ...LOOK, hat: 5 }; // CROWN: танцює в короні
 const COAT = "#56685a", JEANS = "#3f78c9", CORAL = "#ff6b57", CHIN = 188; // CHIN: нижче голову закінчує підборіддя
 const S = (g, d, f, l, c = INK) => { const p = new Path2D(d); if (f) { g.fillStyle = f; g.fill(p); } if (l) { g.lineWidth = l; g.lineCap = g.lineJoin = "round"; g.strokeStyle = c; g.stroke(p); } };
 
+const O = (g, x, y, a, b, f, l, c = INK) => { g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.fillStyle = f; g.fill(); if (l) { g.lineWidth = l; g.strokeStyle = c; g.stroke(); } };
+/** Обличчя. mood: як у drawFace; sweet 0…1: просить, очі ще більші й блищать; sh: тремтіння відблисків. */
+export function devFace(g, look, { mood, blink, look: [lx, ly] = [0, 0], sweet = 0, sh = 0 }) {
+  const cry = mood === "cry";
+  drawFace(look, { mood, blink });
+  if (mood && !cry) return;
+  const wet = cry ? 1 : sweet, r = cry ? 38 : 34 + 7 * sweet, y = 71;
+  for (const e of [-1, 1]) {
+    const x = 54 * e, px = x + lx * (1 - sweet) * 6, py = y + ly * (1 - sweet) * 5;
+    if (blink) { O(g, x, y, r, r * 0.98, LOOK.col); S(g, `M${x - 28},74 Q${x},90 ${x + 28},74`, null, 7); continue; }
+    O(g, x, y, r, r * 0.98, "#fdfdfb", 6.5); O(g, px, py, r * 0.74, r * 0.76, "#4db4f5", 3.5); O(g, px, py - 1, r * 0.5, r * 0.54, INK);
+    O(g, px + r * 0.24 + sh, py - r * 0.32, r * 0.2, r * 0.2, "#fff"); O(g, px - r * 0.24 + sh, py + r * 0.3, r * 0.1, r * 0.1, "#fff");
+    if (wet > 0.05) O(g, x + sh * 0.6, y + r * 0.62, r * 0.4 * wet, r * 0.14 * wet, "rgba(214,242,255,.95)");
+    if (cry) S(g, `M${e * 30},14 Q${e * 56},16 ${e * 82},34`, null, 8);
+  }
+}
 /** Кросівок. k: куди дивиться носок (-1 вліво, 1 вправо). */
 export function shoe(g, x, y, k, a = 0) {
   g.save(); g.translate(x, y); g.rotate(a); if (k < 0) g.scale(-1, 1);

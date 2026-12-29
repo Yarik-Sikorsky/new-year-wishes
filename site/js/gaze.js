@@ -1,5 +1,5 @@
 // «Біля вікна»: вулиця на весь екран, унизу підвіконня, ваш котик стоїть спиною. Хто з друзів теж біля вікна, стоїть поруч. Не знає ні про гру, ні про базу.
-import { ALARM, E, P, drawAlarm, drawCat, drawPaw, nameLift, on } from "./paint.js";
+import { ALARM, E, P, catSide, drawAlarm, drawCat, drawPaw, nameLift, on } from "./paint.js";
 import { drawSky } from "./view.js";
 import { drawLive, drawView } from "./rooms.js";
 import { meow } from "./sound.js";
@@ -11,8 +11,8 @@ export const duckAt = (at0) => (at0 < 0 ? 0 : ease(clamp((at0 - ALARM.hit + 0.12
 /** Котик зі спини: без обличчя й білої грудки, хвіст ворушиться. */
 export function drawBackCat(g, c, wag = 0) {
   on(g, null, () => {
-    const e = [126, 172, 234][c.size]; P(`M${-e},1060 V2300 H${e} V1060Z`, c.col, 8); drawCat({ ...c, back: true, coat: c.coat === 1 ? 0 : c.coat }); P(`M${-e + 4},1040 H${e - 4} V1130 H${-e + 4}Z`, c.col, 0.01);
-    const side = [96, 116, 160][c.size], tail = `M-10,430 C${side * 0.6},430 ${side * 0.8 + wag * 14},360 ${side * 0.62 + wag * 24},285 C${side * 0.5 + wag * 30},235 ${side * 0.95 + wag * 34},205 ${side * 0.98 + wag * 40},250`;
+    const e = catSide(c.size, 720); P(`M${-e},1060 V2300 H${e} V1060Z`, c.col, 8); drawCat({ ...c, back: true, coat: c.coat === 1 ? 0 : c.coat }); P(`M${-e + 4},1040 H${e - 4} V1130 H${-e + 4}Z`, c.col, 0.01);
+    const side = catSide(c.size, 300) * 0.8, tail = `M-10,430 C${side * 0.6},430 ${side * 0.8 + wag * 14},360 ${side * 0.62 + wag * 24},285 C${side * 0.5 + wag * 30},235 ${side * 0.95 + wag * 34},205 ${side * 0.98 + wag * 40},250`;
     P(tail, null, 46); P(tail, null, 31, c.col); if (c.coat === 1) P(`M${side * 0.8 + wag * 34},222 Q${side * 0.95 + wag * 35},208 ${side * 0.98 + wag * 40},250`, null, 30, c.bib);
   });
 }

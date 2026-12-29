@@ -18,6 +18,7 @@ jobs:
       - run: npm test
       - run: npm run test:rules
       - run: npm run test:login
+      - run: npm run test:stats
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: shots, path: shots, if-no-files-found: ignore }

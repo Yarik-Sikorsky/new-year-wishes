@@ -100,6 +100,9 @@ export function createStore() {
     },
     watchGifts: (id, cb) => watch(id, (r) => [...r.gifts].flatMap(([who, list]) => list.map((wish) => ({ id: who, wish }))), cb),
     async saveGift(id, wish) { const g = get(id).gifts; g.set(ME, [...(g.get(ME) ?? []), wish]); changed(get(id)); },
+    // Лічильника в демо немає
+    loadStats: async () => null,
+    async saveStats() {},
     async getDraw(id) {
       const r = get(id);
       return { participants: people(r), cards: [...r.cards.values()] };

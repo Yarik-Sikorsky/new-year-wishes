@@ -115,6 +115,12 @@ export async function createStore(config) {
     // Приймач: один запис на стіл, хто й що ввімкнув. База приймає не частіше ніж раз на 5 секунд
     saveSong: (id, song) => fs.setDoc(fs.doc(db, "rooms", id, "radio", "now"), { by: me, song, at: fs.serverTimestamp() }),
     watchSong: (id, cb) => fs.onSnapshot(fs.doc(db, "rooms", id, "radio", "now"), (s) => { const t = s.data(); if (t?.at) cb({ from: t.by, song: t.song, at: t.at.toMillis() }); }, console.warn),
+    // Лічильник гри (stats.js): один запис на гравця. stamp: час сервера; union: додати в список; add: додати до числа
+    async loadStats() { return (await fs.getDocFromServer(fs.doc(db, "stats", me))).data() ?? null; },
+    saveStats({ set, stamp, union, maps, add }) {
+      const each = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
+      return fs.setDoc(fs.doc(db, "stats", me), { ...set, ...Object.fromEntries(stamp.map((k) => [k, fs.serverTimestamp()])), ...each(union, (v) => fs.arrayUnion(...v)), ...maps, ...each(add, (m) => each(m, (n) => fs.increment(n))) }, { merge: true });
+    },
     // Саме з сервера, щоб у всіх був однаковий повний набір карток.
     async getDraw(id) {
       const [p, c] = await Promise.all([fs.getDocsFromServer(people(id)), fs.getDocsFromServer(cards(id))]);

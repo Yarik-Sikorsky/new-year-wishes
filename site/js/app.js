@@ -12,6 +12,7 @@ import { createGaze } from "./gaze.js";
 import { styleCode, styleFrom } from "./rooms.js";
 import { createTables } from "./tables.js";
 import { createAccount } from "./account.js";
+import { createStats, readSource } from "./stats.js";
 import { createInstall } from "./install.js";
 import { buddy, createScene, peek, portrait, thinker, thought, trio, visit as touchMe } from "./scene.js";
 import { holdWand } from "./sparkler.js";
@@ -20,6 +21,12 @@ import { MAX_GIFTS, WISHES, keepGift, myGifts } from "./gifts.js";
 import { giftCat, mountTreat } from "./treat.js";
 import { createShare } from "./share.js";
 import { drawHat, on } from "./paint.js";
+
+// Лічильник: запам'ятовуємо, звідки людина прийшла, і прибираємо позначку з адреси, щоб її не скопіювали разом із посиланням
+const came = readSource(location.search, location.hash), stats = createStats(came);
+try { if (came.search !== location.search) history.replaceState(history.state, "", location.pathname + came.search + location.hash); } catch { /* позначка просто лишиться в адресі */ }
+addEventListener("error", (e) => { if (e.filename?.startsWith(location.origin)) stats.error(e.error ?? { stack: `${e.filename}:${e.lineno}` }); });
+addEventListener("unhandledrejection", (e) => { if (String(e.reason?.stack).includes(location.origin)) stats.error(e.reason); });
 
 const $ = (id) => document.getElementById(id);
 const SLIDE_MS = 7000; // встигає зреагувати й той, хто отримав, і весь стіл
@@ -32,7 +39,7 @@ function h(tag, props = {}, ...children) {
   return el;
 }
 const button = (textContent, onclick, className = "") => h("button", { type: "button", textContent, onclick, className });
-const loaded = () => { if ("ready" in document.body.dataset) return; document.body.dataset.ready = ""; setTimeout(() => $("load").remove(), 400); }; // перший екран готовий, завантаження більше не потрібне
+const loaded = () => { if ("ready" in document.body.dataset) return; document.body.dataset.ready = ""; stats.shown(); setTimeout(() => $("load").remove(), 400); }; // перший екран готовий, завантаження більше не потрібне
 const note = (...children) => { if (children.length) loaded(); $("note").replaceChildren(...children); $("note").className = children[0]?.classList.contains("sticker") ? "paper" : ""; $("note").hidden = !children.length; };
 const nav = (...buttons) => $("nav").replaceChildren(...buttons);
 
@@ -43,7 +50,7 @@ function toast(text) {
   toastTimer = setTimeout(() => ($("toast").textContent = ""), 4500);
 }
 function explain(e) {
-  console.error(e);
+  console.error(e); stats.error(e);
   if (e?.code !== "permission-denied") return toast("Не вдалося. Перевірте інтернет і спробуйте ще раз.");
   // База відмовила. Після часу розподілу так і має бути, а до нього це означає старі правила в консолі Firebase
   toast(store.now() < drawAt - 60000 ? "Гра ще налаштовується й поки не пускає за стіл. Спробуйте трохи пізніше." : "Шапку вже відкрито, змінити нічого не можна. Оновіть сторінку.");
@@ -78,7 +85,8 @@ const days = (n) => `${n} ${{ one: "день", few: "дні" }[new Intl.PluralRu
 const when = (ms) => new Date(ms).toLocaleString("uk-UA", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 /** Шапка й назва гри над результатами. */
 const mark = () => { const c = h("canvas", { width: 96, height: 60, ariaHidden: "true" }); on(c.getContext("2d"), 1, (g) => { g.scale(0.78, 0.78); drawHat(61, 36, 9); }); return h("p", { className: "mark" }, c, "Котошапка"); };
-const sharing = createShare($("share"), { h, button, toast, pick: { get: () => ([1, 2, 3].includes(saved("look", 1)) ? saved("look", 1) : 1), set: (n) => keep("look", n) } });
+const sharing = createShare($("share"), { h, button, toast, pick: { get: () => ([1, 2, 3].includes(saved("look", 1)) ? saved("look", 1) : 1), set: (n) => keep("look", n) }, onSend: () => stats.step("share", lastRoom, true) });
+let lastRoom = null; // чиї результати зараз на екрані
 /** Кругла кнопка «Поділитися» біля власного побажання. */
 const shareIcon = (look, text) => { const b = h("button", { type: "button", className: "shr", ariaLabel: "Поділитися", onclick: () => sharing.open(look, text) }); b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8 12 3.5 16.5 8M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'; return b; };
 const slip = (card, ...extra) => h("article", { className: extra.some(Boolean) ? "slip own" : "slip" }, h("p", { textContent: card.text }), card.signature ? h("small", { textContent: "Від: " + card.signature }) : null, ...extra);
@@ -147,7 +155,7 @@ async function startGame(b, title) {
   try {
     if (!(game.drawAt > store.now())) return toast("Час репетиції в адресі вже минув або записаний з помилкою.");
     const id = await store.createRoom(game);
-    tables.remember({ id, ...game });
+    tables.remember({ id, ...game }); stats.own({ id, ...game });
     location.hash = id;
   } catch (err) { explain(err); } finally { b.disabled = false; }
 }
@@ -164,7 +172,7 @@ applyPrefs();
 function wear(style, bounce) { scene.dress(style, bounce); document.body.toggleAttribute("data-lit", style[0] > 0); }
 /* ---------- 3. За столом до розподілу ---------- */
 function showRoom(room) {
-  let people = [], cards = [], editing = null, view = null; // view: який листочок зараз видно, intro, maker, table чи full
+  let people = [], cards = [], counted = false, editing = null, view = null; // view: який листочок зараз видно, intro, maker, table чи full
   const mine = () => people.find((p) => p.id === me);
   // Якщо база ще не приймає страв (старі правила), свою пам'ятаємо на цьому телефоні
   const myFood = () => { const f = mine()?.food ?? saved("food-" + room.id, null); return isFood(f) ? f : null; };
@@ -213,6 +221,7 @@ function showRoom(room) {
     if (!n) return maker.miss();
     if (people.some((p) => p.id !== me && p.name.toLowerCase() === n.toLowerCase())) return toast("Таке ім'я вже є. Додайте першу літеру прізвища.");
     if (isFull(people, me, room.ownerId)) return show("full"); // останнє місце щойно зайняли
+    stats.step("cat", room);
     show("snack");
   });
   // Останній крок перед столом: що котик триматиме в лапці
@@ -314,6 +323,7 @@ function showRoom(room) {
     edit(null);
     text.blur();
     if (was) return toast("Зміни збережено.");
+    stats.wish(room);
     await scene.throwIn();
     scene.applaud();
     if (offered || count < 3 || room.drawAt - store.now() < 90000) return toast("Побажання в котошапці! Пишіть ще.");
@@ -340,7 +350,8 @@ function showRoom(room) {
     return h("label", {}, h("span", { textContent: title }), box);
   }));
   const invite = () => button("Запросити друзів", async () => {
-    const url = location.origin + location.pathname + (new URLSearchParams(location.search).has("demo") ? "?demo" : "") + location.hash;
+    stats.step("invite", room, true);
+    const url = location.origin + location.pathname + (new URLSearchParams(location.search).has("demo") ? "?demo" : "?from=druh") + location.hash;
     const text = `Запрошую тебе за наш новорічний стіл «${room.title}»! Збери свого котика й кинь побажання в котошапку. ${when(room.drawAt)} дізнаємося, кому що дісталося. Встановлювати нічого не треба:`;
     // На телефоні відкриваємо звичне меню «Поділитися», на комп'ютері копіюємо.
     if (navigator.share && matchMedia("(pointer: coarse)").matches) {
@@ -361,6 +372,7 @@ function showRoom(room) {
     seatFriends(people); showWatchers();
     // Чужих листочків не видно, тому в шапці показуємо по одному за кожного друга і свої.
     scene.setCount(people.filter((p) => p.id !== me).length + cards.length);
+    if (isIn && counted) stats.seat(room, cards.length);
     if (isIn) tables.remember(room); // стіл друга потрапляє в «Мої столи», щойно людина сіла
     // Перше завантаження або організатор прибрав вас зі столу
     if (view === "gaze" && !isIn) { leaveWindow(); return; }
@@ -440,7 +452,7 @@ function showRoom(room) {
   cleanup.push(store.watchParticipants(room.id, (v) => { people = v; update(); }, fail));
   // Організатор щось змінив: кімната оновлюється в усіх. Поки він сам обирає, його вибір не чіпаємо
   cleanup.push(store.watchLook(room.id, (look) => { if (view === "room" || !look || look === room.look) return; room.look = look; wear((style = styleFrom(look)), true); }), () => dresser.close());
-  cleanup.push(store.watchMyCards(room.id, (v) => { cards = v; if (view) update(); }, fail));
+  cleanup.push(store.watchMyCards(room.id, (v) => { cards = v; counted = true; if (view) update(); }, fail));
   const timer = setInterval(tick, 500);
   cleanup.push(() => { clearInterval(timer); dropWand(); document.body.removeAttribute("data-final"); $("big").style.top = $("big").style.fontSize = ""; });
   tick();
@@ -481,6 +493,7 @@ async function showDraw(room) {
   clearTimeout(slow);
   await pause;
   if (!alive) return;
+  stats.opened(room, store.now());
   const hands = distribute(data.participants, honestCards(data.participants, data.cards), room.id), steps = revealOrder(hands);
   seatFriends(data.participants);
   if (steps.length) play(room, hands, steps); else showBoard(room, hands, steps);
@@ -524,7 +537,7 @@ async function play(room, hands, steps, again) {
 }
 
 function showBoard(room, hands, steps) {
-  leave();
+  leave(); lastRoom = room;
   $("title").textContent = room.title;
   tone("results");
   const board = () => {
@@ -558,7 +571,7 @@ function showBoard(room, hands, steps) {
     list.forEach((g) => add(g.id, g.wish));
   }, console.warn));
   let owed = saved("owed-" + room.id, false); // пригостила котика, а листочка ще не обрала: він дочекається, навіть якщо сторінку перезавантажили
-  if (steps.length) cleanup.push(mountTreat($("panel"), (n) => { const place = (gifts.get(me) ?? []).length; keepGift(storage, room.id, n); add(me, n); share(n, place); }, () => gifts.get(me) ?? [], { get: () => owed, set: (v) => { owed = v; keep("owed-" + room.id, v); } }));
+  if (steps.length) cleanup.push(mountTreat($("panel"), (n) => { const place = (gifts.get(me) ?? []).length; keepGift(storage, room.id, n); add(me, n); share(n, place); }, () => gifts.get(me) ?? [], { get: () => owed, set: (v) => { owed = v; keep("owed-" + room.id, v); if (v) stats.step("treat", room, true); } }));
 }
 
 /* ---------- Запуск ---------- */
@@ -575,7 +588,7 @@ async function route() {
   if (store.now() >= room.drawAt) showDraw(room); else showRoom(room);
 }
 const crash = (e) => {
-  console.error(e);
+  console.error(e); stats.error(e);
   tone("home");
   note(h("div", { className: "stack" }, h("h2", { textContent: "Не вдалося відкрити" }), h("p", { textContent: "Перевірте інтернет і оновіть сторінку." }), button("Оновити", () => location.reload(), "main")));
 };
@@ -589,7 +602,7 @@ try {
   try { if (!store.demo) storage = localStorage; } catch { /* браузер заборонив сховище */ }
   const quiet = (f) => (x) => { if (store.account()) f(x).catch(console.warn); }; // копія не вдалася: список на телефоні все одно є
   tables = createTables(storage, { save: quiet(store.saveTable), drop: quiet(store.dropTable) });
-  account = createAccount({ h, button, note, toast, exit, tone, store, tables, home: showHome });
+  account = createAccount({ h, button, note, toast, exit, tone, store, tables, home: showHome, leaving: stats.moved });
   addEventListener("hashchange", () => route().catch(crash));
   phoneBack(() => {
     const cat = document.querySelector("#treat.open .t-x");
@@ -600,6 +613,8 @@ try {
   });
   addEventListener("pointerup", wake); // iPhone дозволяє звук лише після дотику
   preload();
+  const known = tables.list(store.now()).length > 0;
   await route();
+  stats.start(store, known);
   if (store.account()) account.sync().then((more) => { if (more && !location.hash && !$("note").querySelector("form")) showHome(); }).catch(console.warn);
 } catch (e) { crash(e); }

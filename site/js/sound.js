@@ -5,7 +5,7 @@ const fetchOnce = (name) => { if (!files.has(name)) files.set(name, fetch(new UR
 /** Скільки голосів, стільки й файлів meow0…; назви в cats.js */
 export const VOICES = 12;
 /** Короткі звуки завантажуємо заздалегідь, щоб перший «няв» не запізнився. Музику лише тоді, коли ввімкнули приймач. */
-export const preload = () => [...Array.from({ length: VOICES }, (_, i) => "meow" + i), "purr", "hiss", "applause", "alarm", "puff"].forEach(fetchOnce);
+export const preload = () => [...Array.from({ length: VOICES }, (_, i) => "meow" + i), "purr", "hiss", "applause", "alarm", "puff", "jet"].forEach(fetchOnce);
 function start() {
   ctx ??= new (window.AudioContext || window.webkitAudioContext)();
   if (ctx.state === "suspended" && !document.hidden) ctx.resume().catch(() => {});
@@ -43,16 +43,19 @@ export const purrPitch = (v) => [1.05, 0.8, 1.3, 0.88, 1, 1.12, 1.18, 0.95, 0.85
 export function hiss(pitch = 1) { if (!muted) play("hiss", { rate: pitch * near(0.08) }); }
 /** Няв обраним голосом; grumpy: нижче й коротше, ніби свариться. */
 export async function meow(voice = 0, grumpy = false) { if (muted) return; const m = await play("meow" + (voice < VOICES ? voice : 0), { rate: (grumpy ? 0.8 : 1) * near(0.07) }); if (grumpy) setTimeout(() => m?.stop(0.12), 380); }
-/** М'який «пух», коли збили шахеда у грі біля вікна. Музику не стишує. */
-export function puff() { if (!muted) play("puff", { rate: 0.85 * near(0.2), loud: 0.9 }); }
+let puffed = 0;
+/** М'який «пух», коли збили шахеда у грі біля вікна. Музику не стишує. Кілька збитих одразу дають один «пух»: разом вони були б удвічі гучніші й лякали б. */
+export function puff() { const now = performance.now(); if (muted || now - puffed < 220) return; puffed = now; play("puff", { rate: 0.85 * near(0.2), loud: 0.9 }); }
+/** Реактивний шахед пролітає: рев наростає й стихає, не гучніший за «пух». Повертає, як його спинити. */
+export function roar() { let on = null, over = false; if (!muted) play("jet", { rate: near(0.1), alive: () => !muted && !over }).then((p) => (on = p)); return () => { over = true; try { on?.stop(0.35); } catch { /* уже скінчився */ } }; }
 /** Постріл у тій самій грі: тихий «пах», для ракет нижчий і гучніший. */
 export function shot(rate = 3, loud = 0.16) { if (!muted) play("puff", { rate: rate * near(0.2), loud }); }
 export function applause() { if (!muted) play("applause", { rate: near(0.1) }); }
 /** Тривога за вікном: далека сирена, а потім глухий «пух». Сам контекст не вмикає: до першого дотику тихо. */
-export function alarmSound(name) {
+export function alarmSound(name, loud = name === "puff" ? 0.8 : 1) {
   if (muted || !ctx) return;
   const me = (scene ??= { all: [] }); duck(HUSH);
-  play(name, { loud: name === "puff" ? 0.8 : 1, alive: () => scene === me && !muted }).then((p) => p && (scene === me ? me.all.push(p) : p.stop(0.1)));
+  play(name, { loud, alive: () => scene === me && !muted }).then((p) => p && (scene === me ? me.all.push(p) : p.stop(0.1)));
 }
 export function quietScene() { if (!scene) return; scene.all.forEach((p) => { try { p.stop(0.6); } catch { /* уже скінчився */ } }); scene = null; duck(1); }
 

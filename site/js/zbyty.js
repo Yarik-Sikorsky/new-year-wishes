@@ -1,13 +1,15 @@
 // Гра біля вікна: збивати шахедів. Збоку список зброї, його гортають пальцем. Не знає ні про стіл, ні про базу.
 import { drawLongArm, nameLift, on } from "./paint.js";
-import { meow, puff, shot } from "./sound.js";
-import { BOOM, drawBoom, drawShahed, makeBoom, puffAt } from "./shahed.js";
+import { meow, puff, roar, shot } from "./sound.js";
+import { BOOM, drawBoom, drawJet, drawShahed, makeBoom, puffAt } from "./shahed.js";
 import { WEAPONS, drawLamp, drawRocket, drawWeapon, nameOf } from "./zbroya.js";
 
 const H = 844, INK = "#0f0e0f", ROUND = 30, READY = 4, TAU = Math.PI * 2; // READY: секунди на вибір зброї, поки небо порожнє
 const PRAISE = ["Влучно!", "Так його!", "Є!", "Ще один!"];
 /** Усі шахеди однакові на вигляд, різниться лише політ. hp: міцність (куля знімає 1), v: швидкість, s: розмір, rare: наскільки часто. */
 const KINDS = [{ hp: 5, v: 1, s: 1, rare: 1 }, { hp: 5, v: 1.4, s: 0.78, rare: 0.5 }, { hp: 10, v: 0.68, s: 1.28, rare: 0.35 }, { hp: 5, v: 1, s: 1, way: "zig", rare: 0.5 }];
+// Реактивний: часом один, удвічі швидший, хитається, і цілитися треба точніше (aim: частка звичайної влучності)
+const JET = { hp: 5, v: 2.1, s: 0.9, way: "jet", aim: 0.6 };
 const SIZE = 0.66, BULLET = 1500, LIST = 300, STEP = 86; // LIST: висота середини списку зброї, STEP: крок між кружечками
 const clamp = (t, a = 0, b = 1) => Math.min(b, Math.max(a, t)), mix = (a, b, t) => a + (b - a) * t;
 
@@ -27,13 +29,14 @@ export function createZbyty(canvas, { size, team, pill, cheer, onPlay }) {
 
   const buttons = () => { go.hidden = !open || !allowed || !asking || playing || !card.hidden; };
   function start() {
-    clearTimeout(timer);
+    clearTimeout(timer); hush(); jetAt = READY + 5 + Math.random() * 3;
     playing = true; asking = false; left = ROUND; time = 0; next = READY; last = 0; hits = all = 0; drones = []; flying = []; bits = []; smoke = []; booms = []; hand = pick = lock = dron = null; lamp = { x: size() / 2, y: 300 }; fired = -9; ready = WEAPONS.map(() => 0);
     scroll = chosen; touched = false; wide = 1; until = READY + 0.6; told = 0; card.hidden = true; buttons(); onPlay(true);
   }
-  function stop() { if (!playing && card.hidden) return false; clearTimeout(timer); playing = false; card.hidden = true; hand = pick = null; buttons(); onPlay(false); return true; }
+  let jetAt = 0, hush = () => {}; // коли чекати реактивного; як спинити його рев
+  function stop() { if (!playing && card.hidden) return false; hush(); clearTimeout(timer); playing = false; card.hidden = true; hand = pick = null; buttons(); onPlay(false); return true; }
   function finish() {
-    playing = false; hand = pick = null; let best = 0;
+    hush();    playing = false; hand = pick = null; let best = 0;
     try { best = +localStorage.getItem("zbyto") || 0; if (hits > best) localStorage.setItem("zbyto", hits); } catch { /* без рекорду теж добре */ }
     title.textContent = hits ? `Збито ${hits} із ${all}` : "Цього разу втекли"; line.textContent = hits && hits === all ? "Небо чисте. Жоден не пролетів!" : hits > best && best ? "Це ваш новий рекорд!" : best > hits ? `Ваш рекорд: ${best}` : "Котики вами пишаються";
     card.hidden = false; buttons(); onPlay(false); over0 = performance.now(); timer = setTimeout(stop, 7000); meow(me?.voice); title.focus({ preventScroll: true });
@@ -43,16 +46,16 @@ export function createZbyty(canvas, { size, team, pill, cheer, onPlay }) {
   /* ---------- Шахеди ---------- */
   function spawn() {
     const W = size(), dir = Math.random() < 0.5 ? 1 : -1, t = time - READY, low = Math.min(430, head - 130); // не ховається за котиком
-    let r = Math.random() * KINDS.reduce((sum, k) => sum + k.rare, 0), kind = KINDS[0]; if (all) for (kind of KINDS) if ((r -= kind.rare) <= 0) break;
-    drones.push({ x: dir > 0 ? -50 : W + 50, y: 175 + Math.random() * (low - 175), dir, v: (82 + Math.min(t, ROUND) * 2 + Math.random() * 30) * Math.min(2.2, W / 390) * kind.v, tilt: (Math.random() - 0.5) * 0.3, wave: Math.random() * 6, s: kind.s, way: kind.way, hp: kind.hp, full: kind.hp, hurt: -9, born: time }); all++;
+    let r = Math.random() * KINDS.reduce((sum, k) => sum + k.rare, 0), kind = KINDS[0]; const jet = time > jetAt; if (jet) { kind = JET; jetAt = time + 8 + Math.random() * 4; hush(); hush = roar(); } else if (all) for (kind of KINDS) if ((r -= kind.rare) <= 0) break;
+    drones.push({ x: dir > 0 ? -50 : W + 50, y: 175 + Math.random() * (low - 175), dir, v: (82 + Math.min(t, ROUND) * 2 + Math.random() * 30) * Math.min(2.2, W / 390) * kind.v, tilt: (Math.random() - 0.5) * 0.3, wave: Math.random() * 6, s: kind.s, way: kind.way, aim: kind.aim ?? 1, hp: kind.hp, full: kind.hp, hurt: -9, born: time }); all++;
   }
-  const where = (d, dt = 0) => ({ x: d.x + d.dir * d.v * dt, y: clamp(d.y + (d.way === "zig" ? Math.asin(Math.sin((time + dt) * 3 + d.wave)) * 40 : Math.sin((time + dt) * 1.7 + d.wave) * 14) + (time + dt - d.born) * d.tilt * 40, 150, Math.min(470, head - 90)) });
+  const where = (d, dt = 0) => ({ x: d.x + d.dir * d.v * dt, y: clamp(d.y + (d.way === "zig" ? Math.asin(Math.sin((time + dt) * 3 + d.wave)) * 40 : d.way === "jet" ? Math.sin((time + dt) * 4.2 + d.wave) * 26 : Math.sin((time + dt) * 1.7 + d.wave) * 14) + (time + dt - d.born) * d.tilt * 40, 150, Math.min(470, head - 90)) });
   function hit(d, force) {
     if (d.gone) return;
     d.hp -= force; d.hurt = time; if (d.hp > 0) return;
-    const p = where(d); d.gone = true; hits++; puff(); booms.push(makeBoom(p.x, p.y, 0.62 + d.s * 0.3, d.dir * d.v, time)); if (hits % 4 === 0) cheer(PRAISE[(hits / 4 - 1) % PRAISE.length]);
+    const p = where(d); d.gone = true; hits++; puff(); if (d.way === "jet") hush(); booms.push(makeBoom(p.x, p.y, 0.62 + d.s * 0.3, d.dir * d.v, time)); if (hits % 4 === 0) cheer(PRAISE[(hits / 4 - 1) % PRAISE.length]);
   }
-  const near = (p, far) => drones.filter((d) => !d.gone).map((d) => { const q = where(d); return { d, far: Math.hypot(q.x - p.x, q.y - p.y) }; }).filter((a) => a.far < far).sort((a, b) => a.far - b.far);
+  const near = (p, far) => drones.filter((d) => !d.gone).map((d) => { const q = where(d); return { d, far: Math.hypot(q.x - p.x, q.y - p.y) }; }).filter((a) => a.far < far * a.d.aim).sort((a, b) => a.far - b.far);
   const splash = (x, y, cols, n, v) => { for (let i = 0; i < n; i++) { const a = (i / n) * TAU + Math.random() * 0.4, k = v * (0.4 + Math.random() * 0.8); bits.push({ x, y, vx: Math.cos(a) * k, vy: Math.sin(a) * k - 40, r: 3 + Math.random() * 5, col: cols[i % cols.length], born: time }); } };
 
   /* ---------- Постріли ---------- */
@@ -62,7 +65,7 @@ export function createZbyty(canvas, { size, team, pill, cheer, onPlay }) {
     if (w.id === "avt") { const b = a + (Math.random() - 0.5) * 0.05; flying.push({ id: "avt", ...tip, vx: Math.cos(b) * BULLET, vy: Math.sin(b) * BULLET }); return shot(); }
     if (w.id === "pzrk") { flying.push({ id: "pzrk", ...tip, a, v: 260, aim: lock.d, born: time }); lock = null; return shot(1.3, 0.45); }
     // Кидок і РПГ летять у точку. Шахед поруч із прицілом: на випередження
-    const from = w.id === "rpg" ? tip : { x: s.x, y: s.y - 20 }, fly = w.id === "rpg" ? Math.max(0.2, Math.hypot(lamp.x - tip.x, lamp.y - tip.y) / 950) : w.id === "bnk" ? 0.5 : 0.36, aim = near(lamp, 62)[0]?.d, to = aim ? where(aim, fly) : { ...lamp };
+    const from = w.id === "rpg" ? tip : { x: s.x, y: s.y - 20 }, fly = w.id === "rpg" ? Math.max(0.2, Math.hypot(lamp.x - tip.x, lamp.y - tip.y) / 950) : w.id === "bnk" ? 0.5 : 0.36, aim = near(lamp, 62)[0]?.d, to = aim && aim.way !== "jet" ? where(aim, fly) : { ...lamp };
     flying.push({ id: w.id, from, to, fly, born: time, a: Math.atan2(to.y - from.y, to.x - from.x), aim }); if (w.id === "rpg") shot(1.3, 0.45);
   }
   function land(b) {
@@ -106,7 +109,8 @@ export function createZbyty(canvas, { size, team, pill, cheer, onPlay }) {
     wide += (((pick && !(pick.slip && pick.moved <= 8)) || time < until ? 1 : 0) - wide) * Math.min(1, dt * 9);
     if (time > next && left > 2.2) { spawn(); next = time + 1.2 - Math.min(time - READY, ROUND) * 0.018 + Math.random() * 0.3; }
     for (const d of drones) {
-      d.x += d.dir * d.v * dt; if (d.hp >= d.full || time - (d.puffed ?? 0) < 0.045) continue; // підбитий тягне дим
+      d.x += d.dir * d.v * dt; if (d.way === "jet" && time - (d.trail ?? 0) > 0.05) { d.trail = time; const p = where(d); smoke.push({ x: p.x - d.dir * 72 * d.s, y: p.y - 6, r: 5, born: time - 0.5 }); }
+      if (d.hp >= d.full || time - (d.puffed ?? 0) < 0.045) continue; // підбитий тягне дим
       d.puffed = time; const p = where(d); smoke.push({ x: p.x - d.dir * 34 * d.s, y: p.y, r: 9 + Math.random() * 6, born: time });
     }
     if (hand && w.id === "avt" && time >= ready[chosen] && lamp.y < head - 40) fire(chosen);
@@ -121,7 +125,7 @@ export function createZbyty(canvas, { size, team, pill, cheer, onPlay }) {
       }
     }
     for (const b of flying) {
-      if (b.id === "avt") { b.x += b.vx * dt; b.y += b.vy * dt; if (b.y < -20 || b.x < -20 || b.x > W + 20) b.gone = true; else for (const d of drones) { if (d.gone || b.gone) continue; const p = where(d); if (Math.hypot(p.x - b.x, p.y - b.y) < 40 * d.s) { b.gone = true; bits.push({ x: b.x, y: b.y, spark: true, born: time }); hit(d, 1); } } continue; }
+      if (b.id === "avt") { b.x += b.vx * dt; b.y += b.vy * dt; if (b.y < -20 || b.x < -20 || b.x > W + 20) b.gone = true; else for (const d of drones) { if (d.gone || b.gone) continue; const p = where(d); if (Math.hypot(p.x - b.x, p.y - b.y) < 40 * d.s * (0.4 + d.aim * 0.6)) { b.gone = true; bits.push({ x: b.x, y: b.y, spark: true, born: time }); hit(d, 1); } } continue; }
       if (b.id === "pzrk") {
         b.v = Math.min(760, b.v + 900 * dt); if (!b.aim.gone) { const p = where(b.aim); let turn = Math.atan2(p.y - b.y, p.x - b.x) - b.a; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); b.a += clamp(turn, -9 * dt, 9 * dt); if (Math.hypot(p.x - b.x, p.y - b.y) < 34) { b.gone = true; hit(b.aim, 10); } }
         b.x += Math.cos(b.a) * b.v * dt; b.y += Math.sin(b.a) * b.v * dt; if (time - b.born > 2.2 || b.y < -40 || b.x < -60 || b.x > W + 60 || b.y > H) b.gone = true;
@@ -150,7 +154,7 @@ export function createZbyty(canvas, { size, team, pill, cheer, onPlay }) {
     for (const [th, col, part] of [[14, INK, 1], [8, "#ffffff55", 1], [8, "#fff", clamp(left / ROUND)]]) if (part > 0) { g.lineCap = "round"; g.strokeStyle = col; g.lineWidth = th; g.beginPath(); g.moveTo(mid - 70, 168); g.lineTo(mid - 70 + 140 * part, 168); g.stroke(); }
     for (const p of smoke) { const t = (time - p.born) / 1.5; puffAt(g, p.x, p.y - 12 * t, p.r * (1 + t * 1.6), "smoke", 0.85 * (1 - t)); }
     for (const d of drones) {
-      const p = where(d), n = where(d, 0.1), shake = time - d.hurt < 0.12 ? Math.sin(time * 90) * 2 : 0; drawShahed(g, p.x + shake, p.y, d.dir, 0.16 + Math.atan2(n.y - p.y, Math.abs(n.x - p.x)) * 0.6, d.s * SIZE, sec);
+      const p = where(d), n = where(d, 0.1), shake = time - d.hurt < 0.12 ? Math.sin(time * 90) * 2 : 0; (d.way === "jet" ? drawJet : drawShahed)(g, p.x + shake, p.y, d.dir, 0.16 + Math.atan2(n.y - p.y, Math.abs(n.x - p.x)) * 0.6, d.s * SIZE, sec);
       if (d.hp < d.full) { const x = p.x - d.dir * 34 * d.s, hot = 1 - d.hp / d.full; puffAt(g, x, p.y, 26 * d.s, "glow", 0.9); puffAt(g, x, p.y, (8 + 9 * hot + Math.sin(sec * 17) * 1.5) * d.s, "org", 0.5 + hot * 0.5); puffAt(g, x, p.y, 7 * hot * d.s, "wht", hot); }
       if (lock?.d === d) { ring(g, p.x, p.y, 52 * d.s, 1, 9, INK); ring(g, p.x, p.y, 52 * d.s, clamp(lock.t), 5, "#ff6b57"); }
     }

@@ -389,6 +389,7 @@ export function createScene(canvas) {
   }
   function drawWatchers(sec) { const low = duckAt(alarm ? (performance.now() - alarm) / 1000 : -1); for (const w of watchers) if (w.p > 0.5) { if (low > 0.05 && w.p > 0.9) for (const d of [-1, 1]) on(view, null, () => drawPaw(w.look, w.x + d * 104 * w.s, pane.bottom - 1 + (1 - low) * 26, w.s)); view.save(); view.translate(w.x, w.t + (calm ? 0 : Math.sin(sec * 1.4 + w.x) * 0.8)); view.scale(w.s, w.s); drawBackCat(view, w.look, calm ? 0 : Math.sin(sec * 2 + w.x)); view.restore(); } }
   const ASK = 9000, LEAD = 6000, SOON = 6000, SIREN = 5400; // сирена випереджає шахеда: біля вікна (щоб устигнути спитати) і за столом; коли тривога після приходу; коли повторити запис сирени
+const CALL = 0.75, FIGHT = 0.58; // гучність сирени: звичайна тривога і бій. На рівні голосів і «пуху» (власник 30.12: жоден звук не має лякати)
   let siren = 0;
   let last = 0, quiet = -1e9, raids = true, truce = false, clap = 0, heard = 0; // clap: коли почали плескати, heard: яку частину тривоги вже чути
   function frame(now) {
@@ -412,8 +413,8 @@ export function createScene(canvas) {
     let at0 = alarm ? (now - alarm) / 1000 : -1;
     if (at0 > ALARM.end) { alarm = 0; at0 = -1; quiet = now; nextAlarm = now + 32000 + Math.random() * 22000; }
     const part = truce ? 1 : !alarm ? 0 : at0 < ALARM.hit ? 1 : 2; // 1: тривога (і весь час, поки збивають біля вікна), 2: збили
-    if (part !== heard) { heard = part; siren = now; part ? alarmSound(part === 1 ? "alarm" : "puff") : quietScene(); }
-    else if (part === 1 && now - siren > SIREN && at0 < 0.6) { siren = now; alarmSound("alarm"); }
+    if (part !== heard) { heard = part; siren = now; part ? part === 1 ? alarmSound("alarm", truce ? FIGHT : CALL) : alarmSound("puff") : quietScene(); }
+    else if (part === 1 && now - siren > SIREN && at0 < 0.6) { siren = now; alarmSound("alarm", truce ? FIGHT : CALL); } // FIGHT: у бою сирена така ж тиха, як вибухи
     if (gazing === "far") { walkers(); return; } // стіл не видно, але тривога йде своїм часом
     const smooth = (a, b) => { const t = Math.min(1, Math.max(0, (at0 - a) / (b - a))); return t * t * (3 - 2 * t); };
     // Хто пішов до вашого котика: поки його немає, за столом порожнє місце

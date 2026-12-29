@@ -1,7 +1,7 @@
 // Гра «Збивати шахеди»: бот проходить усю зброю. Запуск: node tests/zbyty.mjs /тека/для/знімків
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { readFileSync, existsSync, mkdirSync } from "node:fs";
+import { readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { launch } from "puppeteer-core";
 const OUT = process.argv[2] ?? "shots"; mkdirSync(OUT, { recursive: true });
@@ -12,8 +12,9 @@ const browser = await launch({ executablePath: process.env.CHROME || "/usr/bin/g
 const run = async (width, height, way, no) => {
   const page = await browser.newPage(), errors = []; page.on("pageerror", (e) => errors.push(e.message)); await page.setViewport({ width, height, hasTouch: width < 760 });
   await page.evaluateOnNewDocument(() => { // бот бачить, де намальовано шахедів
-    window.seen = []; window.siren = []; let at = null; // siren: коли вмикався запис сирени (він довший за 5 секунд, «пух» коротший)
-    const play = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { if (!this.loop && Math.abs(this.buffer.duration - 5.85) < 0.12) siren.push(performance.now()); return play.apply(this, a); }; const move = CanvasRenderingContext2D.prototype.translate;
+    window.seen = []; window.siren = []; window.jets = 0; window.mix = []; let at = null; // siren: коли вмикався запис сирени (він довший за 5 секунд, «пух» коротший)
+    const play = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { if (!this.loop && Math.abs(this.buffer.duration - 5.85) < 0.12) siren.push(performance.now()); if (Math.abs(this.buffer.duration - 3) < 0.12) jets++; mix.push({ t: performance.now(), sec: this.buffer.duration, rate: this.playbackRate.value, loud: this.to?.loud ?? 1 }); return play.apply(this, a); }; const link = AudioNode.prototype.connect; AudioNode.prototype.connect = function (to, ...a) { this.to = to; return link.call(this, to, ...a); }; const setAt = AudioParam.prototype.setValueAtTime; AudioParam.prototype.setValueAtTime = function (v, t) { this.v = v; return setAt.call(this, v, t); }; const make = BaseAudioContext.prototype.createGain; BaseAudioContext.prototype.createGain = function () { const g = make.call(this); Object.defineProperty(g, "loud", { get: () => g.gain.v ?? 1 }); return g; };
+    const move = CanvasRenderingContext2D.prototype.translate;
     CanvasRenderingContext2D.prototype.translate = function (x, y) { at = [x, y]; return move.call(this, x, y); };
     const draw = CanvasRenderingContext2D.prototype.drawImage; CanvasRenderingContext2D.prototype.drawImage = function (c, x, y, w, ...a) { if (x === -90 && w === 180 && at) seen.push([...at, performance.now()]); return draw.call(this, c, x, y, w, ...a); };
   });
@@ -33,6 +34,7 @@ const run = async (width, height, way, no) => {
   }
   if (page.d) await page.mouse.up();
   const text = await page.$eval("#zbyto", (e) => e.innerText.replace(/\n+/g, " | ")); await snap("kinets"); const rang = await page.evaluate(() => siren.length); assert.ok(rang >= 6, `сирена замовкла під час бою: ${rang}`);
+  assert.ok(await page.evaluate(() => jets) >= 2, "реактивного не було"); if (process.env.MIX) writeFileSync(process.env.MIX, JSON.stringify(await page.evaluate(() => mix)));
   if (way === 2) { // підсумок зникає сам, далі тиша й небо
     await page.waitForFunction(() => document.getElementById("zbyto").hidden, { timeout: 9000 }); await sleep(600); await snap("nebo"); await sleep(30000); assert.equal(await page.evaluate(() => siren.length), rang, "сирена лунає після бою"); assert.ok(await page.$eval("#zbyty", (e) => e.hidden));
     console.log(width, "після бою 38 секунд тихо, сирен за бій:", rang); await page.waitForSelector("#zbyty:not([hidden])", { timeout: 40000 }); console.log(width, "наступна тривога прийшла"); await sleep(500); await page.click("#zbyty .main"); await sleep(900); await page.click("#back"); await sleep(200); assert.ok(await page.$eval("#zbyto", (e) => e.hidden)); assert.deepEqual(errors, []); return page.close();

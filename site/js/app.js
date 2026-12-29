@@ -91,7 +91,7 @@ const sharing = createShare($("share"), { h, button, toast, pick: { get: () => (
 const foto = () => (saved("foto-kind", 0) === 1 ? 1 : 0); // що надсилати: селфі чи фотосет
 const shooting = createShoot($("foto"), { h, button, toast, pick: { get: foto, set: (n) => keep("foto-kind", n) }, names: { get: () => saved("foto-names", true) !== false, set: (v) => keep("foto-names", v) }, onSend: () => stats.step("share", lastRoom, true) });
 /** Хто на спільному фото: порядок однаковий у всіх за столом. */
-const groupOf = (room, hands) => ({ title: room.title, year: new Date(room.drawAt + 43200000).getFullYear(), style: styleFrom(room.look), place: "street", people: hands.map(({ participant: p }) => ({ id: p.id, name: p.name, look: cats.get(p.id), me: p.id === me })).sort((a, b) => hash(a.id) - hash(b.id)) });
+const groupOf = (room, hands) => ({ title: room.title, year: new Date(room.drawAt + 43200000).getFullYear(), style: styleFrom(room.look), place: "street", mode: "mine", people: hands.map(({ participant: p }) => ({ id: p.id, name: p.name, look: cats.get(p.id), me: p.id === me })).sort((a, b) => hash(a.id) - hash(b.id)) });
 let lastRoom = null; // чиї результати зараз на екрані
 /** Кругла кнопка «Поділитися» біля власного побажання. */
 const shareIcon = (look, text) => { const b = h("button", { type: "button", className: "shr", ariaLabel: "Поділитися", onclick: () => sharing.open(look, text) }); b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8 12 3.5 16.5 8M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'; return b; };

@@ -2,11 +2,11 @@
 import { ALARM, E, P, catSide, drawAlarm, drawCat, drawPaw, nameLift, on } from "./paint.js";
 import { drawSky } from "./view.js";
 import { comet, spark } from "./nebo.js";
-import { drawBear, drawBearName, drawSamples, findBear } from "./vedmid.js";
+import { ALL, drawFound, drawName, drawSamples, findSky, nameOf } from "./suzirya.js";
 import { drawLive, drawView } from "./rooms.js";
 import { meow } from "./sound.js";
 
-const TOP = 26, H = 844, SILL = 726, INK = "#0f0e0f", LIFE = 20000, COLORS = ["#ffffff", "#ffe9a8", "#cfe0ff"];
+const TOP = 26, H = 844, SILL = 726, INK = "#0f0e0f", REST = 3000, COLORS = ["#ffffff", "#ffe9a8", "#cfe0ff"];
 const ease = (t) => t * t * (3 - 2 * t), clamp = (t) => Math.min(1, Math.max(0, t));
 /** Наскільки котик присів: 1 у мить вибуху, потім обережно визирає. at0: секунди від початку тривоги або -1. */
 export const duckAt = (at0) => (at0 < 0 ? 0 : ease(clamp((at0 - ALARM.hit + 0.12) / 0.24)) * (1 - ease(clamp((at0 - ALARM.calm + 0.3) / 1.1))));
@@ -24,7 +24,7 @@ export function createGaze(canvas, alarmAt) {
   let part0 = 0; // яку частину тривоги вже бачили
   const g = canvas.getContext("2d"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let W = 400, k = 1, q = 2.4, o = null, back = null, room = 0, me = null, friends = [], on0 = false, lids = 1, lidTo = 0, still = false, last = 0, lit = [], tapped = 0, fell = 0, bubbles = [];
-  const bears = {}; // знайдені сузір'я, x від середини екрана
+  const found = {}; let tapAt = 0, asked = true, held = null; // знайдені сузір'я, x від середини екрана
   function resize() {
     const u = innerHeight / H; W = innerWidth / u; k = u * Math.min(devicePixelRatio || 1, 2); canvas.width = Math.round(innerWidth * k / u); canvas.height = Math.round(innerHeight * k / u);
     if (me) build();
@@ -48,19 +48,24 @@ export function createGaze(canvas, alarmAt) {
     g.fillStyle = fill; g.beginPath(); g.arc(x - w / 2 + h / 2, y, h / 2, Math.PI / 2, Math.PI * 1.5); g.arc(x + w / 2 - h / 2, y, h / 2, -Math.PI / 2, Math.PI / 2); g.fill(); g.fillStyle = INK; g.fillText(text, x, y + size * 0.36);
   }
   const say = (id, text, life = 2600) => { bubbles = bubbles.filter((b) => b.id !== id); bubbles.push({ id, text, born: performance.now(), life }); };
-  /** Зорі, які ви запалили: з'єднуються по черзі й гаснуть по одній, найстарша перша. */
+  /** Зорі, які ви запалили: з'єднуються по черзі. Перестали торкатися, і за три секунди вони швидко гаснуть одна за одною. */
   function drawLit(now) {
-    lit = lit.filter((s) => now - s.born < LIFE); const a = (s) => clamp((now - s.born) / 500) * clamp((LIFE - now + s.born) / 3000);
+    if (lit.length && now - tapAt > REST) lit.forEach((s, i) => { s.out ??= now + i * 130; });
+    lit = lit.filter((s) => !s.out || now < s.out + 500); const a = (s) => clamp((now - s.born) / 500) * (s.out ? 1 - clamp((now - s.out) / 500) : 1);
     g.lineCap = "round"; g.lineWidth = 2; g.strokeStyle = "#fff"; for (let i = 1; i < lit.length; i++) { const p = lit[i - 1], s = lit[i], t = ease(clamp((now - s.born) / 600)); g.globalAlpha = 0.5 * Math.min(a(p), a(s)); g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x + (s.x - p.x) * t, p.y + (s.y - p.y) * t); g.stroke(); }
     for (const s of lit) spark(g, s.x, s.y, 21 * ease(clamp((now - s.born) / 500)) * (calm ? 1 : 1 + 0.12 * Math.sin(now / 300 + s.x)), s.col, a(s));
     if (fell) comet(g, W * 0.92, 110, Math.min(W * 0.8, 620), (now - fell) / 1500, 4.5);
+    if (lit.length && !asked && now - tapAt > 1100) { asked = true; look(now, true); }
   }
-  /** Останні сім зір склалися у Ведмедицю: вона лишається на небі, доки відкрита гра. Нова того самого виду стає замість старої. */
-  function look7(now) {
-    const b = findBear(lit.slice(-7)); if (!b) return;
-    if (!b.ok) { if (b.near) say("me", "Майже Ведмедиця!", 2200); return; }
-    bears[b.id] = { ...b, x: b.x - W / 2, from: b.from.map((p) => ({ x: p.x - W / 2, y: p.y })), born: now }; lit = []; fell = calm ? 0 : now + 900;
-    say("me", "Загадайте бажання!", 4200); friends.slice(0, 2).forEach((f, i) => setTimeout(() => { f.hop = performance.now(); say(f.id, i ? "Ого!" : "Ведмедиця!", 2200); }, 500 + i * 400));
+  /** Чи склалося сузір'я. Сім зір видно одразу, п'ять і шість лише після паузи (rested): може, ви ще малюєте Ведмедицю. */
+  function look(now, rested) {
+    const on = lit.filter((s) => !s.out || s.out > now), more = held && now - held.at < 6000 && held.stars.length + on.length === 7, seven = more ? [...held.stars, ...on] : on, b = seven.length >= 7 ? findSky(seven.slice(-7)) : rested ? findSky(on) : null;
+    if (!b) return;
+    if (!b.ok) { if (rested && b.near) say("me", "Майже вийшло!", 2000); return; }
+    if (more) { if (held.was) found[held.id] = held.was; else delete found[held.id]; } // малювали далі, і вийшла Ведмедиця
+    held = b.from.length < 7 ? { id: b.id, stars: on, at: now, was: found[b.id] } : null;
+    found[b.id] = { ...b, x: b.x - W / 2, from: b.from.map((p) => ({ x: p.x - W / 2, y: p.y })), born: now }; lit = []; fell = calm ? 0 : now + 900;
+    say("me", Object.keys(found).length === ALL.length ? "Усі сузір'я ваші!" : "Загадайте бажання!", 4200); friends.slice(0, 2).forEach((f, i) => setTimeout(() => { f.hop = performance.now(); say(f.id, i ? "Ого!" : `${nameOf(b.id)}!`, 2200); }, 500 + i * 400));
   }
   function frame(now) {
     if (!on0) return;
@@ -75,9 +80,9 @@ export function createGaze(canvas, alarmAt) {
       g.drawImage(back, 0, 0, W, H);
       g.save(); g.scale(q, q); drawLive(g, room, o, calm ? 1.9 : sec); if (at0 < 0) on(g, null, () => drawSky(g, o, calm ? 1.9 : sec, calm, -1, 1)); g.restore();
       if (at0 >= 0) on(g, null, () => drawAlarm(W / 2, 30, at0, side, 2.04, true));
-      for (const b of Object.values(bears)) { g.save(); g.translate(W / 2, 0); drawBear(g, b, now - b.born, now, calm, at0 < 0 ? 1 : 0.35); g.restore(); } drawLit(now);
+      for (const b of Object.values(found)) { g.save(); g.translate(W / 2, 0); drawFound(g, b, now - b.born, now, calm, at0 < 0 ? 1 : 0.35); g.restore(); } drawLit(now);
       if (!calm) { g.fillStyle = "#fff"; for (let i = 0; i < 26; i++) { const v = 34 + (i % 5) * 13, y = (i * 97 + sec * v) % SILL, x = (((i * 173 + Math.sin(sec * 0.6 + i) * 26) % W) + W) % W; g.globalAlpha = 0.85; g.beginPath(); g.arc(x, y, 2 + (i % 4), 0, 7); g.fill(); } g.globalAlpha = 1; }
-      for (const b of Object.values(bears)) drawBearName(g, { ...b, x: b.x + W / 2 }, now - b.born, W, at0 < 0 ? 1 : 0.35); if (at0 < 0) drawSamples(g, bears, now);
+      for (const b of Object.values(found)) drawName(g, { ...b, x: b.x + W / 2 }, now - b.born, W, at0 < 0 ? 1 : 0.35); if (at0 < 0) drawSamples(g, found, now);
       // лише підвіконня: вид займає весь екран. 
       const wood = room ? ["#8a5630", "#a86c3c", "#6a3f22"] : ["#f3ead8", "#ffffff", "#d8ccb8"];
       on(g, null, () => { P(`M-10,${SILL} H${W + 10} V${H + 20} H-10Z`, wood[0], 5); P(`M0,${SILL + 9} H${W}`, null, 6, wood[1]); P(`M-10,${SILL + 44} H${W + 10} V${H + 20} H-10Z`, wood[2], 4); });
@@ -89,7 +94,7 @@ export function createGaze(canvas, alarmAt) {
         g.save(); g.translate(f.x, y); g.scale(f.s, f.s); g.rotate(Math.sign(W / 2 - f.x) * 0.03); drawBackCat(g, f.look, calm ? 0 : Math.sin(sec * 1.8 + i * 2)); g.restore(); f.y = y;
       }
       for (const f of shown) { const top = f.y - (nameLift(f.look) - 4) * f.s - 12; pill(f.name, f.x, top, 15); const b = bubbles.find((x) => x.id === f.id && now - x.born < x.life && now > x.born); if (b) pill(b.text, f.x, top - 32, 17, "#ffd23f"); }
-      if (friends.length > shown.length) pill(`і ще ${friends.length - shown.length}`, W - 50, 104, 15);
+      if (friends.length > shown.length) pill(`і ще ${friends.length - shown.length}`, W - 50, 182, 15);
       drawMe(sec, low);
       const b = bubbles.find((x) => x.id === "me" && now - x.born < x.life); if (b) pill(b.text, W / 2, 548 + 110 * low, 16, b.text[0] === "Ф" ? "#ffd23f" : "#fff");
     }
@@ -113,17 +118,18 @@ export function createGaze(canvas, alarmAt) {
   canvas.addEventListener("pointerdown", (e) => {
     const x = (e.clientX * W) / innerWidth, y = (e.clientY * H) / innerHeight, f = friends.slice(0, MAX()).find((f) => f.y !== undefined && Math.abs(x - f.x) < 110 * f.s && y > f.y - 50 * f.s);
     if (f) { f.hop = performance.now(); meow(f.look.voice); return say(f.id, ["Мур!", "Гарно ж як", "Дивись, зірка падає!", "Няв"][Math.floor(Math.random() * 4)], 1500); }
-    if (y < SILL && lit.length < 14 && alarmAt()[0] < 0) {
-      const now = performance.now(); lit.push({ x, y: Math.max(80, Math.min(SILL - 230, y)), col: COLORS[tapped++ % 3], born: now }); bubbles = bubbles.filter((b) => b.id !== "me"); look7(now);
+    if (y < SILL && alarmAt()[0] < 0) {
+      const now = performance.now(); tapAt = now; asked = false; for (const s of lit) if (s.out > now) s.out = null; const on = lit.filter((s) => !s.out); if (on.length > 9) on[0].out = now;
+      lit.push({ x, y: Math.max(80, Math.min(SILL - 230, y)), col: COLORS[tapped++ % 3], born: now }); bubbles = bubbles.filter((b) => b.id !== "me"); look(now, false);
     }
   });
   let run = 0;
   return {
     /** Котик кліпнув, і ви бачите вулицю. style: вигляд кімнати, look: ваш котик. */
     async open(style, look) {
-      const now = ++run; room = style[0]; me = look; lit = []; tapped = fell = 0; bubbles = []; friends.forEach((f) => { f.p = 1; }); resize(); canvas.hidden = false; still = true; lids = calm ? 1 : 0; lidTo = 1; if (!on0) { on0 = true; requestAnimationFrame(frame); }
+      const now = ++run; room = style[0]; me = look; lit = []; held = null; tapped = fell = 0; bubbles = []; friends.forEach((f) => { f.p = 1; }); resize(); canvas.hidden = false; still = true; lids = calm ? 1 : 0; lidTo = 1; if (!on0) { on0 = true; requestAnimationFrame(frame); }
       await wait(330); if (now !== run) return; still = false; lids = 1; await wait(120); if (now !== run) return; lidTo = 0; if (calm) lids = 0;
-      if (alarmAt()[0] < 0) say("me", bears.big && bears.small ? "Торкніться неба" : "Намалюйте Ведмедицю", 5200); friends.slice(0, 2).forEach((f, i) => setTimeout(() => say(f.id, i ? "Привіт!" : "О, і ти тут!"), 900 + i * 700));
+      if (alarmAt()[0] < 0) say("me", Object.keys(found).length === ALL.length ? "Торкніться неба" : "Намалюйте сузір'я", 5200); friends.slice(0, 2).forEach((f, i) => setTimeout(() => say(f.id, i ? "Привіт!" : "О, і ти тут!"), 900 + i * 700));
     },
     async close(between) { const now = ++run; lidTo = 1; await wait(330); if (now !== run) return; still = true; between(); await wait(120); if (now !== run) return; lidTo = 0; await wait(330); if (now !== run) return; on0 = false; canvas.hidden = true; },
     /** Одразу прибрати: опівночі або коли гравець пішов зі столу. */

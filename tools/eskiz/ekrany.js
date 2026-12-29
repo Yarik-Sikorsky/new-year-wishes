@@ -1,20 +1,22 @@
-// Ескіз «Котик пише записку» (вітка «Дизайн 2»). У main не переносити.
-export const title = "Котошапка: котик пише записку";
+// Що показує ескіз. Кожна вітка міняє цей файл у своїй гілці під свою фічу; у main лишається цей зразок.
+export const title = "Котошапка: зразок ескізу";
 
+/** Екрани зверху: [номер латинкою, напис, як туди дійти]. Гра відкривається за столом із шістьма друзями. */
 export const screens = [
-  ["druzi", "Пишуть друзі"],
-  ["povnyi", "Повний стіл"],
+  ["stil", "Стіл"],
+  ["kimnata", "Кімната", async ({ tap }) => tap("#paint")],
+  ["druzi", "Друзі", async ({ click }) => click("Друзі")],
+  ["stoly", "Мої столи", async ({ tap }) => tap("#back")],
+  ["hvylyna", "Остання хвилина", async ({ tap }) => tap("#test")],
 ];
-export const variants = [];
 
-/** Лише для ескізу: друзі пишуть частіше й по двоє, за повним столом 20 котиків, тривога не перебиває. */
-const many = 'if (new URLSearchParams(location.search).get("go") === "povnyi") ["Андрій","Наталя","Богдан","Юля","Сашко","Марта","Влад","Катя","Роман","Леся","Ігор","Аня","Петро"].forEach((name, i) => (friends["g" + i * 37] = { name, cat: String((i * 3) % 6) + String((i * 5 + 2) % 6) + "0" + String(i % 6) + String((i * 2) % 4) + String((i * 7 + 1) % 6) + "0", food: i % 12 }));\nlet shift = 0;';
-export const patches = [
-  ["js/store-demo.js", "let shift = 0;", many],
-  ["js/store-demo.js", "timers.push(setTimeout(next, 5000));\n", "timers.push(setTimeout(next, 900), setTimeout(next, 3400)); if (r.people.size > 8) timers.push(setTimeout(next, 1800));\n", "new"],
-  ["js/store-demo.js", "setTimeout(next, 9000)", "setTimeout(next, 2200)", "new"],
-  ["js/scene.js", "last60 !== null || calm || !raids)", "last60 !== null || calm || raids || !raids)"],
-  ["js/store-demo.js", "setTimeout(r.gazer, 8000)", "setTimeout(r.gazer, 90000)"],
-  ["js/store-demo.js", "later(16000);", "later(50000);"],
-];
-export const wait = 7500;
+/** Варіанти на вибір, можна жодного. У коді «Стане» номер лежить у document.body.dataset.variant ("1", "2"…), зміна: подія "variant" на window. */
+export const variants = [];
+/** На яких екранах показувати кнопки варіантів. Порожньо: на всіх. */
+// export const variantsOn = ["stil"];
+
+/** Дрібні підміни лише для ескізу: [файл, було, стало, "old" або "new"; без останнього в обох]. Рядок має траплятися один раз. */
+export const patches = [];
+
+/** Скільки чекати перед знімком, мс. */
+export const wait = 6000;

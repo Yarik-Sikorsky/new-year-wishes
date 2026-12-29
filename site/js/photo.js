@@ -1,9 +1,9 @@
 // Спільне фото: селфі, яке робить котик гравця, і вертикальний фотосет із трьох кадрів. Лише малює; сцена зі зйомкою в shoot.js.
 import { INK, P, catSide, drawCat, drawFace, garland, nameLift, on } from "./paint.js";
-import { drawBack, drawFrameOf, drawGarlandOf, drawHatOf, drawLive, drawTreeOf, drawView, hangOf, paneOf } from "./rooms.js";
+import { drawBack, drawFrameOf, drawGarlandOf, drawHatOf, drawLive, drawTreeOf, hangOf, paneOf } from "./rooms.js";
 import { drawSky } from "./view.js";
 import { drawSparks, drawWand } from "./sparkler.js";
-import { INSTA, W, H, brand, insta } from "./postcard.js";
+import { INSTA, W, brand, insta } from "./postcard.js";
 import { hash } from "./cats.js";
 
 export const LOOKS = ["Селфі", "Фотосет"];
@@ -98,13 +98,8 @@ const sign = (g, x, y, size, col) => { g.save(); g.textAlign = "center"; g.textB
 const HIGH = 1190; // нижче чорна смуга з назвою
 const mix = (a, b, k) => a + (b - a) * k;
 const keep = (d, key, make) => ((d.kept ??= {})[key] ??= make()); // важкі картинки малюємо раз
-/** Тло: вулиця під салютом або кімната, яку прикрасив організатор. */
-function ground(g, d, t, w, h) {
-  if (d.place === "room") return g.drawImage(keep(d, `room${w}x${h}`, () => roomPicture(d.style, w, h, w > h * 1.2 ? Math.max(760, w / 2.2) : 400)), 0, 0, w, h);
-  const q = 2.6, line = Math.round(h * 0.7); // де кінчається місто й починається сніг
-  g.drawImage(keep(d, `street${w}x${h}`, () => { const c = sheet(w, h), s = c.getContext("2d"), end = line / q; s.scale(q, q); on(s, 29, () => drawView(s, 0, { x: 0, y: -8, w: w / q, h: end + 8, bottom: end, cols: 1, wide: false, R: 56 })); s.fillStyle = "#e8edff"; s.fillRect(0, end - 20, w / q, h); return c; }), 0, 0, w, h);
-  g.save(); g.scale(q, q); on(g, 29, () => drawSky(g, { x: 0, y: 30, w: w / q, h: line / q - 30, bottom: line / q, cols: 1, wide: true, R: 58 }, t.calm ? 2.05 : t.sec, false, -1, 1)); g.restore();
-}
+/** Тло: кімната, яку прикрасив організатор (вибір власника 29.12). */
+const ground = (g, d, w, h) => g.drawImage(keep(d, `room${w}x${h}`, () => roomPicture(d.style, w, h, w > h * 1.2 ? Math.max(760, w / 2.2) : 400)), 0, 0, w, h);
 /** Лапа, що тримає телефон: від плеча тонка, біля самої камери величезна й виходить за край кадру. */
 function reach(g, look, from, to, thin, wide) {
   const a = Math.atan2(to[1] - from[1], to[0] - from[0]), nx = -Math.sin(a), ny = Math.cos(a), mid = [(from[0] + to[0]) / 2 + nx * 40, (from[1] + to[1]) / 2 + ny * 40], w2 = mix(thin, wide, 0.42);
@@ -130,7 +125,7 @@ export function drawScene(g, d, t, [w, h] = [W, HIGH], { low = 0, high = 0 } = {
   const place = (q, i, k) => ({ ...(k < 1 ? q : i), x: mix(q.x, i.x, k), y: mix(q.y, i.y, k), s: mix(q.s, i.s, k) });
   g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip();
   g.translate(w / 2, h / 2); g.rotate(0.05 * (1 - walk)); g.scale(1.1, 1.1); g.translate(-w / 2, -h / 2); // камеру тримають криво, як завжди
-  ground(g, d, t, w, h);
+  ground(g, d, w, h);
   digits(g, d.year, w / 2, 268 + high, 210, 168, true);
   const lit = [], tags = [], small = few > 12 ? 25 : 31; let arm = null;
   on(g, null, () => {
@@ -160,25 +155,19 @@ export function drawScene(g, d, t, [w, h] = [W, HIGH], { low = 0, high = 0 } = {
   g.restore();
 }
 /** Колір стін кімнати: щоб тло екрана з ними не зливалося. */
-export function wallColor(d) { if (d.place !== "room") return [40, 36, 110]; const c = sheet(1, 1), g = c.getContext("2d"); g.drawImage(keep(d, `room${W}x${HIGH}`, () => roomPicture(d.style, W, HIGH, 400)), 0, 260, 130, 420, 0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3); }
-/** Чорна смуга під час фотосету: місця для трьох кадрів, які заповнюються. */
-export function drawSlots(g, shots) {
-  g.fillStyle = INK; g.fillRect(0, HIGH, W, H - HIGH);
-  for (let i = 0; i < 3; i++) { const x = 126 + i * 290, y = HIGH + 14; g.fillStyle = "#fffdf7"; g.fillRect(x - 5, y - 5, 258, 134); if (shots[i]) g.drawImage(shots[i], x, y, 248, 124); else { g.fillStyle = "#2f2e33"; g.fillRect(x, y, 248, 124); } }
-}
+export function wallColor(d) { const c = sheet(1, 1), g = c.getContext("2d"); g.drawImage(keep(d, `room${W}x${HIGH}`, () => roomPicture(d.style, W, HIGH, 400)), 0, 260, 130, 420, 0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3); }
 const FW = 1000, FH = 500;
 /** Один кадр фотосету, 1000×500. i: місце на стрічці, d.poses: у якій позі їх упіймали. */
 function shot(g, d, i) {
   const t = { calm: true, sec: i * 1.3 }, set = d.poses?.[i] ?? i + 1, lean = [-0.03, 0.028, -0.01][i], zoom = [1.05, 1.12, 1.06][i];
   g.save(); g.translate(FW / 2, FH / 2); g.rotate(lean); g.scale(zoom, zoom); g.translate(-FW / 2, -FH / 2);
-  if (d.place === "room") g.drawImage(keep(d, "wall", () => roomPicture(d.style, FW, FH, 560)), 0, 0, FW, FH);
-  else { const c = sheet(W, HIGH), s = c.getContext("2d"); on(s, 7, () => ground(s, d, { sec: 2.05 + i * 1.37 }, W, HIGH)); g.drawImage(c, 90, 300, 900, 450, 0, 0, FW, FH); }
+  g.drawImage(keep(d, "wall", () => roomPicture(d.style, FW, FH, 560)), 0, 0, FW, FH);
   const many = d.people.length > 8; crowd(g, d, FW, many ? 98 : 132, FH - (many ? 112 : 212), set, t, 0.93, i ? 0 : many ? 22 : 29); // імена лише на першому кадрі
   g.restore();
 }
 export function frameOf(d, i) { const c = sheet(FW, FH); on(c.getContext("2d"), 7, (g) => shot(g, d, i)); return c; }
 const DRAW = [
-  (g, d) => { const high = d.tall ? 1760 : HIGH; drawScene(g, d, { calm: true, sec: 0, set: 0 }, [W, high], { high: d.tall ? 60 : 0 }); g.save(); g.translate(0, high - HIGH); foot(g); g.restore(); },
+  (g, d) => { const high = 1760; drawScene(g, d, { calm: true, sec: 0, set: 0 }, [W, high], { high: 60 }); g.save(); g.translate(0, high - HIGH); foot(g); g.restore(); },
   // Фотосет: три кадри один під одним, внизу рік, назва столу й гри
   (g, d) => {
     g.fillStyle = "#fffdf7"; g.fillRect(0, 0, W, 1920);
@@ -200,6 +189,6 @@ function roomPicture(style, w, h, U) {
 export function drawPhoto(g, kind, d) { on(g, 7, () => DRAW[kind](g, d)); }
 export async function photo(kind, d) {
   try { await Promise.all(["900 40px Rubik", "700 40px Rubik"].map((f) => Promise.all([document.fonts.load(f, "Кит"), document.fonts.load(f, "abc")]))); } catch { /* звичайний шрифт */ }
-  const c = sheet(W, kind || d.tall ? 1920 : H); drawPhoto(c.getContext("2d"), kind, d); return c;
+  const c = sheet(W, 1920); drawPhoto(c.getContext("2d"), kind, d); return c;
 }
-export { W, H };
+export { W };

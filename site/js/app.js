@@ -88,7 +88,8 @@ const when = (ms) => new Date(ms).toLocaleString("uk-UA", { day: "numeric", mont
 /** Шапка й назва гри над результатами. */
 const mark = () => { const c = h("canvas", { width: 96, height: 60, ariaHidden: "true" }); on(c.getContext("2d"), 1, (g) => { g.scale(0.78, 0.78); drawHat(61, 36, 9); }); return h("p", { className: "mark" }, c, "Котошапка"); };
 const sharing = createShare($("share"), { h, button, toast, pick: { get: () => ([1, 2, 3].includes(saved("look", 1)) ? saved("look", 1) : 1), set: (n) => keep("look", n) }, onSend: () => stats.step("share", lastRoom, true) });
-const shooting = createShoot($("foto"), { h, button, toast, pick: { get: () => ([0, 1, 2].includes(saved("foto", 0)) ? saved("foto", 0) : 0), set: (n) => keep("foto", n) }, names: { get: () => saved("foto-names", false) === true, set: (v) => keep("foto-names", v) }, onSend: () => stats.step("share", lastRoom, true) });
+const fotos = () => { const l = saved("fotos", null); return Array.isArray(l) && l.length && l.every((n) => [0, 1, 2].includes(n)) ? [...new Set(l)].sort() : [0, 1, 2]; }; // які фото взяти, спершу всі три
+const shooting = createShoot($("foto"), { h, button, toast, pick: { get: fotos, set: (l) => keep("fotos", l) }, names: { get: () => saved("foto-names", true) !== false, set: (v) => keep("foto-names", v) }, onSend: () => stats.step("share", lastRoom, true) });
 /** Хто на спільному фото: порядок однаковий у всіх за столом. */
 const groupOf = (room, hands) => ({ title: room.title, year: new Date(room.drawAt + 43200000).getFullYear(), style: styleFrom(room.look), people: hands.map(({ participant: p }) => ({ id: p.id, name: p.name, look: cats.get(p.id), me: p.id === me })).sort((a, b) => hash(a.id) - hash(b.id)) });
 let lastRoom = null; // чиї результати зараз на екрані
@@ -544,11 +545,11 @@ async function play(room, hands, steps, again) {
   all();
 }
 
-/** Картка над результатами: фото можна відкрити знову. */
+/** Картка над результатами: три фото, можна відкрити й зібрати для друзів. */
 function photoCard(group) {
-  const img = h("img", { alt: "" }), b = h("button", { type: "button", className: "fotocard", onclick: () => shooting.open(group, false).then(() => draw()) }, img, h("span", {}, h("b", { textContent: "Спільне фото" }), h("small", { textContent: "Роздивитися й надіслати друзям" })));
-  const draw = () => photo([0, 1, 2].includes(saved("foto", 0)) ? saved("foto", 0) : 0, { ...group, names: false }).then((c) => { img.src = c.toDataURL("image/jpeg", 0.7); }).catch(console.warn);
-  draw(); return b;
+  const fan = [0, 1, 2].map(() => h("img", { alt: "" })), b = h("button", { type: "button", className: "fotocard", onclick: () => shooting.open(group, false) }, h("span", { className: "fan" }, ...fan), h("span", {}, h("b", { textContent: "Спільне фото" }), h("small", { textContent: "Три знімки: роздивитися й надіслати" })));
+  (async () => { for (const [i, img] of fan.entries()) { const c = await photo(i, { ...group, names: false }), s = document.createElement("canvas"); s.height = 260; s.width = (260 * c.width) / c.height; s.getContext("2d").drawImage(c, 0, 0, s.width, 260); img.src = s.toDataURL("image/jpeg", 0.8); } })().catch(console.warn);
+  return b;
 }
 
 function showBoard(room, hands, steps) {

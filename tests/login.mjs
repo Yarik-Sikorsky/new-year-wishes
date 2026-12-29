@@ -51,7 +51,7 @@ const admin = async (path) => ((await (await fetch(`http://127.0.0.1:8181/v1/pro
 try {
   // 1. Гість накриває стіл, кидає побажання, потім входить: він лишається тим самим гравцем
   const a = await phone();
-  await a.open(); await a.has("Уже граєте?"); await a.look("1-home");
+  await a.open(); await a.has("Увійти через Google"); await a.look("1-home");
   await a.click("Почати гру"); await a.sit("Ярик"); await a.wish("З першого телефона", 1);
   const id = await a.page.evaluate(() => location.hash.slice(1));
   assert.equal(await a.tables(), 1); await a.look("2-guest");
@@ -80,7 +80,7 @@ try {
   await c.open(); await c.click("Увійти через Google"); await c.has("Мої столи"); await c.has("Столи збережено");
   assert.equal(await c.page.$$eval(".tables li", (e) => e.length), 1);
   await c.page.reload(); await c.has("Столи збережено");
-  await c.click("Вийти"); await c.has("Вийти з акаунта?"); await c.look("5-leave"); await c.click("Вийти"); await c.has("Уже граєте?");
+  await c.click("Вийти"); await c.has("Вийти з акаунта?"); await c.look("5-leave"); await c.click("Вийти"); await c.has("Увійти через Google");
   assert.equal((await admin(`users/${uid}/tables`)).length, 1);
   assert.deepEqual(errors, []);
   console.log("вхід через Google: усе пройшло");

@@ -47,7 +47,7 @@ export function drawCat(c) {
   P(`M108,76 C${x1},${y1} ${x2},${y2} ${e},720 V1100 H${e - 30} V720 C${x2 - 28},${y2} ${x1 - 16},${y1} 108,76Z`, "rgba(0,0,0,.08)");
   mirror(() => P("M77,-24 Q88,8 91,22 Q72,12 56,10 Q68,-8 77,-24Z", "rgba(0,0,0,.17)"));
   P(body, null, 8);
-  if (c.size === 2) P("M-46,150 Q0,176 46,150", null, 5);
+  if (c.size === 2 && !c.back) P("M-46,150 Q0,176 46,150", null, 5);
   HATS[c.hat]?.();
 }
 const HATS = [
@@ -283,11 +283,15 @@ export const ALARM = { hit: 3.1, calm: 5.2, end: 9 }; // секунди: влу�
 const DRONE = "M-30,14 L0,-34 L30,14 L10,9 L0,17 L-10,9Z";
 export const ALARM_TOP = 75; // верх видимого неба в одиницях drawAlarm
 /** Небо під час тривоги: прожектори шукають, ціль падає. Без різких спалахів. Межі вікна дає той, хто малює. */
-export function drawAlarm(x, y, t, side, size) {
+export function drawAlarm(x, y, t, side, size, far = false) { // far: великий вид, промені тягнуться далі й тануть
   at(x, y, 0, () => {
     const go = Math.min(t, ALARM.hit) / ALARM.hit, a = side * (-150 + 215 * go), b = 108 + 26 * go, fade = Math.max(0, Math.min(1, t * 2, (ALARM.calm + 1.6 - t) / 1.4));
     for (const [base, sway] of [[-125, 0.9], [120, -0.7]]) {
       const lock = Math.min(1, Math.max(0, (t - 1.1) / 1.2)), free = base + 120 * Math.sin(t * 1.5 * sway + base), aim = free + (a - free) * lock;
+      if (far) {
+        const to = (from, x) => from + (x - from) * 1.75, top = to(340, b - 46), q = g.createLinearGradient(0, 340, 0, top); q.addColorStop(0, `rgba(255,246,205,${0.34 * fade})`); q.addColorStop(0.55, `rgba(255,246,205,${0.22 * fade})`); q.addColorStop(1, "rgba(255,246,205,0)");
+        g.fillStyle = q; g.beginPath(); g.moveTo(base - 7, 340); g.lineTo(to(base - 7, aim - 30), top); g.lineTo(to(base + 7, aim + 30), top); g.lineTo(base + 7, 340); g.fill(); continue;
+      }
       g.fillStyle = `rgba(255,246,205,${0.26 * fade})`; g.beginPath(); g.moveTo(base - 7, 340); g.lineTo(aim - 30, b - 46); g.lineTo(aim + 30, b - 46); g.lineTo(base + 7, 340); g.fill();
     }
     if (t > 1.7 && t < ALARM.hit) for (let i = 0; i < 7; i++) { const e = ((t * 1.9 + i / 7) % 1), px = 40 * side + (a - 40 * side) * e, py = 340 + (b - 340) * e; g.strokeStyle = "#ffd98a"; g.lineCap = "round"; g.lineWidth = 5; g.beginPath(); g.moveTo(px, py); g.lineTo(px + (a - 40 * side) * 0.05, py + (b - 340) * 0.05); g.stroke(); }

@@ -169,3 +169,6 @@ body[data-lit][data-tone=show]{--on:#fff}body[data-lit] #test{background:#0f0e0f
 .look{min-height:0;padding:0;background:none;font-size:11.5px;font-weight:700;line-height:1.1;display:grid;gap:4px;align-content:start;color:var(--ink);white-space:nowrap}.look>span:last-child{overflow:hidden;text-overflow:ellipsis}.look .shot{display:block;overflow:hidden;height:74px;border-radius:12px;background:var(--field)}.look canvas{display:block;width:100%;height:100%;object-fit:cover}.look[aria-pressed=true] .shot{box-shadow:0 0 0 3px var(--ink)}
 @media(prefers-reduced-motion:reduce){#scene{transition:none}}
 @media(max-width:380px){.seg button:not(.cube){font-size:13px;padding:0 4px}}
+/* Біля вікна: сцена наближається до вікна, далі вулиця на весь екран */
+#gaze{position:fixed;inset:0;width:100%;height:100%;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}#gaze[hidden]{display:none}
+body[data-near] #scene{transform-origin:var(--wx) var(--wy);transform:scale(2.6);transition:transform .75s cubic-bezier(.5,0,.8,.6)}

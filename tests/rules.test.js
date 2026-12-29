@@ -195,6 +195,27 @@ test("приймач не засипати: раз на 5 секунд на ве
   await assertSucceeds(setDoc(doc(db("olia"), "rooms/open/radio/now"), tuned("olia", 2)));
 });
 
+/* ---------- Біля вікна ---------- */
+const there = (when = serverTimestamp()) => ({ at: when });
+test("біля вікна: ставить і прибирає сама людина, бачить увесь стіл", async () => {
+  const mine = doc(db("taras"), "rooms/open/gaze/taras");
+  await assertSucceeds(setDoc(mine, there()));
+  await assertSucceeds(setDoc(mine, there())); // нагадування, що ще тут
+  await assertSucceeds(getDocs(collection(db("olia"), "rooms/open/gaze")));
+  await assertSucceeds(deleteDoc(mine));
+});
+test("біля вікна: не за інших, не стороннім, не після 00:00, без зайвих даних", async () => {
+  const mine = doc(db("taras"), "rooms/open/gaze/taras");
+  await assertFails(setDoc(doc(db("taras"), "rooms/open/gaze/olia"), there()));
+  await assertFails(setDoc(doc(db("taras"), "rooms/open/gaze/taras_2"), there()));
+  await assertFails(setDoc(doc(db("stranger"), "rooms/open/gaze/stranger"), there()));
+  await assertFails(setDoc(doc(db("taras"), "rooms/done/gaze/taras"), there()));
+  for (const bad of [there(at(5)), there(at(-1)), there("зараз"), {}, { ...there(), text: "спам" }]) await assertFails(setDoc(mine, bad));
+  await assertSucceeds(setDoc(mine, there()));
+  await assertFails(deleteDoc(doc(db("olia"), "rooms/open/gaze/taras")));
+  await assertFails(getDocs(collection(env.unauthenticatedContext().firestore(), "rooms/open/gaze")));
+});
+
 test("«Мої столи» після входу: лише власний список, без зайвих полів", async () => {
   const mine = doc(db("taras"), "users/taras/tables/open"), t = { title: "Свято", drawAt: 1798754400000 };
   await assertSucceeds(setDoc(mine, t));

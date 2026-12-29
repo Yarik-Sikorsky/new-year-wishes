@@ -98,6 +98,17 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(me()));
       }
 
+      // Хто зараз біля вікна: один порожній запис на людину, лише з часом сервера. Ставить і прибирає тільки вона сама,
+      // лише за столом і до розподілу; бачать усі за столом
+      match /gaze/{uid} {
+        allow read: if signedIn();
+        allow create, update: if signedIn() && uid == me() && isOpen()
+          && request.resource.data.keys().hasOnly(['at'])
+          && request.resource.data.at == request.time
+          && exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(me()));
+        allow delete: if signedIn() && uid == me();
+      }
+
       // Особливе побажання котика-розробника: до трьох на людину (записи «uid», «uid_2», «uid_3»), лише після розподілу й лише номер
       // зі списку (site/js/gifts.js). Свій текст від імені котика не вписати, змінити чи стерти не можна
       match /gifts/{giftId} {

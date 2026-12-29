@@ -1,0 +1,124 @@
+// «Біля вікна»: вулиця на весь екран, унизу підвіконня, ваш котик стоїть спиною. Хто з друзів теж біля вікна, стоїть поруч. Не знає ні про гру, ні про базу.
+import { ALARM, E, P, drawAlarm, drawCat, drawPaw, nameLift, on } from "./paint.js";
+import { drawSky } from "./view.js";
+import { drawLive, drawView } from "./rooms.js";
+import { meow } from "./sound.js";
+
+const TOP = 26, H = 844, SILL = 726, INK = "#0f0e0f", COLORS = ["#ffd23f", "#ff6b8a", "#7fd8ff", "#b8a2ff", "#8ff0b0", "#ffffff"];
+const ease = (t) => t * t * (3 - 2 * t), clamp = (t) => Math.min(1, Math.max(0, t));
+/** Наскільки котик присів: 1 у мить вибуху, потім обережно визирає. at0: секунди від початку тривоги або -1. */
+export const duckAt = (at0) => (at0 < 0 ? 0 : ease(clamp((at0 - ALARM.hit + 0.12) / 0.24)) * (1 - ease(clamp((at0 - ALARM.calm + 0.3) / 1.1))));
+/** Котик зі спини: без обличчя й білої грудки, хвіст ворушиться. */
+export function drawBackCat(g, c, wag = 0) {
+  on(g, null, () => {
+    const e = [126, 172, 234][c.size]; P(`M${-e},1060 V2300 H${e} V1060Z`, c.col, 8); drawCat({ ...c, back: true, coat: c.coat === 1 ? 0 : c.coat }); P(`M${-e + 4},1040 H${e - 4} V1130 H${-e + 4}Z`, c.col, 0.01);
+    const side = [96, 116, 160][c.size], tail = `M-10,430 C${side * 0.6},430 ${side * 0.8 + wag * 14},360 ${side * 0.62 + wag * 24},285 C${side * 0.5 + wag * 30},235 ${side * 0.95 + wag * 34},205 ${side * 0.98 + wag * 40},250`;
+    P(tail, null, 46); P(tail, null, 31, c.col); if (c.coat === 1) P(`M${side * 0.8 + wag * 34},222 Q${side * 0.95 + wag * 35},208 ${side * 0.98 + wag * 40},250`, null, 30, c.bib);
+  });
+}
+
+/** alarmAt: () => [секунди тривоги або -1, з якого боку летить]. */
+export function createGaze(canvas, alarmAt) {
+  let part0 = 0; // яку частину тривоги вже бачили
+  const g = canvas.getContext("2d"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let W = 400, k = 1, q = 2.4, o = null, back = null, room = 0, me = null, friends = [], on0 = false, lids = 1, lidTo = 0, still = false, last = 0, shots = [], bubbles = [];
+  function resize() {
+    const u = innerHeight / H; W = innerWidth / u; k = u * Math.min(devicePixelRatio || 1, 2); canvas.width = Math.round(innerWidth * k / u); canvas.height = Math.round(innerHeight * k / u);
+    if (me) build();
+  }
+  function build() {
+    q = W > 760 ? 2.7 : 2.4; o = { x: 0, y: 0, w: W / q, h: SILL / q, bottom: SILL / q, cols: 1, wide: false, R: 40 };
+    back = document.createElement("canvas"); back.width = canvas.width; back.height = canvas.height;
+    const b = back.getContext("2d"); b.scale(k * q, k * q); b.save(); b.beginPath(); b.rect(0, 0, o.w, o.h); b.clip(); const low = { ...o, y: TOP, h: o.h - TOP }; on(b, 29, () => drawView(b, room, low)); b.restore(); b.setTransform(1, 0, 0, 1, 0, 0); const cut = Math.ceil((TOP + 1) * k * q); const dot = document.createElement("canvas"); dot.width = dot.height = 1; dot.getContext("2d").drawImage(back, 0, cut, back.width, 1, 0, 0, 1, 1); b.drawImage(dot, 0, 0, 1, 1, 0, 0, back.width, cut);
+  }
+  /** Де стоїть друг номер i: по боках від вас, наступні трохи далі. */
+  function spot(i) {
+    const side = i % 2 ? 1 : -1, n = Math.floor(i / 2);
+    if (W > 760) return { x: W / 2 + side * (300 + n * 190), t: 500 + n * 14, s: 0.8 };
+    return n ? { x: W / 2 + side * (W / 2 - 122), t: 498, s: 0.46 } : { x: W / 2 + side * (W / 2 - 54), t: 548, s: 0.64 };
+  }
+  const MAX = () => (W > 760 ? 6 : 4);
+  function pill(text, x, y, size, fill = "#fff") {
+    g.font = `700 ${size}px Rubik, sans-serif`; g.textAlign = "center"; const w = g.measureText(text).width + size * 1.4, h = size * 1.7; x = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, x));
+    g.fillStyle = fill; g.beginPath(); g.arc(x - w / 2 + h / 2, y, h / 2, Math.PI / 2, Math.PI * 1.5); g.arc(x + w / 2 - h / 2, y, h / 2, -Math.PI / 2, Math.PI / 2); g.fill(); g.fillStyle = INK; g.fillText(text, x, y + size * 0.36);
+  }
+  const say = (id, text, life = 2600) => { bubbles = bubbles.filter((b) => b.id !== id); bubbles.push({ id, text, born: performance.now(), life }); };
+  function drawShots(now) {
+    shots = shots.filter((s) => now - s.born < 2100);
+    for (const s of shots) {
+      const t = (now - s.born) / 1000;
+      if (t < 0.5) { const e = 1 - (1 - t / 0.5) ** 2, y = SILL - 60 + (s.y - SILL + 60) * e; g.strokeStyle = "#fff3cf"; g.lineWidth = 4; g.lineCap = "round"; g.beginPath(); g.moveTo(s.x, y); g.lineTo(s.x, y + 26 * (1 - e) + 8); g.stroke(); continue; }
+      const e = (t - 0.5) / 1.6, r = 118 * (1 - (1 - e) ** 3), fall = 34 * e * e; g.globalAlpha = Math.max(0, 1 - e * e);
+      const h = g.createRadialGradient(s.x, s.y, 2, s.x, s.y, 130); h.addColorStop(0, s.col + "88"); h.addColorStop(1, s.col + "00"); g.fillStyle = h; g.fillRect(s.x - 130, s.y - 130, 260, 260);
+      g.lineCap = "round"; g.lineWidth = 5 * (1 - e * 0.6);
+      for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, r2 = i % 2 ? r : r * 0.68; g.strokeStyle = i % 2 ? s.col : "#fff"; g.beginPath(); g.moveTo(s.x + Math.cos(a) * r2 * 0.72, s.y + Math.sin(a) * r2 * 0.72 + fall); g.lineTo(s.x + Math.cos(a) * r2, s.y + Math.sin(a) * r2 + fall); g.stroke(); }
+      g.globalAlpha = 1;
+    }
+  }
+  function frame(now) {
+    if (!on0) return;
+    requestAnimationFrame(frame);
+    if (now - last < 30 || document.hidden) return;
+    last = now; lids += Math.sign(lidTo - lids) * Math.min(Math.abs(lidTo - lids), 0.12);
+    const sec = now / 1000; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H);
+    const [at0, side] = alarmAt(), low = duckAt(at0);
+    const part = at0 < 0 ? 0 : at0 < ALARM.hit ? 1 : at0 < ALARM.calm + 0.6 ? 2 : 3;
+    if (part !== part0) { part0 = part; if (part === 1) { shots = []; bubbles = bubbles.filter((b) => b.id !== "me"); } if (part === 2) friends.slice(0, 2).forEach((f, i) => say(f.id, i ? "Ой!" : "Ховайся!", 1500)); if (part === 3) { const f = friends[0]; f ? say(f.id, "Фух… збили!", 2200) : say("me", "Фух… збили!", 2200); } }
+    if (!still) {
+      g.drawImage(back, 0, 0, W, H);
+      g.save(); g.scale(q, q); drawLive(g, room, o, calm ? 1.9 : sec); if (at0 < 0) on(g, null, () => drawSky(g, o, calm ? 1.9 : sec, calm, -1, 1)); g.restore();
+      if (at0 >= 0) on(g, null, () => drawAlarm(W / 2, 30, at0, side, 2.04, true));
+      drawShots(now);
+      if (!calm) { g.fillStyle = "#fff"; for (let i = 0; i < 26; i++) { const v = 34 + (i % 5) * 13, y = (i * 97 + sec * v) % SILL, x = (((i * 173 + Math.sin(sec * 0.6 + i) * 26) % W) + W) % W; g.globalAlpha = 0.85; g.beginPath(); g.arc(x, y, 2 + (i % 4), 0, 7); g.fill(); } g.globalAlpha = 1; }
+      // лише підвіконня: вид займає весь екран. 
+      const wood = room ? ["#8a5630", "#a86c3c", "#6a3f22"] : ["#f3ead8", "#ffffff", "#d8ccb8"];
+      on(g, null, () => { P(`M-10,${SILL} H${W + 10} V${H + 20} H-10Z`, wood[0], 5); P(`M0,${SILL + 9} H${W}`, null, 6, wood[1]); P(`M-10,${SILL + 44} H${W + 10} V${H + 20} H-10Z`, wood[2], 4); });
+      const shown = friends.slice(0, MAX());
+      for (const f of [...shown].reverse()) {
+        const i = shown.indexOf(f), a = spot(i); f.p = clamp((f.p ?? 0) + (calm ? 1 : 0.06)); f.x = (f.x ?? a.x) + (a.x - (f.x ?? a.x)) * 0.15; f.s = (f.s ?? a.s) + (a.s - (f.s ?? a.s)) * 0.15; f.t = (f.t ?? a.t) + (a.t - (f.t ?? a.t)) * 0.15;
+        const hop = f.hop ? Math.max(0, Math.sin(clamp((now - f.hop) / 400) * Math.PI)) * 16 : 0, y = f.t + (SILL + 62 - f.t) * low + (low > 0.5 && !calm ? Math.sin(sec * 40 + i) * 0.8 : 0) + (1 - ease(f.p)) * 330 - hop + (calm ? 0 : Math.sin(sec * 1.3 + i) * 1.6);
+        hold(f.look, f.x, low * ease(f.p), 112 * f.s, f.s);
+        g.save(); g.translate(f.x, y); g.scale(f.s, f.s); g.rotate(Math.sign(W / 2 - f.x) * 0.03); drawBackCat(g, f.look, calm ? 0 : Math.sin(sec * 1.8 + i * 2)); g.restore(); f.y = y;
+      }
+      for (const f of shown) { const top = f.y - (nameLift(f.look) - 4) * f.s - 12; pill(f.name, f.x, top, 15); const b = bubbles.find((x) => x.id === f.id && now - x.born < x.life && now > x.born); if (b) pill(b.text, f.x, top - 32, 17, "#ffd23f"); }
+      if (friends.length > shown.length) pill(`і ще ${friends.length - shown.length}`, W / 2, SILL + 88, 15);
+      drawMe(sec, low);
+      const b = bubbles.find((x) => x.id === "me" && now - x.born < x.life); if (b) pill(b.text, W / 2, 548 + 110 * low, 16, b.text[0] === "Ф" ? "#ffd23f" : "#fff");
+    }
+    // повіки: котик кліпає, і погляд змінюється
+    if (lids > 0.01) { const e = ease(lids), y1 = -60 + (H / 2 + 70) * e, y2 = H + 60 - (H / 2 + 70) * e, bend = 150 * (1 - e) + 10; g.fillStyle = "#0b0912"; g.beginPath(); g.moveTo(-9, -99); g.lineTo(W + 9, -99); g.lineTo(W + 9, y1 + bend * 0.7); g.quadraticCurveTo(W / 2, y1 - bend, -9, y1 + bend * 0.7); g.fill(); g.beginPath(); g.moveTo(-9, H + 99); g.lineTo(W + 9, H + 99); g.lineTo(W + 9, y2 - bend * 0.7); g.quadraticCurveTo(W / 2, y2 + bend, -9, y2 - bend * 0.7); g.fill(); }
+  }
+  /** Лапки, що тримаються за підвіконня, поки котик сховався. Малювати перед котиком: голова їх трохи закриває. */
+  function hold(look, x, low, gap, size) {
+    if (low < 0.02) return;
+    const y = SILL + 6 + (1 - ease(low)) * 150;
+    for (const d of [-1, 1]) on(g, null, () => { const arm = `M${x + d * gap * 0.8},${H + 60} Q${x + d * gap * 1.12},${y + 50} ${x + d * gap},${y + 8}`; P(arm, null, 50 * size); P(arm, null, 38 * size, look.col); drawPaw(look, x + d * gap, y, size); });
+  }
+  /** Ви самі, зі спини. Присіли: лапки лишаються на підвіконні. */
+  function drawMe(sec, low) {
+    const shiver = low > 0.5 && !calm ? Math.sin(sec * 42) * 1.2 : 0, breath = calm ? 0 : Math.sin(sec * 1.3) * 2;
+    hold(me, W / 2, low, 104, 1.05);
+    g.save(); g.translate(W / 2 + shiver, 716 + 116 * low + breath); g.scale(1.22, 1.22); g.rotate(calm ? 0 : Math.sin(sec * 0.7) * 0.02); drawBackCat(g, me); g.restore();
+  }
+  const wait = (ms) => new Promise((r) => setTimeout(r, calm ? 0 : ms));
+  addEventListener("resize", resize);
+  canvas.addEventListener("pointerdown", (e) => {
+    const x = (e.clientX * W) / innerWidth, y = (e.clientY * H) / innerHeight, f = friends.slice(0, MAX()).find((f) => f.y !== undefined && Math.abs(x - f.x) < 110 * f.s && y > f.y - 50 * f.s);
+    if (f) { f.hop = performance.now(); meow(f.look.voice); return say(f.id, ["Мур!", "Гарно ж як", "Дивись, салют!", "Няв"][Math.floor(Math.random() * 4)], 1500); }
+    if (y < SILL && shots.length < 6 && alarmAt()[0] < 0) { shots.push({ x, y: Math.max(70, Math.min(SILL - 260, y)), col: COLORS[Math.floor(Math.random() * 6)], born: performance.now() }); bubbles = bubbles.filter((b) => b.id !== "me"); }
+  });
+  let run = 0;
+  return {
+    /** Котик кліпнув, і ви бачите вулицю. style: вигляд кімнати, look: ваш котик. */
+    async open(style, look) {
+      const now = ++run; room = style[0]; me = look; shots = []; bubbles = []; friends.forEach((f) => { f.p = 1; }); resize(); canvas.hidden = false; still = true; lids = calm ? 1 : 0; lidTo = 1; if (!on0) { on0 = true; requestAnimationFrame(frame); }
+      await wait(330); if (now !== run) return; still = false; lids = 1; await wait(120); if (now !== run) return; lidTo = 0; if (calm) lids = 0;
+      if (alarmAt()[0] < 0) say("me", "Торкніться неба", 5200); friends.slice(0, 2).forEach((f, i) => setTimeout(() => say(f.id, i ? "Привіт!" : "О, і ти тут!"), 900 + i * 700));
+    },
+    async close(between) { const now = ++run; lidTo = 1; await wait(330); if (now !== run) return; still = true; between(); await wait(120); if (now !== run) return; lidTo = 0; await wait(330); if (now !== run) return; on0 = false; canvas.hidden = true; },
+    /** Одразу прибрати: опівночі або коли гравець пішов зі столу. */
+    hide() { run++; on0 = false; canvas.hidden = true; },
+    /** Хто з друзів біля вікна: [{ id, name, look }]. */
+    friends(list) { const old = new Map(friends.map((f) => [f.id, f])); friends = list.map((f) => ({ ...old.get(f.id), ...f })); for (const f of friends) if (!old.has(f.id) && on0 && !still) setTimeout(() => say(f.id, ["Посуньтеся, я теж хочу", "Ого, як гарно!", "І я подивлюся"][f.id.length % 3]), 500); },
+  };
+}

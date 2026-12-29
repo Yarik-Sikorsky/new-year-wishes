@@ -81,6 +81,15 @@ export function createStore() {
       document.addEventListener("visibilitychange", away);
       return () => { clearTimeout(timer); clearTimeout(r.reply); r.touched = null; document.removeEventListener("visibilitychange", away); };
     },
+    // Біля вікна: у демо друзі зрідка підходять самі, а коли пішли ви, хтось приєднується
+    async saveGaze(id, yes) { const r = get(id); clearTimeout(r.join); if (yes) r.gaze.set(ME, store.now()); else r.gaze.delete(ME); r.gazed?.(); if (yes) r.join = setTimeout(() => r.gazer?.(), 6000); },
+    watchGaze(id, cb) {
+      const r = get(id), timers = []; r.gaze = new Map(); r.gazed = () => cb([...r.gaze].map(([id, at]) => ({ id, at })));
+      const home = (p) => { if (r.gaze.has(ME)) return timers.push(setTimeout(home, 5000, p)); r.gaze.delete(p); r.gazed?.(); };
+      r.gazer = () => { const p = [...r.people.keys()].filter((x) => x !== ME && !r.gaze.has(x)).sort(() => Math.random() - 0.5)[0]; if (!p || r.gaze.size > 3) return; r.gaze.set(p, store.now() + 9e5); r.gazed?.(); timers.push(setTimeout(home, 15000, p)); };
+      timers.push(setTimeout(r.gazer, 8000), setInterval(() => { if (!document.hidden && !r.gaze.size) r.gazer(); }, 45000));
+      return () => { timers.forEach(clearTimeout); clearTimeout(r.join); r.gazed = r.gazer = null; };
+    },
     // Приймач: у демо друзі зрідка самі перемикають мелодію
     async saveSong() {},
     watchSong(id, cb) {

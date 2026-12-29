@@ -63,5 +63,6 @@ export function createWriting(text, store, roomId, me, onList, onSent) {
   text.addEventListener("input", typed);
   const seen = new Map(), un = store.watchWriting?.(roomId, (list) => { for (const w of list) if (w.sent && seen.get(w.id) !== w.at) { seen.set(w.id, w.at); if (w.id !== me && store.now() - w.at < 5000) onSent(w.id); } writers = list; show(); });
   const timer = setInterval(() => { if (last && Date.now() - last > PAUSE) stop(); show(); }, 1000);
-  return { stop, sent: () => stop("sent"), end() { stop(); clearInterval(timer); un?.(); onList([]); } };
+  return { stop, sent() { last = 0; tell("sent"); }, // кинув: кажемо завжди, навіть якщо перед тим довго думав
+    end() { stop(); clearInterval(timer); un?.(); onList([]); } };
 }

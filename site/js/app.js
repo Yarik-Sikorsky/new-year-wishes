@@ -93,7 +93,8 @@ const slip = (card, ...extra) => h("article", { className: extra.some(Boolean) ?
 
 const install = createInstall(h);
 const scene = createScene($("scene"));
-const gaze = createGaze($("gaze"), () => scene.alarmAt());
+let hugged = () => {}; // кого ви обіймаєте біля вікна, каже стіл, за яким ви сидите
+const gaze = createGaze($("gaze"), () => scene.alarmAt(), (ids) => hugged(ids));
 let drawAt = Infinity; // коли відкриється шапка поточного столу
 let store, me, tables, account, storage = null, cats = new Map(); // який у кого кіт
 function seatFriends(people) { cats = pickCats(people); scene.setPeople(people.filter((p) => p.id !== me), cats); }
@@ -250,43 +251,48 @@ function showRoom(room) {
   // Біля вікна: ваш котик іде до вікна, і ви дивитеся надвір. Бачать усі за столом
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const GAZE = 180000; // скільки вірити запису «я біля вікна»
+  let myHugs = [], arrived = false; // котик уже біля вікна: лише тепер показуємо «До столу»
   let gazers = [], here = false, steps = 0, tell, told = false; // gazers: друзі [{ id, at }], here: ви біля вікна, told: що про вас знає база
   const showWatchers = () => {
     const ids = [...(here ? [me] : []), ...gazers.filter((x) => x.id !== me && store.now() - x.at < GAZE).map((x) => x.id)];
-    const list = ids.map((id) => people.find((p) => p.id === id)).filter(Boolean).map((p) => ({ id: p.id, name: p.name, look: cats.get(p.id), mine: p.id === me }));
-    scene.watchers(list); gaze.friends(list.filter((w) => !w.mine));
+    const list = ids.map((id) => people.find((p) => p.id === id)).filter(Boolean).map((p) => ({ id: p.id, name: p.name, look: cats.get(p.id), mine: p.id === me, hug: p.id === me ? myHugs : gazers.find((x) => x.id === p.id)?.hug ?? [] }));
+    scene.watchers(list); gaze.friends(list.filter((w) => !w.mine).map((w) => ({ ...w, hug: w.hug.map((id) => (id === me ? "me" : id)) })));
   };
   // У базу пишемо, коли людина визначилася: швидкі туди-сюди не рахуються. Не вдалося: ви однаково бачите вулицю
-  const tellGaze = (ms = 700) => { clearTimeout(tell); tell = setTimeout(() => { if (here === told) return; told = here; store.saveGaze(room.id, here).catch(console.warn); }, ms); };
+  const tellGaze = (ms = 700) => { clearTimeout(tell); tell = setTimeout(() => { if (here === told) return; told = here; store.saveGaze(room.id, here, myHugs).catch(console.warn); }, ms); };
+  hugged = (ids) => { myHugs = ids; if (here) store.saveGaze(room.id, true, ids).catch(console.warn); showWatchers(); };
   function goWindow() {
     if (view !== "table" || !mine() || room.drawAt - store.now() < 68000) return;
     const step = ++steps, [x, y] = scene.gaze(true), css = document.documentElement.style;
     here = true; show("gaze"); tellGaze();
     css.setProperty("--wx", x * 100 + "%"); css.setProperty("--wy", y * 100 + "%");
     setTimeout(() => { if (step === steps) document.body.dataset.near = ""; }, calm ? 0 : 1000);
-    setTimeout(async () => { if (step !== steps) return; await gaze.open(style, cats.get(me)); if (step === steps) scene.gaze("far"); }, calm ? 0 : 1450);
+    setTimeout(async () => { if (step !== steps) return; await gaze.open(style, cats.get(me)); if (step !== steps) return; scene.gaze("far"); arrived = true; title(); update(); }, calm ? 0 : 1450);
   }
   function leaveWindow() {
     if (!here) return;
-    const step = ++steps; here = false; scene.gaze(true); tellGaze();
+    const step = ++steps; here = arrived = false; myHugs = []; scene.gaze(true); tellGaze(); update();
     const back = () => { if (step !== steps) return; delete document.body.dataset.near; scene.gaze(false); show("table"); };
     if ($("gaze").hidden) back(); else gaze.close(back);
   }
   scene.onWindow(goWindow);
   const stopGaze = store.watchGaze(room.id, (list) => { gazers = list; showWatchers(); });
   // Хто закрив гру біля вікна, сам зникне за кілька хвилин. Поки дивитеся, нагадуємо, що ви ще тут
-  const stay = setInterval(() => { showWatchers(); if (here && told && !document.hidden) store.saveGaze(room.id, true).catch(console.warn); }, GAZE / 2);
-  cleanup.push(() => { ++steps; clearInterval(stay); stopGaze(); here = false; if (told) tellGaze(0); gaze.hide(); scene.gaze(false); scene.onWindow(() => {}); scene.watchers([]); delete document.body.dataset.near; document.body.removeAttribute("data-street"); });
+  const stay = setInterval(() => { showWatchers(); if (here && told && !document.hidden) store.saveGaze(room.id, true, myHugs).catch(console.warn); }, GAZE / 2);
+  cleanup.push(() => { ++steps; clearInterval(stay); stopGaze(); here = arrived = false; hugged = () => {}; if (told) tellGaze(0); gaze.hide(); scene.gaze(false); scene.onWindow(() => {}); scene.watchers([]); delete document.body.dataset.near; document.body.removeAttribute("data-street"); });
   $("paint").onclick = () => show("room");
   wear(style);
   const myCat = h("button", { type: "button", id: "mycat", ariaLabel: "Мій котик: змінити", onclick: () => show("maker") });
+  function title() {
+    document.body.toggleAttribute("data-street", arrived);
+    $("title").textContent = view === "maker" ? "Зберіть свого котика" : view === "snack" ? "Що береш із собою?" : view === "room" ? "Кімната" : arrived ? "Біля вікна" : room.title;
+  }
   function show(next) {
     const was = view, p = mine();
     view = next;
     exit(next === "gaze" ? leaveWindow : next === "room" ? leaveRoom : next === "snack" ? () => show("maker") : next === "maker" && p ? () => show("table") : next === "maker" && room.ownerId !== me ? () => show("intro") : next === "intro" && !tables.list(store.now()).length ? null : toTables);
     tone({ intro: "home", maker: "make", snack: "make", table: "table", room: "table", gaze: "table", full: "table" }[next], next !== "intro");
-    document.body.toggleAttribute("data-street", next === "gaze");
-    $("title").textContent = next === "maker" ? "Зберіть свого котика" : next === "snack" ? "Що береш із собою?" : next === "room" ? "Кімната" : next === "gaze" ? "Біля вікна" : room.title;
+    title();
     if (next === "gaze") note(); else if (next === "room") { note(); dresser.open(style); } else { dresser.close(); note({ intro: introCard, maker: maker.form, snack: snack.form, table: cardForm, full: fullCard }[next]); }
     if (next === "maker") maker.open(was !== "snack" && p && { name: p.name, cat: fromCode(p.cat) }, "Далі");
     if (next === "snack") snack.open(myFood(), p ? "Готово" : "Сісти за стіл");
@@ -385,7 +391,7 @@ function showRoom(room) {
     const atTable = view === "table";
     if (isIn) { dropWand(); myCat.replaceChildren(buddy(cats.get(me))); }
     const friends = people.filter((p) => p.id !== me).length;
-    nav(...(view === "gaze" ? [button("До столу", leaveWindow)] : view === "room" ? [button("Готово", leaveRoom)] : atTable && friends ? [button(`Друзі: ${friends}`, showPeople)] : []));
+    nav(...(view === "gaze" ? (arrived ? [button("До столу", leaveWindow)] : []) : view === "room" ? [button("Готово", leaveRoom)] : atTable && friends ? [button(`Друзі: ${friends}`, showPeople)] : []));
     $("alone").hidden = !atTable || friends > 0;
     $("test").hidden = !atTable || !store.demo; $("paint").hidden = !canDress();
     mineLink.textContent = `Мої: ${cards.length}`; mineLink.hidden = !cards.length;

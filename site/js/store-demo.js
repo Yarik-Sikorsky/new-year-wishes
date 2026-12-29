@@ -82,9 +82,12 @@ export function createStore() {
       return () => { clearTimeout(timer); clearTimeout(r.reply); r.touched = null; document.removeEventListener("visibilitychange", away); };
     },
     // Біля вікна: у демо друзі зрідка підходять самі, а коли пішли ви, хтось приєднується
-    async saveGaze(id, yes) { const r = get(id); clearTimeout(r.join); if (yes) r.gaze.set(ME, store.now()); else r.gaze.delete(ME); r.gazed?.(); if (yes) r.join = setTimeout(() => r.gazer?.(), 6000); },
+    async saveGaze(id, yes, hug = []) { const r = get(id); clearTimeout(r.join); r.hugs?.set(ME, hug); if (yes) r.gaze.set(ME, store.now()); else r.gaze.delete(ME); r.gazed?.(); if (yes) r.join = setTimeout(() => r.gazer?.(), 6000); },
     watchGaze(id, cb) {
-      const r = get(id), timers = []; r.gaze = new Map(); r.gazed = () => cb([...r.gaze].map(([id, at]) => ({ id, at })));
+      const r = get(id), timers = []; r.gaze = new Map(); r.hugs = new Map(); r.gazed = () => cb([...r.gaze].map(([id, at]) => ({ id, at, hug: r.hugs.get(id) ?? [] })));
+      // Друзі теж обіймаються: вас, якщо ви біля вікна, інакше одне одного
+      const cuddle = (p, to, ms) => { if (!r.gaze.has(p) || !r.gaze.has(to)) return; r.hugs.set(p, [to]); r.gazed?.(); timers.push(setTimeout(() => { r.hugs.set(p, []); r.gazed?.(); }, ms)); }; r.cuddle = cuddle;
+      timers.push(setInterval(() => { const all = [...r.gaze.keys()].filter((x) => x !== ME), p = all[Math.floor(Math.random() * all.length)], to = r.gaze.has(ME) ? ME : all.find((x) => x !== p); if (p && to && !document.hidden) cuddle(p, to, 6000); }, 17000));
       const home = (p) => { if (r.gaze.has(ME)) return timers.push(setTimeout(home, 5000, p)); r.gaze.delete(p); r.gazed?.(); };
       r.gazer = () => { const p = [...r.people.keys()].filter((x) => x !== ME && !r.gaze.has(x)).sort(() => Math.random() - 0.5)[0]; if (!p || r.gaze.size > 3) return; r.gaze.set(p, store.now() + 9e5); r.gazed?.(); timers.push(setTimeout(home, 15000, p)); };
       timers.push(setTimeout(r.gazer, 8000), setInterval(() => { if (!document.hidden && !r.gaze.size) r.gazer(); }, 45000));

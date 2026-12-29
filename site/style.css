@@ -186,3 +186,5 @@ body:is([data-lit]:not([data-mini]),[data-street]):is([data-tone=table],[data-to
 /* «До столу» біля вікна: жовта, щоб не губилася на тлі неба (вибір власника 29.12) */
 [data-street] #nav button{background:var(--yellow);color:var(--ink);font-size:17px;font-weight:900;padding:6px 20px;min-height:48px;box-shadow:0 0 0 3px var(--ink);white-space:nowrap}
 @media(max-width:385px){[data-street] #nav button{font-size:15px;padding:6px 13px}}
+/* «До столу» з'являється, коли котик уже дійшов */
+[data-street] #nav{animation:arrive .35s ease-out}@keyframes arrive{from{opacity:0;transform:translateY(-10px)}}@media(prefers-reduced-motion:reduce){[data-street] #nav{animation:none}}

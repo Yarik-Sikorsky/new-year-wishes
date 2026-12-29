@@ -8,19 +8,22 @@ export const PARTS = {
   eyes: ["Звичайні", "Сонні", "Хитрі", "З віями", "Різні", "В окулярах"],
   whisk: ["Звичайні", "Довгі", "Закручені", "Козацькі", "Пишні", "Борода"],
   hat: ["Без шапки", "Ковпак", "З помпоном", "Циліндр", "Віночок", "Корона"],
-  voice: ["Ніжний", "Басок", "Писклявий", "Хрипкий", "Співучий", "Питальний"],
+  voice: ["Ніжний", "Басок", "Писклявий", "Хрипкий", "Співак", "Питальний", "Дзвінкий", "Голодний", "Буркотливий", "Кошеня", "Розчулений", "Велетень"],
 };
 export const swatch = (i) => COLORS[i][1];
 const KEYS = Object.keys(PARTS);
 export const hash = (s) => { let a = 2166136261; for (const c of s) a = Math.imul(a ^ c.codePointAt(0), 16777619); return a >>> 0; };
 
-export const toCode = (cat) => KEYS.map((k) => cat[k]).join("");
+// Голосів більше за десять, а в рядку на голос одна цифра (так перевіряє база). Тому голос 10 і далі позначає перша цифра: до фігури додано FAR.
+const FAR = 5;
+export const toCode = (cat) => KEYS.map((k) => (k === "size" && cat.voice > 9 ? cat.size + FAR : cat[k] % 10)).join("");
 /** Рядок із бази → риси. Зіпсований чи відсутній рядок дає null. */
 export function fromCode(code) {
   if (typeof code !== "string") return null;
-  if (code.length === KEYS.length - 1) code += [...code].reduce((a, c) => a + Number(c), 0) % PARTS.voice.length; // котик, зібраний ще без голосу
+  if (code.length === KEYS.length - 1) code += [...code].reduce((a, c) => a + Number(c), 0) % 6; // котик, зібраний ще без голосу: тоді їх було шість
   if (code.length !== KEYS.length) return null;
   const cat = Object.fromEntries(KEYS.map((k, i) => [k, Number(code[i])]));
+  if (cat.size >= FAR) { cat.size -= FAR; cat.voice += 10; }
   return KEYS.every((k) => PARTS[k][cat[k]] !== undefined) ? cat : null;
 }
 export const randomCat = (random = Math.random) => Object.fromEntries(KEYS.map((k) => [k, Math.floor(random() * PARTS[k].length)]));

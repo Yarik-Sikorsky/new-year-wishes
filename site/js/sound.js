@@ -2,8 +2,10 @@
 let ctx, purr, scene, muted = false;
 const files = new Map(), ready = new Map();
 const fetchOnce = (name) => { if (!files.has(name)) files.set(name, fetch(new URL(`../sounds/${name}.mp3`, import.meta.url)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).catch(() => { files.delete(name); return null; })); return files.get(name); };
+/** Скільки голосів, стільки й файлів meow0…; назви в cats.js */
+export const VOICES = 12;
 /** Короткі звуки завантажуємо заздалегідь, щоб перший «няв» не запізнився. Музику лише тоді, коли ввімкнули приймач. */
-export const preload = () => ["meow0", "meow1", "meow2", "meow3", "meow4", "meow5", "purr", "hiss", "applause", "alarm", "puff"].forEach(fetchOnce);
+export const preload = () => [...Array.from({ length: VOICES }, (_, i) => "meow" + i), "purr", "hiss", "applause", "alarm", "puff"].forEach(fetchOnce);
 function start() {
   ctx ??= new (window.AudioContext || window.webkitAudioContext)();
   if (ctx.state === "suspended" && !document.hidden) ctx.resume().catch(() => {});
@@ -37,10 +39,10 @@ export function startPurr(pitch = 1) {
   const me = (purr = {}); play("purr", { rate: pitch, loop: true, attack: 0.25, alive: () => purr === me }).then((p) => { if (p) purr === me ? (me.on = p) : p.stop(); });
 }
 export function stopPurr() { purr?.on?.stop(0.45); purr = null; }
-export const purrPitch = (v) => [1.05, 0.8, 1.3, 0.88, 1, 1.12][v] ?? 1;
+export const purrPitch = (v) => [1.05, 0.8, 1.3, 0.88, 1, 1.12, 1.18, 0.95, 0.85, 1.4, 1.02, 0.7][v] ?? 1;
 export function hiss(pitch = 1) { if (!muted) play("hiss", { rate: pitch * near(0.08) }); }
 /** Няв обраним голосом; grumpy: нижче й коротше, ніби свариться. */
-export async function meow(voice = 0, grumpy = false) { if (muted) return; const m = await play("meow" + (voice in [0, 0, 0, 0, 0, 0] ? voice : 0), { rate: (grumpy ? 0.8 : 1) * near(0.07) }); if (grumpy) setTimeout(() => m?.stop(0.12), 380); }
+export async function meow(voice = 0, grumpy = false) { if (muted) return; const m = await play("meow" + (voice < VOICES ? voice : 0), { rate: (grumpy ? 0.8 : 1) * near(0.07) }); if (grumpy) setTimeout(() => m?.stop(0.12), 380); }
 export function applause() { if (!muted) play("applause", { rate: near(0.1) }); }
 /** Тривога за вікном: далека сирена, а потім глухий «пух». Сам контекст не вмикає: до першого дотику тихо. */
 export function alarmSound(name) {

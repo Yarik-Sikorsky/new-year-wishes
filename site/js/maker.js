@@ -5,7 +5,7 @@ import { meow } from "./sound.js";
 
 const TABS = { size: "Фігура", color: "Колір", eyes: "Очі", whisk: "Вуса", hat: "Шапка", voice: "Голос" };
 // Хвилька показує характер голосу
-const WAVES = [[6, 12, 18, 13, 7], [20, 28, 32, 27, 18], [7, 21, 8, 18, 6], [26, 10, 29, 9, 22], [8, 18, 29, 18, 8, 18, 29], [6, 11, 17, 24, 32]];
+const WAVES = [[6, 12, 18, 13, 7], [20, 28, 32, 27, 18], [7, 21, 8, 18, 6], [26, 10, 29, 9, 22], [12, 24, 32, 28, 22, 16, 11], [6, 11, 17, 24, 32], [14, 30, 32, 30, 14], [30, 22, 26, 20, 24], [18, 26, 12], [5, 10, 14, 9], [32, 25, 18, 12, 7], [26, 32, 32, 32, 26]];
 
 /** h: створює елемент. onChange(риси) викликається після кожної зміни. */
 export function createMaker(h, onChange, onSing = () => {}) {
@@ -32,10 +32,16 @@ export function createMaker(h, onChange, onSing = () => {}) {
     return b;
   }));
   function draw(focus) {
+    const slid = options.querySelector(".voices")?.scrollLeft ?? 0;
     tabs.replaceChildren(...Object.entries(TABS).map(([key, title]) => h("button", { type: "button", className: "tab", textContent: title, ariaPressed: String(key === tab), onclick: () => { tab = key; draw(".tab[aria-pressed=true]"); } })));
     options.replaceChildren(...(tab === "color"
       ? [h("div", { className: "dots" }, PARTS.color.map((_, i) => { const dot = h("i"); dot.style.background = swatch(i); return choice("color", i, "dot", dot); })), pictures("coat")]
       : tab === "voice" ? [voices()] : [pictures(tab)]));
+    const row = options.querySelector(".voices"), mine = row?.querySelector("[aria-pressed=true]");
+    if (mine) { // голоси гортають убік: лишаємо, де були, але обраний завжди видно
+      row.scrollLeft = slid; const a = row.getBoundingClientRect(), m = mine.getBoundingClientRect();
+      if (m.left < a.left || m.right > a.right) row.scrollLeft += m.left + m.width / 2 - a.left - a.width / 2;
+    }
     if (focus) form.querySelector(focus)?.focus({ preventScroll: true }); // кнопки щойно перемальовано, повертаємо місце для клавіатури
     greet();
     onChange(cat);

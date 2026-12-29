@@ -86,7 +86,7 @@ export function createStore() {
     watchGaze(id, cb) {
       const r = get(id), timers = []; r.gaze = new Map(); r.gazed = () => cb([...r.gaze].map(([id, at]) => ({ id, at })));
       const home = (p) => { if (r.gaze.has(ME)) return timers.push(setTimeout(home, 5000, p)); r.gaze.delete(p); r.gazed?.(); };
-      r.gazer = () => { const p = [...r.people.keys()].filter((x) => x !== ME && !r.gaze.has(x)).sort(() => Math.random() - 0.5)[0]; if (!p || r.gaze.size > 3) return; r.gaze.set(p, store.now() + 9e5); r.gazed?.(); timers.push(setTimeout(home, 15000, p)); };
+      r.gazer = () => { const p = [...r.people.keys()].filter((x) => x !== ME && !r.gaze.has(x) && x !== r.pen).sort(() => Math.random() - 0.5)[0]; if (!p || r.gaze.size > 3) return; r.gaze.set(p, store.now() + 9e5); r.gazed?.(); timers.push(setTimeout(home, 15000, p)); };
       timers.push(setTimeout(r.gazer, 8000), setInterval(() => { if (!document.hidden && !r.gaze.size) r.gazer(); }, 45000));
       return () => { timers.forEach(clearTimeout); clearTimeout(r.join); r.gazed = r.gazer = null; };
     },
@@ -94,9 +94,9 @@ export function createStore() {
     async saveWriting() {},
     watchWriting(id, cb) {
       const r = get(id), now = new Map(), timers = [], tell = () => cb([...now].map(([id, w]) => ({ id, ...w }))); let n = 0;
-      const next = () => { const who = [...r.people.keys()].filter((p) => p !== ME); if (!who.length) return timers.push(setTimeout(next, 5000)); const p = who[(n++ * 5 + 1) % who.length]; now.set(p, { at: store.now() }); tell(); timers.push(setTimeout(() => { now.set(p, { at: store.now(), sent: true }); tell(); timers.push(setTimeout(next, 9000)); }, 11000)); };
+      const next = () => { const who = [...r.people.keys()].filter((p) => p !== ME && !r.gaze?.has(p)); if (!who.length) return timers.push(setTimeout(next, 5000)); const p = r.pen = who[(n++ * 5 + 1) % who.length]; now.set(p, { at: store.now() }); tell(); timers.push(setTimeout(() => { now.set(p, { at: store.now(), sent: true }); tell(); r.pen = null; timers.push(setTimeout(next, 9000)); }, 11000)); };
       timers.push(setTimeout(next, 5000));
-      return () => timers.forEach(clearTimeout);
+      return () => { r.pen = null; timers.forEach(clearTimeout); };
     },
     // Приймач: у демо друзі зрідка самі перемикають мелодію
     async saveSong() {},

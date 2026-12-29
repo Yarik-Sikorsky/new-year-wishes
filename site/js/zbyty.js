@@ -1,6 +1,6 @@
 // Гра біля вікна: збивати шахедів. Збоку список зброї, його гортають пальцем. Не знає ні про стіл, ні про базу.
 import { drawLongArm, nameLift, on } from "./paint.js";
-import { meow, puff, roar, shot } from "./sound.js";
+import { buzz, meow, puff, roar, shot } from "./sound.js";
 import { BOOM, drawBoom, drawJet, drawShahed, makeBoom, puffAt } from "./shahed.js";
 import { WEAPONS, drawLamp, drawRocket, drawWeapon, nameOf } from "./zbroya.js";
 
@@ -18,7 +18,7 @@ export function createZbyty(canvas, { size, team, pill, cheer, onPlay }) {
   const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
   const go = el("section", { id: "zbyty", hidden: true }, el("h2", { textContent: "Летять шахеди!" }), el("p", { textContent: "Зіб'ємо їх разом?" }), el("div", { className: "duo" }, el("button", { type: "button", textContent: "Ні", onclick: () => { asking = false; refused = true; buttons(); } }), el("button", { type: "button", className: "main", textContent: "Збиваємо!", onclick: () => start() })));
   go.setAttribute("role", "status");
-  const title = el("h2", { tabIndex: -1 }), line = el("p"), shut = document.getElementById("pclose").cloneNode(true), card = el("section", { id: "zbyto", hidden: true }, shut, title, line, el("button", { type: "button", className: "main", textContent: "Ще раз", onclick: () => start() }));
+  const title = el("h2", { tabIndex: -1 }), line = el("p"), shut = document.getElementById("pclose").cloneNode(true), card = el("section", { id: "zbyto", hidden: true }, shut, title, line);
   shut.id = ""; shut.classList.add("shut"); shut.onclick = () => stop(); canvas.after(go, card);
   let over0 = 0, timer = 0; // коли скінчився бій; за скільки підсумок сам зникає
   let asking = false, refused = false, playing = false, allowed = true, open = false; // asking: саме питаємо, refused: на цю тривогу вже сказали «ні»
@@ -33,27 +33,28 @@ export function createZbyty(canvas, { size, team, pill, cheer, onPlay }) {
     playing = true; asking = false; left = ROUND; time = 0; next = READY; last = 0; hits = all = 0; drones = []; flying = []; bits = []; smoke = []; booms = []; hand = pick = lock = dron = null; lamp = { x: size() / 2, y: 300 }; fired = -9; ready = WEAPONS.map(() => 0);
     scroll = chosen; touched = false; wide = 1; until = READY + 0.6; told = 0; card.hidden = true; buttons(); onPlay(true);
   }
-  let jetAt = 0, hush = () => {}; // коли чекати реактивного; як спинити його рев
+  let jetAt = 0, roaring = () => {}, hum = null; // коли чекати реактивного; як спинити його рев; гудіння дрона
+  const hush = () => { roaring(); hum?.stop(); hum = null; };
   function stop() { if (!playing && card.hidden) return false; hush(); clearTimeout(timer); playing = false; card.hidden = true; hand = pick = null; buttons(); onPlay(false); return true; }
   function finish() {
     hush();    playing = false; hand = pick = null; let best = 0;
     try { best = +localStorage.getItem("zbyto") || 0; if (hits > best) localStorage.setItem("zbyto", hits); } catch { /* без рекорду теж добре */ }
     title.textContent = hits ? `Збито ${hits} із ${all}` : "Цього разу втекли"; line.textContent = hits && hits === all ? "Небо чисте. Жоден не пролетів!" : hits > best && best ? "Це ваш новий рекорд!" : best > hits ? `Ваш рекорд: ${best}` : "Котики вами пишаються";
-    card.hidden = false; buttons(); onPlay(false); over0 = performance.now(); timer = setTimeout(stop, 7000); meow(me?.voice); title.focus({ preventScroll: true });
+    card.hidden = false; buttons(); onPlay(false); over0 = performance.now(); timer = setTimeout(stop, 5000); meow(me?.voice); title.focus({ preventScroll: true });
   }
   const paw = () => ({ x: size() / 2, y: head - 54 });
 
   /* ---------- Шахеди ---------- */
   function spawn() {
     const W = size(), dir = Math.random() < 0.5 ? 1 : -1, t = time - READY, low = Math.min(430, head - 130); // не ховається за котиком
-    let r = Math.random() * KINDS.reduce((sum, k) => sum + k.rare, 0), kind = KINDS[0]; const jet = time > jetAt; if (jet) { kind = JET; jetAt = time + 8 + Math.random() * 4; hush(); hush = roar(); } else if (all) for (kind of KINDS) if ((r -= kind.rare) <= 0) break;
+    let r = Math.random() * KINDS.reduce((sum, k) => sum + k.rare, 0), kind = KINDS[0]; const jet = time > jetAt; if (jet) { kind = JET; jetAt = time + 8 + Math.random() * 4; roaring(); roaring = roar(); } else if (all) for (kind of KINDS) if ((r -= kind.rare) <= 0) break;
     drones.push({ x: dir > 0 ? -50 : W + 50, y: 175 + Math.random() * (low - 175), dir, v: (82 + Math.min(t, ROUND) * 2 + Math.random() * 30) * Math.min(2.2, W / 390) * kind.v, tilt: (Math.random() - 0.5) * 0.3, wave: Math.random() * 6, s: kind.s, way: kind.way, aim: kind.aim ?? 1, hp: kind.hp, full: kind.hp, hurt: -9, born: time }); all++;
   }
   const where = (d, dt = 0) => ({ x: d.x + d.dir * d.v * dt, y: clamp(d.y + (d.way === "zig" ? Math.asin(Math.sin((time + dt) * 3 + d.wave)) * 40 : d.way === "jet" ? Math.sin((time + dt) * 4.2 + d.wave) * 26 : Math.sin((time + dt) * 1.7 + d.wave) * 14) + (time + dt - d.born) * d.tilt * 40, 150, Math.min(470, head - 90)) });
   function hit(d, force) {
     if (d.gone) return;
     d.hp -= force; d.hurt = time; if (d.hp > 0) return;
-    const p = where(d); d.gone = true; hits++; puff(); if (d.way === "jet") hush(); booms.push(makeBoom(p.x, p.y, 0.62 + d.s * 0.3, d.dir * d.v, time)); if (hits % 4 === 0) cheer(PRAISE[(hits / 4 - 1) % PRAISE.length]);
+    const p = where(d); d.gone = true; hits++; puff(); if (d.way === "jet") roaring(); booms.push(makeBoom(p.x, p.y, 0.62 + d.s * 0.3, d.dir * d.v, time)); if (hits % 4 === 0) cheer(PRAISE[(hits / 4 - 1) % PRAISE.length]);
   }
   const near = (p, far) => drones.filter((d) => !d.gone).map((d) => { const q = where(d); return { d, far: Math.hypot(q.x - p.x, q.y - p.y) }; }).filter((a) => a.far < far * a.d.aim).sort((a, b) => a.far - b.far);
   const splash = (x, y, cols, n, v) => { for (let i = 0; i < n; i++) { const a = (i / n) * TAU + Math.random() * 0.4, k = v * (0.4 + Math.random() * 0.8); bits.push({ x, y, vx: Math.cos(a) * k, vy: Math.sin(a) * k - 40, r: 3 + Math.random() * 5, col: cols[i % cols.length], born: time }); } };
@@ -134,6 +135,7 @@ export function createZbyty(canvas, { size, team, pill, cheer, onPlay }) {
       if (b.id === "rpg") { const t = clamp((time - b.born) / b.fly); smoke.push({ x: mix(b.from.x, b.to.x, t), y: mix(b.from.y, b.to.y, t), r: 9, born: time - 0.4 }); }
       if (time - b.born >= b.fly) { b.gone = true; land(b); }
     }
+    if (dron) (hum ??= buzz()).pitch(1 + Math.min(0.3, Math.abs(dron.vx) / 2500)); else if (hum) { hum.stop(); hum = null; }
     drones = drones.filter((d) => !d.gone && d.x > -80 && d.x < W + 80); flying = flying.filter((b) => !b.gone); bits = bits.filter((b) => time - b.born < 0.9); smoke = smoke.filter((p) => time - p.born < 1.5); booms = booms.filter((b) => time - b.born < BOOM);
     if (left <= 0 && !drones.length && !booms.length) finish(); else if (left < -12) finish();
   }

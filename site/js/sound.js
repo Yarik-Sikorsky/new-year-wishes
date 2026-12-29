@@ -5,7 +5,7 @@ const fetchOnce = (name) => { if (!files.has(name)) files.set(name, fetch(new UR
 /** Скільки голосів, стільки й файлів meow0…; назви в cats.js */
 export const VOICES = 12;
 /** Короткі звуки завантажуємо заздалегідь, щоб перший «няв» не запізнився. Музику лише тоді, коли ввімкнули приймач. */
-export const preload = () => [...Array.from({ length: VOICES }, (_, i) => "meow" + i), "purr", "hiss", "applause", "alarm", "puff", "jet"].forEach(fetchOnce);
+export const preload = () => [...Array.from({ length: VOICES }, (_, i) => "meow" + i), "purr", "hiss", "applause", "alarm", "puff", "jet", "drone"].forEach(fetchOnce);
 function start() {
   ctx ??= new (window.AudioContext || window.webkitAudioContext)();
   if (ctx.state === "suspended" && !document.hidden) ctx.resume().catch(() => {});
@@ -49,7 +49,9 @@ export function puff() { const now = performance.now(); if (muted || now - puffe
 /** Реактивний шахед пролітає: рев наростає й стихає, не гучніший за «пух». Повертає, як його спинити. */
 export function roar() { let on = null, over = false; if (!muted) play("jet", { rate: near(0.1), alive: () => !muted && !over }).then((p) => (on = p)); return () => { over = true; try { on?.stop(0.35); } catch { /* уже скінчився */ } }; }
 /** Постріл у тій самій грі: тихий «пах», для ракет нижчий і гучніший. */
-export function shot(rate = 3, loud = 0.16) { if (!muted) play("puff", { rate: rate * near(0.2), loud }); }
+export function shot(rate = 3, loud = 0.176) { if (!muted) play("puff", { rate: rate * near(0.2), loud }); }
+/** Дрон гуде, поки летить. pitch(k): швидше летить, вище гуде; stop(): долетів. */
+export function buzz() { let on = null, over = false; if (!muted) play("drone", { loop: true, attack: 0.15, alive: () => !muted && !over }).then((p) => (on = p)); return { pitch(k) { on?.src.playbackRate.setTargetAtTime(k, ctx.currentTime, 0.08); }, stop() { over = true; try { on?.stop(0.2); } catch { /* уже замовк */ } } }; }
 export function applause() { if (!muted) play("applause", { rate: near(0.1) }); }
 /** Тривога за вікном: далека сирена, а потім глухий «пух». Сам контекст не вмикає: до першого дотику тихо. */
 export function alarmSound(name, loud = name === "puff" ? 0.8 : 1) {

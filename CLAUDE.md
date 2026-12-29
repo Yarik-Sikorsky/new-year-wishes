@@ -17,7 +17,7 @@
 - `scene.js` хто де сидить і анімація; `paint.js` коти, стіл, гірлянда; `view.js` вікно; `suzirya.js` сузір'я з дотиків; `confetti.js` конфеті опівночі; `misto.js` місто й ліс за вікном; `nebo.js` зорі й сніг (салютів у грі немає: війна, рішення власника 29.12); `gaze.js` біля вікна; `sparkler.js` вогники; `pyshe.js` друг пише; `sound.js` звуки.
 - `cats.js` риси котика; `looks.js` нові риси; `maker.js` екран котика; `food.js` страви; `snack.js` екран страв.
 - `rooms.js` склад кімнати; `walls.js`, `props.js`, `garlands.js`, `brush.js` її малювання; `dresser.js` екран «Кімната».
-- `treat.js`, `ways.js`, `gifts.js` котик-розробник і донат; `share.js`, `postcard.js` «Поділитися»; `photo.js` малює спільне фото, `shoot.js` його знімає; `tables.js` «Мої столи»; `account.js` вхід через Google; `install.js` встановлення; `stats.js`, `stat.js`, `report.js` лічильник і його сторінка.
+- `treat.js`, `ways.js`, `gifts.js`, `rozrobnyk.js` (вигляд) котик-розробник і донат; `share.js`, `postcard.js` «Поділитися»; `photo.js` малює спільне фото, `shoot.js` його знімає; `tables.js` «Мої столи»; `account.js` вхід через Google; `install.js` встановлення; `stats.js`, `stat.js`, `report.js` лічильник і його сторінка.
 - Новий файл у `site/js` допиши в `modulepreload` в `site/index.html`.
 
 ## Не можна ламати

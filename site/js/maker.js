@@ -32,11 +32,17 @@ export function createMaker(h, onChange, onSing = () => {}) {
     return b;
   }));
   function draw(focus) {
-    options.classList.toggle("tall", tab === "voice"); // дванадцять голосів видно всі одразу, без гортання
+    const slid = options.querySelector(".voices")?.scrollTop ?? 0;
+    options.classList.toggle("tall", tab === "voice"); // видно край третього ряду, тож зрозуміло, що голоси гортаються вниз
     tabs.replaceChildren(...Object.entries(TABS).map(([key, title]) => h("button", { type: "button", className: "tab", textContent: title, ariaPressed: String(key === tab), onclick: () => { tab = key; draw(".tab[aria-pressed=true]"); } })));
     options.replaceChildren(...(tab === "color"
       ? [h("div", { className: "dots" }, PARTS.color.map((_, i) => { const dot = h("i"); dot.style.background = swatch(i); return choice("color", i, "dot", dot); })), pictures("coat")]
       : tab === "voice" ? [voices()] : [pictures(tab)]));
+    const list = options.querySelector(".voices"), mine = list?.querySelector("[aria-pressed=true]");
+    if (mine) { // лишаємо, де гортали, але обраний голос завжди видно
+      list.scrollTop = slid; const l = list.getBoundingClientRect(), m = mine.getBoundingClientRect();
+      if (m.top < l.top || m.bottom > l.bottom) list.scrollTop += m.top - l.top - (m.top < l.top ? 14 : l.height - m.height - 14);
+    }
     if (focus) form.querySelector(focus)?.focus({ preventScroll: true }); // кнопки щойно перемальовано, повертаємо місце для клавіатури
     greet();
     onChange(cat);

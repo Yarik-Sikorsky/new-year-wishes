@@ -1,8 +1,8 @@
 // Жива сцена: хто де сидить, куди дивиться, як летить листочок. Не знає правил гри і не чіпає базу.
-import { on, ALARM, ARM_TOP, ARM_WIDTH, ARMS, CAT, SCALE, catSide, drawArm, drawBursts, drawCat, drawClap, drawFace, drawFluff, drawGarland, drawHeart, drawHat, drawHatTop, drawHug, drawLongArm, drawPaw, drawRadio, drawSlip, garland, glow, nameLift, pawAt, radioAt, sparkle, tableEdge, treeAt } from "./paint.js";
+import { on, ALARM, ARM_TOP, ARM_WIDTH, ARMS, CAT, SCALE, catSide, drawArm, drawBursts, drawCat, drawClap, drawFace, drawFluff, drawHeart, drawHat, drawHatTop, drawHug, drawLongArm, drawPaw, drawRadio, drawSlip, garland, nameLift, pawAt, radioAt, sparkle, tableEdge, treeAt } from "./paint.js";
 import { drawSparks, drawWand, waveAt } from "./sparkler.js";
 import { drawSky } from "./view.js";
-import { drawBack, drawFrameOf, drawFront, drawHatOf, drawLive, drawMood, drawTableOf, drawTreeOf, hangOf, isLit, paneOf } from "./rooms.js";
+import { drawBack, drawFrameOf, drawFront, drawGarlandOf, drawHatOf, drawLive, drawMood, drawTableOf, drawTreeOf, glowOf, hangOf, isLit, paneOf } from "./rooms.js";
 import { hash } from "./cats.js";
 import { FOODS, IDLE, MEAL, drawFood, drawHeld, isFood, mealAt } from "./food.js";
 import { SONGS, alarmSound, applause, hiss, meow, purrPitch, quietScene, radioOn, startPurr, stopPurr, stopRadio, toggleRadio } from "./sound.js";
@@ -155,7 +155,7 @@ export function visit(canvas, look, friend, kind, text, born = performance.now()
 
 export function createScene(canvas) {
   const view = canvas.getContext("2d");
-  let style = [0, 0, 0, 0], mood = null, plant, pop = [0, 0, 0, 0]; // вигляд столу: кімната, стіл, дерево, шапка. mood: шар світла. pop: коли річ щойно змінили
+  let style = [0, 0, 0, 0, 0], mood = null, plant, pop = [0, 0, 0, 0, 0]; // вигляд столу: кімната, стіл, дерево, шапка, гірлянда. mood: шар світла. pop: коли річ щойно змінили
   let W = 390, cord = 66, k = 1, room, front, pane, lights, table, hat, count = 0, seats = [], people = [], key = "", focus = null, shake = 0, dark = 0, last60 = null;
   let hint = null, onTouch = () => {}, onSong = () => {}, tuner = null; // tuner: друг, який саме перемикає приймач
   let alarm = 0, nextAlarm = 0, alarmSide = 1; // тривога за вікном: коли почалася й коли наступна
@@ -181,11 +181,19 @@ export function createScene(canvas) {
   function buildRoom() {
     lights = garland(W, hangOf(style[0], cord)); pane = paneOf(style[0], W, lights.y);
     room = layer(W, H, 29, (g) => drawBack(g, style[0], W, pane)); // стіна й вид за вікном, поверх них салют, потім front
-    front = layer(W, H, 29, (g) => { drawFrameOf(g, style[0], W, pane); drawGarland(lights); });
+    front = layer(W, H, 29, (g) => { drawFrameOf(g, style[0], W, pane); drawGarlandOf(g, style[4], lights); });
     mood = isLit(style[0]) ? layer(W, H, 29, (g) => drawMood(g, style[0], W, H, pane)) : null;
+    shade(room); shade(front);
   }
-  const buildTree = () => { plant = layer(W, H, 29, (g) => { treeLights = drawTreeOf(g, style[2], W); }); };
-  const buildTable = () => { table = layer(W, H, 41, (g) => drawTableOf(g, style[1], W, H)); };
+  /** Світло кімнати лягає лише на стіни й меблі: котики, шапка й імена лишаються яскраві. */
+  function shade(c) {
+    if (!mood) return;
+    const t = document.createElement("canvas"), a = t.getContext("2d"), b = c.getContext("2d"); t.width = c.width; t.height = c.height;
+    a.drawImage(mood, 0, 0); a.globalCompositeOperation = "destination-in"; a.drawImage(c, 0, 0);
+    b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = "multiply"; b.drawImage(t, 0, 0);
+  }
+  const buildTree = () => { plant = layer(W, H, 29, (g) => { treeLights = drawTreeOf(g, style[2], W); }); shade(plant); };
+  const buildTable = () => { table = layer(W, H, 41, (g) => drawTableOf(g, style[1], W, H)); shade(table); };
   function setPeople(list, cats) {
     people = list; looks = cats;
     const now = JSON.stringify([list, list.map((p) => cats.get(p.id))]);
@@ -430,7 +438,7 @@ export function createScene(canvas) {
     }
     if (row !== null) arms(row);
     const names = () => { for (const s of [...seats].sort((a, b) => b.row - a.row)) if (s.away < 0.1) label(s.dir && hug ? { ...s, x: s.x + s.dir * hug * s.near * 1.6 } : s); };
-    if (!final && !mood) names();
+    if (!final) names();
     view.drawImage(table, 0, jump(1) * 16 + (jump(1) ? 3 : 0), W, H);
     on(view, null, () => { for (const s of seats) if (s.row === 0) for (const q of [-1, 1]) if (s.arm !== q && !(hug > 0.25 && s.dir === q) && s.away < 0.1 && bravo < 0.05) drawPaw(s.look, ...pawAt(W, s, q), s.s); });
     if (stage !== "table" || final || alarm || calm) nextMeal = now + 4000;
@@ -444,11 +452,10 @@ export function createScene(canvas) {
     drawHint(now);
     view.save(); view.translate(W / 2, HAT - Math.abs(jump(3)) * 26); view.rotate(jump(3) * 0.35); view.rotate(calm ? 0 : Math.sin(sec * 38) * 0.07 * shake); view.drawImage(hat, -85, -45 - Math.abs(Math.sin(sec * 19)) * 7 * shake, 170, 110); view.restore();
     drawTuner(now, sec);
-    if (mood) { view.save(); view.globalCompositeOperation = "multiply"; view.drawImage(mood, 0, 0, W, H); view.restore(); if (!final) names(); } // світло падає на все, імена лишаються яскраві
     drawWords(now);
     // Гірлянда: по черзі хвиля, перемикання через одну й повільне дихання. Світить і в темряві
     const show = Math.floor(sec / 7) % 3;
-    on(view, null, () => lights.bulbs.forEach((b, i) => { const want = calm ? 0.75 : show === 0 ? 0.12 + 0.88 * Math.max(0, Math.sin(sec * 3.2 - i * 0.75)) : show === 1 ? ((i + Math.floor(sec * 1.4)) % 2 ? 1 : 0.1) : 0.55 + 0.4 * Math.sin(sec * 1.5); b.power = (b.power ?? want) + (want - (b.power ?? want)) * 0.22; glow(b, b.power); }));
+    on(view, null, () => lights.bulbs.forEach((b, i) => { const want = calm ? 0.75 : show === 0 ? 0.12 + 0.88 * Math.max(0, Math.sin(sec * 3.2 - i * 0.75)) : show === 1 ? ((i + Math.floor(sec * 1.4)) % 2 ? 1 : 0.1) : 0.55 + 0.4 * Math.sin(sec * 1.5); b.power = (b.power ?? want) + (want - (b.power ?? want)) * 0.22; glowOf(view, style[4], b, i, b.power); }));
     for (const f of flying) f(now);
   }
   const tween = (ms, step) => new Promise((done) => {
@@ -469,12 +476,13 @@ export function createScene(canvas) {
   requestAnimationFrame(frame);
 
   return {
-    /** Вигляд столу: [кімната, стіл, дерево, шапка], номери з rooms.js. bounce: змінене підстрибує разом із котами. */
+    /** Вигляд столу: [кімната, стіл, дерево, шапка, гірлянда], номери з rooms.js. bounce: змінене підстрибує разом із котами. */
     dress(next, bounce) {
       const was = style; style = [...next];
-      if (was[0] !== style[0]) buildRoom();
-      if (was[1] !== style[1]) buildTable();
-      if (was[2] !== style[2]) buildTree();
+      const wall = was[0] !== style[0];
+      if (wall || was[4] !== style[4]) buildRoom();
+      if (wall || was[1] !== style[1]) buildTable();
+      if (wall || was[2] !== style[2]) buildTree();
       if (was[3] !== style[3]) setCount(count, true);
       if (!bounce || calm) return;
       pop = pop.map((v, i) => (was[i] !== style[i] ? performance.now() : v));

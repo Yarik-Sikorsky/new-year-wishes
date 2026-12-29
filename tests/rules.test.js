@@ -62,15 +62,15 @@ test("чужу картку не змінити", () => assertFails(updateDoc(do
 test("дату розподілу не зсунути", () => assertFails(updateDoc(doc(db("host"), "rooms/open"), { drawAt: at(-1) })));
 test("кімнату прикрашає лише організатор, лише номерами й лише до 00:00", async () => {
   const table = doc(db("host"), "rooms/open");
-  for (const look of ["0.0.0.0", "4.4.2.13", "20.13.14.16"]) await assertSucceeds(updateDoc(table, { look }));
-  assert.equal((await getDoc(doc(db("olia"), "rooms/open"))).data().look, "20.13.14.16");
-  for (const look of ["4.4.2", "4.4.2.13.1", "100.0.0.0", "-1.0.0.0", "<img src=x>", "", 4, null, [1, 2, 3, 4], { a: 1 }]) await assertFails(updateDoc(table, { look }));
-  await assertFails(updateDoc(doc(db("olia"), "rooms/open"), { look: "1.1.1.1" })); // гість за столом
-  await assertFails(updateDoc(doc(db("stranger"), "rooms/open"), { look: "1.1.1.1" }));
-  await assertFails(updateDoc(doc(db("host"), "rooms/done"), { look: "1.1.1.1" })); // шапку вже відкрито
+  for (const look of ["0.0.0.0", "0.0.0.0.0", "4.4.2.13.5", "20.13.14.16.15"]) await assertSucceeds(updateDoc(table, { look }));
+  assert.equal((await getDoc(doc(db("olia"), "rooms/open"))).data().look, "20.13.14.16.15");
+  for (const look of ["4.4.2", "4.4.2.13.1.1", "100.0.0.0.0", "-1.0.0.0.0", "<img src=x>", "", 4, null, [1, 2, 3, 4, 5], { a: 1 }]) await assertFails(updateDoc(table, { look }));
+  await assertFails(updateDoc(doc(db("olia"), "rooms/open"), { look: "1.1.1.1.1" })); // гість за столом
+  await assertFails(updateDoc(doc(db("stranger"), "rooms/open"), { look: "1.1.1.1.1" }));
+  await assertFails(updateDoc(doc(db("host"), "rooms/done"), { look: "1.1.1.1.1" })); // шапку вже відкрито
 });
 test("разом із виглядом кімнати нічого іншого не змінити", async () => {
-  const table = doc(db("host"), "rooms/open"), look = "1.1.1.1";
+  const table = doc(db("host"), "rooms/open"), look = "1.1.1.1.1";
   for (const extra of [{ drawAt: at(-1) }, { drawAt: at(99) }, { title: "Інша назва" }, { ownerId: "olia" }, { price: 5 }]) await assertFails(updateDoc(table, { look, ...extra }));
   await assertFails(updateDoc(doc(db("olia"), "rooms/open"), { look, ownerId: "olia" }));
   await assertFails(setDoc(doc(db("host"), "rooms/new"), { title: "Стіл", drawAt: at(10), ownerId: "host", look })); // новий стіл завжди звичайний

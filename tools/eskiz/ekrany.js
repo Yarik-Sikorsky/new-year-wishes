@@ -1,10 +1,14 @@
 // Що показує ескіз. Кожна вітка міняє цей файл у своїй гілці під свою фічу; у main лишається цей зразок.
-export const title = "Котошапка: збиваємо шахедів";
+export const title = "Котошапка: зразок ескізу";
 
 /** Екрани зверху: [номер латинкою, напис, як туди дійти]. Гра відкривається за столом із шістьма друзями. */
-const vikno = async ({ sleep, touch, until, $ }) => { await until(() => /Друзі/.test(document.body.innerText)); await sleep(1500); touch(innerWidth < 760 ? 0.3 : 0.42, 0.16); await until(() => !$("#gaze").hidden); };
-const hra = async (x) => { await vikno(x); (await x.until(() => x.$("#zbyty:not([hidden]) .main"), 5000))?.click(); };
-export const screens = [["hra", "Одразу гра", hra], ["vikno", "Від тривоги", vikno], ["stil", "Від столу"]];
+export const screens = [
+  ["stil", "Стіл"],
+  ["kimnata", "Кімната", async ({ tap }) => tap("#paint")],
+  ["druzi", "Друзі", async ({ click }) => click("Друзі")],
+  ["stoly", "Мої столи", async ({ tap }) => tap("#back")],
+  ["hvylyna", "Остання хвилина", async ({ tap }) => tap("#test")],
+];
 
 /** Варіанти на вибір, можна жодного. У коді «Стане» номер лежить у document.body.dataset.variant ("1", "2"…), зміна: подія "variant" на window. */
 export const variants = [];
@@ -12,7 +16,7 @@ export const variants = [];
 // export const variantsOn = ["stil"];
 
 /** Дрібні підміни лише для ескізу: [файл, було, стало, "old" або "new"; без останнього в обох]. Рядок має траплятися один раз. */
-export const patches = [["js/scene.js", "SOON = 6000,", "SOON = /go=hra/.test(location.search) ? 100 : 2500,", "new"]];
+export const patches = [];
 
 /** Скільки чекати перед знімком, мс. */
-export const wait = 8200;
+export const wait = 6000;

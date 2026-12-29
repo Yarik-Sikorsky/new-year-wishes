@@ -134,6 +134,18 @@ service cloud.firestore {
         allow delete: if signedIn() && uid == me();
       }
 
+      // Друг пише побажання: один запис на людину, лише стан і час сервера, самого тексту тут немає. Пише тільки вона сама,
+      // за столом, до розподілу й не частіше ніж раз на секунду. Стерти не можна, інакше обмеження можна було б обійти
+      match /writing/{uid} {
+        allow read: if signedIn();
+        allow create, update: if signedIn() && uid == me() && isOpen()
+          && request.resource.data.keys().hasOnly(['state', 'at'])
+          && request.resource.data.state in ['on', 'sent', 'off']
+          && request.resource.data.at == request.time
+          && (resource == null || request.time > resource.data.at + duration.value(1, 's'))
+          && exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(me()));
+      }
+
       // Особливе побажання котика-розробника: до трьох на людину (записи «uid», «uid_2», «uid_3»), лише після розподілу й лише номер
       // зі списку (site/js/gifts.js). Свій текст від імені котика не вписати, змінити чи стерти не можна
       match /gifts/{giftId} {

@@ -217,6 +217,32 @@ test("біля вікна: не за інших, не стороннім, не �
   await assertFails(getDocs(collection(env.unauthenticatedContext().firestore(), "rooms/open/gaze")));
 });
 
+/* ---------- Друг пише побажання ---------- */
+const writes = (state = "on", when = serverTimestamp()) => ({ state, at: when });
+const minuteAgo = (uid, state = "on") => env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `rooms/open/writing/${uid}`), writes(state, at(-1))));
+test("пише побажання: ставить сама людина, бачить увесь стіл", async () => {
+  const mine = doc(db("taras"), "rooms/open/writing/taras");
+  await assertSucceeds(setDoc(mine, writes()));
+  for (const state of ["on", "sent", "off"]) { await minuteAgo("taras"); await assertSucceeds(setDoc(mine, writes(state))); }
+  await assertSucceeds(getDocs(collection(db("olia"), "rooms/open/writing")));
+});
+test("пише побажання: не за інших, не стороннім, не після 00:00, без тексту й інших даних", async () => {
+  const mine = doc(db("taras"), "rooms/open/writing/taras");
+  await assertFails(setDoc(doc(db("taras"), "rooms/open/writing/olia"), writes()));
+  await assertFails(setDoc(doc(db("taras"), "rooms/open/writing/taras_2"), writes()));
+  await assertFails(setDoc(doc(db("stranger"), "rooms/open/writing/stranger"), writes()));
+  await assertFails(setDoc(doc(db("taras"), "rooms/done/writing/taras"), writes()));
+  for (const bad of [writes("Ти купиш машину"), writes(""), writes(1), writes(null), writes("on", at(5)), writes("on", at(-1)), writes("on", "зараз"), {}, { state: "on" }, { at: serverTimestamp() }, { ...writes(), text: "спам" }]) await assertFails(setDoc(mine, bad));
+  await assertFails(getDocs(collection(env.unauthenticatedContext().firestore(), "rooms/open/writing")));
+});
+test("пише побажання: базу не засипати, стерти запис і почати знову не можна", async () => {
+  const mine = doc(db("taras"), "rooms/open/writing/taras");
+  await assertSucceeds(setDoc(mine, writes()));
+  await assertFails(setDoc(mine, writes("sent"))); // за мить удруге
+  await assertFails(deleteDoc(mine));
+  await assertFails(deleteDoc(doc(db("host"), "rooms/open/writing/taras")));
+});
+
 test("«Мої столи» після входу: лише власний список, без зайвих полів", async () => {
   const mine = doc(db("taras"), "users/taras/tables/open"), t = { title: "Свято", drawAt: 1798754400000 };
   await assertSucceeds(setDoc(mine, t));

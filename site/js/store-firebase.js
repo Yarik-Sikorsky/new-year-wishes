@@ -18,7 +18,7 @@ export async function createStore(config) {
   const myCards = (id) => fs.query(cards(id), fs.where("authorId", "==", me));
   const myTables = () => fs.collection(db, "users", me, "tables");
   const used = new Map(); // стіл → номери моїх карток, щоб нова не затерла наявну
-  let lastTouch = 0;
+  let lastTouch = 0, wroteAt = 0, writeLater; // wroteAt: коли востаннє казали базі, що ви пишете
   const rows = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 
   return {
@@ -114,6 +114,20 @@ export async function createStore(config) {
     // Біля вікна: один запис на людину, поки вона там стоїть
     saveGaze: (id, yes) => { const mine = fs.doc(db, "rooms", id, "gaze", me); return yes ? fs.setDoc(mine, { at: fs.serverTimestamp() }) : fs.deleteDoc(mine); },
     watchGaze: (id, cb) => fs.onSnapshot(fs.collection(db, "rooms", id, "gaze"), (s) => cb(s.docs.map((d) => ({ id: d.id, at: d.data().at?.toMillis() ?? Date.now() }))), console.warn),
+    // Хто пише побажання: "on" пише, "sent" кинув у шапку, "off" передумав. Лише стан, без тексту. База приймає раз на секунду, тож швидкі зміни зачекають, і піде остання
+    saveWriting(id, state) {
+      clearTimeout(writeLater);
+      const put = () => { wroteAt = Date.now(); return fs.setDoc(fs.doc(db, "rooms", id, "writing", me), { state, at: fs.serverTimestamp() }); }, wait = wroteAt + 1600 - Date.now();
+      return wait <= 0 ? put() : new Promise((done, fail) => { writeLater = setTimeout(() => put().then(done, fail), wait); });
+    },
+    // Свіжі зміни рахуємо за годинником цього телефона: в інших він може йти інакше
+    watchWriting(id, cb) {
+      const now = new Map(); let first = true;
+      return fs.onSnapshot(fs.collection(db, "rooms", id, "writing"), (s) => {
+        for (const c of s.docChanges()) { const w = c.doc.data(), at = w.at?.toMillis() ?? Date.now(); if (c.type === "removed" || w.state === "off") now.delete(c.doc.id); else now.set(c.doc.id, { at: !first && Math.abs(Date.now() - at) < 60000 ? Date.now() : at, sent: w.state === "sent" }); }
+        first = false; cb([...now].map(([id, w]) => ({ id, ...w })));
+      }, console.warn);
+    },
     // Приймач: один запис на стіл, хто й що ввімкнув. База приймає не частіше ніж раз на 5 секунд
     saveSong: (id, song) => fs.setDoc(fs.doc(db, "rooms", id, "radio", "now"), { by: me, song, at: fs.serverTimestamp() }),
     watchSong: (id, cb) => fs.onSnapshot(fs.doc(db, "rooms", id, "radio", "now"), (s) => { const t = s.data(); if (t?.at) cb({ from: t.by, song: t.song, at: t.at.toMillis() }); }, console.warn),

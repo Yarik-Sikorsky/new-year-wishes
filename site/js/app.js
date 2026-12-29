@@ -20,6 +20,8 @@ import { SONGS, friendSong, mute, preload, rememberSong, wake } from "./sound.js
 import { MAX_GIFTS, WISHES, keepGift, myGifts } from "./gifts.js";
 import { giftCat, mountTreat } from "./treat.js";
 import { createShare } from "./share.js";
+import { createShoot } from "./shoot.js";
+import { photo } from "./photo.js";
 import { drawHat, on } from "./paint.js";
 
 // Лічильник: запам'ятовуємо, звідки людина прийшла, і прибираємо позначку з адреси, щоб її не скопіювали разом із посиланням
@@ -86,6 +88,9 @@ const when = (ms) => new Date(ms).toLocaleString("uk-UA", { day: "numeric", mont
 /** Шапка й назва гри над результатами. */
 const mark = () => { const c = h("canvas", { width: 96, height: 60, ariaHidden: "true" }); on(c.getContext("2d"), 1, (g) => { g.scale(0.78, 0.78); drawHat(61, 36, 9); }); return h("p", { className: "mark" }, c, "Котошапка"); };
 const sharing = createShare($("share"), { h, button, toast, pick: { get: () => ([1, 2, 3].includes(saved("look", 1)) ? saved("look", 1) : 1), set: (n) => keep("look", n) }, onSend: () => stats.step("share", lastRoom, true) });
+const shooting = createShoot($("foto"), { h, button, toast, pick: { get: () => ([0, 1, 2].includes(saved("foto", 0)) ? saved("foto", 0) : 0), set: (n) => keep("foto", n) }, names: { get: () => saved("foto-names", false) === true, set: (v) => keep("foto-names", v) }, onSend: () => stats.step("share", lastRoom, true) });
+/** Хто на спільному фото: порядок однаковий у всіх за столом. */
+const groupOf = (room, hands) => ({ title: room.title, year: new Date(room.drawAt + 43200000).getFullYear(), style: styleFrom(room.look), people: hands.map(({ participant: p }) => ({ id: p.id, name: p.name, look: cats.get(p.id), me: p.id === me })).sort((a, b) => hash(a.id) - hash(b.id)) });
 let lastRoom = null; // чиї результати зараз на екрані
 /** Кругла кнопка «Поділитися» біля власного побажання. */
 const shareIcon = (look, text) => { const b = h("button", { type: "button", className: "shr", ariaLabel: "Поділитися", onclick: () => sharing.open(look, text) }); b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8 12 3.5 16.5 8M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'; return b; };
@@ -504,7 +509,7 @@ async function play(room, hands, steps, again) {
   leave();
   $("title").textContent = room.title;
   let alive = true, go = () => {}, timer = null;
-  cleanup.push(() => { alive = false; clearTimeout(timer); go(); });
+  cleanup.push(() => { alive = false; clearTimeout(timer); go(); shooting.close(); });
   const all = () => showBoard(room, hands, steps);
   tone("show");
   exit(again ? all : toTables);
@@ -534,7 +539,16 @@ async function play(room, hands, steps, again) {
     await next;
     clearTimeout(timer); clearTimeout(react);
   }
-  if (alive) all();
+  if (!alive) return;
+  if (!again && hands.length > 1) { note(); lastRoom = room; await shooting.open(groupOf(room, hands)); if (!alive) return; } // спільне фото на пам'ять
+  all();
+}
+
+/** Картка над результатами: фото можна відкрити знову. */
+function photoCard(group) {
+  const img = h("img", { alt: "" }), b = h("button", { type: "button", className: "fotocard", onclick: () => shooting.open(group, false).then(() => draw()) }, img, h("span", {}, h("b", { textContent: "Спільне фото" }), h("small", { textContent: "Роздивитися й надіслати друзям" })));
+  const draw = () => photo([0, 1, 2].includes(saved("foto", 0)) ? saved("foto", 0) : 0, { ...group, names: false }).then((c) => { img.src = c.toDataURL("image/jpeg", 0.7); }).catch(console.warn);
+  draw(); return b;
 }
 
 function showBoard(room, hands, steps) {
@@ -545,13 +559,14 @@ function showBoard(room, hands, steps) {
     const sorted = [...hands].sort((a, b) => (b.participant.id === me) - (a.participant.id === me));
     $("panel").className = "board";
     panel("Кому що дісталося", ...(steps.length ? [] : [h("p", { textContent: "Шапка виявилася порожньою: ніхто не встиг написати побажання." })]),
+      ...(hands.length > 1 ? [photoCard(groupOf(room, hands))] : []),
       ...sorted.map(({ participant: p, cards }) => h("section", { id: "of-" + p.id, className: p.id === me ? "me" : "" }, h("h3", {}, portrait(cats.get(p.id)), p.id === me ? `${p.name}, це ваше` : p.name),
         cards.length ? h("div", { className: "slips" }, cards.map((c) => slip(c, p.id === me ? shareIcon(cats.get(me), c.text) : null))) : h("p", { textContent: "Цього разу побажань не вистачило." }))), h("div", { className: "bottom" }, ...(steps.length ? [button("Подивитися ще раз", () => play(room, hands, steps, true), "main")] : [])));
   };
   board();
   const out = $("back").cloneNode(true); out.id = ""; out.hidden = false; out.classList.add("out"); out.onclick = toTables;
   $("panel").querySelector(".head").prepend(out, mark());
-  cleanup.push(() => { out.remove(); $("panel").querySelector(".mark")?.remove(); }, sharing.close);
+  cleanup.push(() => { out.remove(); $("panel").querySelector(".mark")?.remove(); }, sharing.close, shooting.close);
   // Особливі побажання від котика-розробника бачить увесь стіл, щойно хтось відкрив своє
   const gifts = new Map(); // хто → його номери побажань; усі на одній картці
   const add = (id, n) => {
@@ -609,6 +624,7 @@ try {
     const cat = document.querySelector("#treat.open .t-x");
     if (cat) return () => cat.click();
     if (!$("share").hidden) return sharing.close;
+    if (!$("foto").hidden) return shooting.close;
     if (!$("panel").hidden) return $("panel").className === "board" ? null : closePanel;
     return goBack === toTables ? null : goBack; // до «Моїх столів» телефон повертає сам
   });

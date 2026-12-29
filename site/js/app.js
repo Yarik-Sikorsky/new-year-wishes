@@ -278,7 +278,7 @@ function showRoom(room) {
     const b = button("До столу", leaveWindow), c = h("canvas", { width: 252, height: 162, ariaHidden: "true" }), g = c.getContext("2d");
     g.scale(1.86, 1.86); drawHatOf(g, style[3], 68, 30, 5); b.prepend(c); return b;
   };
-  scene.onWindow(goWindow);
+  scene.onWindow(goWindow); setTimeout(goWindow, 12000);
   const stopGaze = store.watchGaze(room.id, (list) => { gazers = list; showWatchers(); });
   // Хто закрив гру біля вікна, сам зникне за кілька хвилин. Поки дивитеся, нагадуємо, що ви ще тут
   const stay = setInterval(() => { showWatchers(); if (here && told && !document.hidden) store.saveGaze(room.id, true).catch(console.warn); }, GAZE / 2);

@@ -55,7 +55,7 @@ export function createShoot(box, { h, button, toast, pick, names, onSend = () =>
       const fit = () => { // на весь екран: сцена такої самої форми, як екран
         if (!full) return size(W * 0.75, H * 0.75);
         const r = card.getBoundingClientRect(), ar = r.height / r.width; view = ar > 1.1 ? [W, Math.round(W * ar)] : [Math.round(1190 / ar), 1190]; const dense = Math.min(1080, r.width * Math.min(2, devicePixelRatio || 1)); k0 = dense / view[0]; size(Math.round(view[0] * k0), Math.round(view[1] * k0));
-        room4 = { low: (170 * view[1]) / r.height, high: ar > 1.1 ? (66 * view[1]) / r.height : 40 };
+        room4 = { low: (205 * view[1]) / r.height, high: ar > 1.1 ? (66 * view[1]) / r.height : 40 };
       };
       fit();
       const each = Math.min(120, 1400 / d.people.length), born = performance.now(), frames = [];
@@ -88,7 +88,7 @@ export function createShoot(box, { h, button, toast, pick, names, onSend = () =>
             if (used.length >= 3 || !alive()) return;
             const i = used.length; used.push(set); d.poses = [0, 1, 2].map((n) => used[n] ?? used[0] + n);
             flash.classList.remove("on"); void flash.offsetWidth; flash.classList.add("on"); meow(d.people[(i * 2 + d.take) % d.people.length].look.voice);
-            const f = frameOf({ ...d, names: false }, i), c = document.createElement("canvas"); c.width = 200; c.height = 100; c.getContext("2d").drawImage(f, 0, 0, 200, 100); thumbs[i].style.backgroundImage = `url(${c.toDataURL("image/jpeg", 0.8)})`;
+            const f = frameOf({ ...d, names: false }, i), c = document.createElement("canvas"); c.width = 320; c.height = 160; c.getContext("2d").drawImage(f, 0, 0, 320, 160); thumbs[i].style.backgroundImage = `url(${c.toDataURL("image/jpeg", 0.8)})`;
             hint.textContent = ["", "Ще!", "І останнє!", "Є!"][used.length]; set = next(set); if (used.length === 3) ok();
           };
           addEventListener("hashchange", ok, { once: true });

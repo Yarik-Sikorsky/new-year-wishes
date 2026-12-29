@@ -1,10 +1,11 @@
 // Гра «Збивати шахеди»: бот проходить усю зброю. Запуск: node tests/zbyty.mjs /тека/для/знімків
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, mkdirSync } from "node:fs";
 import { extname, join } from "node:path";
 import { launch } from "puppeteer-core";
-const OUT = process.argv[2], types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".mp3": "audio/mpeg" };
+const OUT = process.argv[2] ?? "shots"; mkdirSync(OUT, { recursive: true });
+const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".mp3": "audio/mpeg" };
 const server = createServer((q, r) => { const f = join("site", new URL(q.url, "http://x").pathname.replace(/\/$/, "/index.html")); if (!existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { "content-type": types[extname(f)] ?? "application/octet-stream" }).end(readFileSync(f)); });
 await new Promise((r) => server.listen(8123, r));
 const browser = await launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", args: ["--no-sandbox"] }), sleep = (ms) => new Promise((r) => setTimeout(r, ms));

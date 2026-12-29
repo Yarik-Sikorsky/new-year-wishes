@@ -91,10 +91,9 @@ export function drawGlitter(g, W, sec, calm) {
 }
 function flakes(g, W, H, sec, n) { g.fillStyle = "#fff"; for (let i = 0; i < n; i++) { const y = (hash(i * 3) * H + sec * (22 + hash(i) * 30)) % H, x = (hash(i * 7) * W + Math.sin(sec * 0.6 + i) * 16 + W) % W; g.globalAlpha = 0.75 * clamp((H - y) / 120); dot(g, x, y, 1.6 + hash(i * 5) * 2.4); } g.globalAlpha = 1; }
 let dome = null;
-/** Опівночі над столом відкривається зоряне небо. a: наскільки вже видно. */
+/** Опівночі над столом відкривається зоряне небо, поверх нього летить конфеті (confetti.js). a: наскільки вже видно. */
 export function drawMidnight(g, W, sec, calm, a) {
   if (dome?.w !== W) { const c = document.createElement("canvas"), d = c.getContext("2d"), H = 470; c.width = Math.round(W * 1.5); c.height = H * 1.5; d.scale(1.5, 1.5); nightSky(d, 0, 0, W, H, 3); d.globalCompositeOperation = "destination-in"; d.fillStyle = lin(d, 0, 0, 0, H, [0, "#000"], [0.45, "#000"], [1, "#0000"]); d.fillRect(0, 0, W, H); dome = { w: W, c, H }; }
   g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha = a; g.drawImage(dome.c, 0, 0, W, dome.H); g.restore();
   drawTwinkle(g, { x: 0, y: 30, w: W, h: 700 }, sec, calm);
-  if (!calm) { for (let i = 0; i < 3; i++) { const T = 2.6 + i * 0.5, q = sec + i * 0.9, k = Math.floor(q / T); comet(g, W * (0.35 + hash(k + i * 9) * 0.65), 40 + hash(k * 3 + i) * 150, Math.min(W * 0.55, 330), (q % T) / 1.25, 3); } flakes(g, W, 640, sec, 46); }
 }

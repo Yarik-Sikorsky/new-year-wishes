@@ -14,11 +14,12 @@ export function createShoot(box, { h, button, toast, pick, names, onSend = () =>
   const close = () => { turn++; box.hidden = true; box.replaceChildren(); back?.focus?.({ preventScroll: true }); back = null; done(); };
   addEventListener("keydown", (e) => { if (e.key === "Escape" && !box.hidden) { e.stopImmediatePropagation(); close(); } }, true);
 
-  /** people: [{ id, name, look, me }]. live: показати зйомку, інакше одразу альбом. Закінчується, коли вікно закрили. */
-  async function open(room, live = true) {
+  /** room: { people: [{ id, name, look, me }], kept, onKeep }. kept: збережений дубль { take, poses }: з ним одразу альбом, перезняти вже не можна. Закінчується, коли вікно закрили. */
+  async function open(room) {
+    const live = !room.kept;
     const mine = ++turn, alive = () => mine === turn, calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let kind = pick.get(), blob = null, shots = [], job = 0;
-    const d = { ...room, names: names.get(), take: 0 }, wall = wallColor(d);
+    const d = { ...room, names: names.get(), take: room.kept?.take ?? 0, poses: room.kept?.poses }, wall = wallColor(d);
     box.style.background = [...TONES].sort((a, b) => far(b, wall) - far(a, wall))[0];
     const canvas = h("canvas", {}), g = canvas.getContext("2d"), count = h("b", { className: "count", ariaHidden: "true" }), flash = h("i", { className: "flash" });
     canvas.setAttribute("role", "img"); canvas.setAttribute("aria-label", `Спільне фото: ${d.people.map((p) => p.name).join(", ")}`);
@@ -26,8 +27,9 @@ export function createShoot(box, { h, button, toast, pick, names, onSend = () =>
     const card = h("div", { className: "snap" }, canvas, flash, count), title = h("h2", { textContent: "Спільне фото" });
     const small = LOOKS.map((name, i) => h("button", { type: "button", onclick: () => { kind = i; pick.set(i); show(); } }, h("img", { alt: "" }), name));
     const check = h("input", { type: "checkbox", checked: d.names, onchange: () => { d.names = check.checked; names.set(d.names); develop(); } });
+    const again = button("Ще дубль", () => { d.take++; shoot(); }); again.hidden = !live; // доки фото не надіслали й не закрили
     const tools = h("div", { className: "tools" }, h("div", { className: "looks" }, ...small), h("label", { className: "who-in" }, check, "Імена над котиками"),
-      h("div", { className: "duo" }, button("Ще дубль", () => { d.take++; shoot(); }), button("Надіслати", () => share(), "main")));
+      h("div", { className: "duo" }, again, button("Надіслати", () => share(), "main")));
     const shut = document.getElementById("pclose").cloneNode(true); shut.id = ""; shut.classList.add("shut"); shut.onclick = close;
     const thumbs = [0, 1, 2].map(() => h("i")), button2 = h("button", { type: "button", className: "shutter", ariaLabel: "Сфотографувати" }), hint = h("p", { className: "hint", textContent: "Тисни, коли смішно!" });
     const camera = h("div", { className: "camera", hidden: true }, h("div", { className: "roll" }, ...thumbs), button2, hint), phone = h("div", { className: "phone", hidden: true }, h("span", { textContent: "Тримай телефон!" }), h("b", { textContent: "Тепер фоткаєш ти" }));
@@ -47,8 +49,9 @@ export function createShoot(box, { h, button, toast, pick, names, onSend = () =>
       shots = next; if (box.dataset.step === "done") show();
       small.forEach((b, i) => { const c = document.createElement("canvas"), k = 200 / shots[i].height; c.width = shots[i].width * k; c.height = 200; c.getContext("2d").drawImage(shots[i], 0, 0, c.width, 200); b.firstChild.src = c.toDataURL("image/jpeg", 0.8); });
     }
+    const keepIt = () => room.onKeep?.({ take: d.take, poses: d.poses });
     async function shoot() {
-      if (calm) { box.dataset.step = "done"; return develop(); }
+      if (calm) { box.dataset.step = "done"; keepIt(); return develop(); }
       box.dataset.step = "live"; card.classList.remove("ready"); camera.hidden = true; thumbs.forEach((x) => (x.style.backgroundImage = "")); d.poses = [1, 2, 3];
       let view = [W, 1190], k0 = 0.75, room4 = {};
       const fit = () => { // на весь екран: сцена такої самої форми, як екран
@@ -87,16 +90,16 @@ export function createShoot(box, { h, button, toast, pick, names, onSend = () =>
         };
         addEventListener("hashchange", ok, { once: true });
       });
-      clearInterval(change); await wait(900); camera.hidden = true; hint.textContent = "Тисни, коли смішно!";
-      await develop(); cancelAnimationFrame(id); if (!alive()) return;
+      clearInterval(change); await wait(900); camera.hidden = true; hint.textContent = "Тисни, коли смішно!"; if (!alive()) return;
+      keepIt(); await develop(); cancelAnimationFrame(id); if (!alive()) return;
       box.dataset.step = "done"; show(); card.classList.add("ready"); applause();
     }
     async function share() {
       if (!blob) return; onSend();
       const file = new File([blob], "kotoshapka-foto.png", { type: "image/png" }), data = { files: [file], text: `Наша котошапка! Зберіть свою: https://www.instagram.com/${INSTA}/` };
-      try { if (navigator.canShare?.(data)) return await navigator.share(data); } catch (e) { if (e?.name === "AbortError") return; }
+      try { if (navigator.canShare?.(data)) { await navigator.share(data); again.hidden = true; return; } } catch (e) { if (e?.name === "AbortError") return; }
       const url = URL.createObjectURL(file); h("a", { href: url, download: file.name }).click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
-      toast("Фото збережено.");
+      again.hidden = true; toast("Фото збережено.");
     }
     if (live) shoot(); else { box.dataset.step = "done"; develop(); }
     return new Promise((r) => (done = r));

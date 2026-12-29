@@ -1,7 +1,8 @@
 // Жива сцена: хто де сидить, куди дивиться, як летить листочок. Не знає правил гри і не чіпає базу.
-import { on, ALARM, ARM_TOP, ARM_WIDTH, ARMS, CAT, SCALE, catSide, drawArm, drawBursts, drawCat, drawClap, drawFace, drawFluff, drawHeart, drawHat, drawHatTop, drawHug, drawLongArm, drawPaw, drawRadio, drawSlip, garland, nameLift, pawAt, radioAt, sparkle, tableEdge, treeAt } from "./paint.js";
+import { on, ALARM, ARM_TOP, ARM_WIDTH, ARMS, CAT, SCALE, catSide, drawArm, drawCat, drawClap, drawFace, drawFluff, drawHeart, drawHat, drawHatTop, drawHug, drawLongArm, drawPaw, drawRadio, drawSlip, garland, nameLift, pawAt, radioAt, sparkle, tableEdge, treeAt } from "./paint.js";
 import { drawSparks, drawWand, waveAt } from "./sparkler.js";
 import { drawSky } from "./view.js";
+import { drawGlitter, drawMidnight } from "./nebo.js";
 import { drawBackCat, duckAt } from "./gaze.js";
 import { drawWriter, penFace } from "./pyshe.js";
 import { drawBack, drawFrameOf, drawFront, drawGarlandOf, drawHatOf, drawLive, drawMood, drawTableOf, drawTreeOf, glowOf, hangOf, isLit, paneOf } from "./rooms.js";
@@ -184,7 +185,7 @@ export function createScene(canvas) {
   }
   function buildRoom() {
     lights = garland(W, hangOf(style[0], cord)); pane = paneOf(style[0], W, lights.y);
-    room = layer(W, H, 29, (g) => drawBack(g, style[0], W, pane)); // стіна й вид за вікном, поверх них салют, потім front
+    room = layer(W, H, 29, (g) => drawBack(g, style[0], W, pane)); // стіна й вид за вікном, поверх них зорі й сніг, потім front
     front = layer(W, H, 29, (g) => { drawFrameOf(g, style[0], W, pane); drawGarlandOf(g, style[4], lights); });
     mood = isLit(style[0]) ? layer(W, H, 29, (g) => drawMood(g, style[0], W, H, pane)) : null;
     boost = 0; if (mood) { shade(room, true); boost = Math.min(0.45, Math.max(0, (0.4 - brightness(room)) * 2)); } // світлішають лише темні кімнати, у світлих інакше засвічує стіни
@@ -380,7 +381,7 @@ export function createScene(canvas) {
   /* Біля вікна: котик пірнає під стіл, виринає під вікном і стоїть спиною до нас. Під час тривоги присідають, в останню хвилину вертаються за стіл */
   function walkers() {
     const can = stage === "table" && last60 === null;
-    for (const w of watchers) { const to = can && w.stay ? 1 : 0, was = w.p; w.p = calm ? to : Math.min(1, Math.max(0, w.p + Math.sign(to - w.p) * Math.min(Math.abs(to - w.p), 0.04))); const now = performance.now(); if (w.p === 1 && !w.mine && !gazing && !alarm && now > nextCall) { nextCall = now + 7000; say(w, any(["Ходи до вікна!", "Там салют!", "Ого, як гарно!", "Іди сюди!"])); const call = words[words.length - 1]; call.life = 2400; call.y = Math.max(call.y, (104 * H) / innerHeight); } const s = seats.find((x) => x.id === w.id); if (s) s.away = Math.max(s.away, Math.min(1, w.p * 2)); }
+    for (const w of watchers) { const to = can && w.stay ? 1 : 0, was = w.p; w.p = calm ? to : Math.min(1, Math.max(0, w.p + Math.sign(to - w.p) * Math.min(Math.abs(to - w.p), 0.04))); const now = performance.now(); if (w.p === 1 && !w.mine && !gazing && !alarm && now > nextCall) { nextCall = now + 7000; say(w, any(["Ходи до вікна!", "Там такі зорі!", "Ого, як гарно!", "Іди сюди!"])); const call = words[words.length - 1]; call.life = 2400; call.y = Math.max(call.y, (104 * H) / innerHeight); } const s = seats.find((x) => x.id === w.id); if (s) s.away = Math.max(s.away, Math.min(1, w.p * 2)); }
     watchers = watchers.filter((w) => w.stay || w.p > 0);
     const n = watchers.length, s = n > 3 ? 0.27 : 0.34, gap = Math.min(82, (pane.w - 56) / Math.max(1, n - 0.4));
     watchers.forEach((w, i) => { const x = pane.x + pane.w / 2 - (pane.wide ? 0 : 10) + (i - (n - 1) / 2) * gap; w.x = w.p < 0.5 ? x : w.x + (x - w.x) * 0.15; w.s = s; w.hop = 0; w.t = pane.bottom - Math.min(94, pane.h * 0.78) + (n > 2 && i % 2 ? 26 : 0) + duckAt(alarm ? (performance.now() - alarm) / 1000 : -1) * (Math.min(94, pane.h * 0.78) + 12) + (1 - ease(Math.max(0, w.p * 2 - 1))) * 330; });
@@ -402,7 +403,7 @@ export function createScene(canvas) {
     }
     if (stage !== "table") { alarm = 0; nextAlarm = now + 9000; } // перша тривога не раніше, ніж за 9 с за столом
     if (!["table", "show", "night"].includes(stage)) return;
-    if (stage === "show" && !style[0]) on(view, null, () => drawBursts(W, now / 1000, calm));
+    if (stage === "show" && !style[0]) drawGlitter(view, W, now / 1000, calm);
     // Час від часу за вікном збивають шахед, і коти обіймаються. Лише поки чекаємо: не в останню хвилину й не під час показу
     if (stage !== "table" || last60 !== null || calm || !raids) { alarm = 0; nextAlarm = now + 9000; }
     else if (!alarm && now > nextAlarm && !hand && !hint) { alarm = now; alarmSide = Math.random() < 0.5 ? -1 : 1; }
@@ -423,7 +424,7 @@ export function createScene(canvas) {
     for (const s of seats) s.t = s.t0 + (s.t1 - s.t0) * low;
     const jump = (i) => { const t = (now - pop[i]) / 520; return t < 1 ? Math.sin(t * Math.PI * 3) * (1 - t) ** 2 : 0; }; // річ, яку щойно змінили, підстрибує
     view.drawImage(room, 0, 0, W, H); drawLive(view, style[0], pane, calm ? 1.9 : now / 1000);
-    if (stage === "show" && style[0]) on(view, null, () => drawBursts(W, now / 1000, calm));
+    if (stage === "show" && style[0]) drawGlitter(view, W, now / 1000, calm);
     const target = seats.find((s) => s.id === focus), sec = now / 1000;
     const c0 = clap ? (now - clap) / CLAP : 1, bravo = c0 < 1 && !hug && stage === "table" ? ramp(c0, 0, 0.14) * (1 - ramp(c0, 0.84, 1)) : 0;
     if (c0 >= 1) clap = 0;
@@ -480,10 +481,10 @@ export function createScene(canvas) {
     if (stage !== "table" || final || alarm || calm) nextMeal = now + 4000;
     else if (now > nextMeal) { nextMeal = now + 9000 + Math.random() * 9000; const free = seats.filter((s) => s.food !== null && !s.away && !s.trip && !s.meal && !s.pet && !s.pen); if (free.length) eat(any(free)); }
     { const [a, b] = radioAt(W), press = tuner ? pressAt((now - tuner.born) / TRIP) : 0; on(view, null, () => drawRadio(a, b + press * 2.5, radioOn() || !!tuner?.done, calm ? 0.4 : sec, 0.92)); }
-    // Опівночі світло гасне, як у першому варіанті: лишаються шапка, гірлянда й салют
+    // Опівночі світло гасне, як у першому варіанті: лишаються шапка, гірлянда й зоряне небо
     dark += ((stage === "night" ? 0.74 : final ? (last60 <= 10 ? 0.42 : 0.2) : 0) - dark) * 0.14;
     if (dark > 0.01) { view.fillStyle = `rgba(20,12,52,${dark})`; view.fillRect(0, 0, W, H); }
-    if (stage === "night") on(view, null, () => drawBursts(W, sec, calm, 2));
+    if (stage === "night") drawMidnight(view, W, sec, calm, dark / 0.74);
     if (final) { for (const [x, y, r, power, phase] of sparks) drawSparks(view, k, x, y, r, power, sec, phase, calm); names(); } // світло й імена поверх темряви
     drawHint(now);
     view.save(); view.translate(W / 2, HAT - Math.abs(jump(3)) * 26); view.rotate(jump(3) * 0.35); view.rotate(calm ? 0 : Math.sin(sec * 38) * 0.07 * shake); view.drawImage(hat, -85, -45 - Math.abs(Math.sin(sec * 19)) * 7 * shake, 170, 110); view.restore();
@@ -506,6 +507,7 @@ export function createScene(canvas) {
     if (t < 1) on(view, null, () => drawSlip(x, y, w0 + (w1 - w0) * e, e * 7, 0.55 + 0.45 * Math.abs(Math.cos(e * 8))));
   });
 
+  addEventListener("nebo", resize);
   addEventListener("resize", () => { if (Math.abs(innerWidth - (W * innerHeight) / H) > 1 || Math.abs(canvas.height - H * k) > 1) resize(); });
   document.fonts?.load("700 18px Rubik", "Імя").catch(() => {});
   resize();

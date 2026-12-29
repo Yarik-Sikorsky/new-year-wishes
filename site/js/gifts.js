@@ -6,8 +6,10 @@ export const WISHES = ["Щоб життя гладило тебе лише за 
 /** Копія в цьому браузері, окремо для кожного столу: якщо база не прийняла, людина однаково бачить своє. */
 const KEY = "kotoshapka.gift", memory = {};
 const all = (storage) => { try { return JSON.parse(storage.getItem(KEY)) ?? {}; } catch { return memory; } };
-export function myGift(storage, room) { const n = all(storage)[room]; return Number.isInteger(n) && WISHES[n] ? n : null; }
+/** До трьох побажань на людину за одним столом. Раніше тут лежав один номер, його теж читаємо. */
+export const MAX_GIFTS = 3;
+export const myGifts = (storage, room) => { const v = all(storage)[room]; return [...new Set([v].flat())].filter((n) => Number.isInteger(n) && WISHES[n]).slice(0, MAX_GIFTS); };
 export function keepGift(storage, room, n) {
-  memory[room] = n;
-  try { storage.setItem(KEY, JSON.stringify({ ...all(storage), [room]: n })); } catch { /* сховище недоступне: побажання проживе до закриття сторінки */ }
+  const list = [...new Set([...myGifts(storage, room), n])]; memory[room] = list;
+  try { storage.setItem(KEY, JSON.stringify({ ...all(storage), [room]: list })); } catch { /* сховище недоступне: побажання проживе до закриття сторінки */ }
 }

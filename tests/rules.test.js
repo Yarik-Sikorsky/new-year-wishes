@@ -147,6 +147,15 @@ test("атака: від імені котика не вписати свій т
   await assertFails(deleteDoc(doc(db("host"), "rooms/done/gifts/taras")));
 });
 
+test("побажань котика щонайбільше три, і лише собі", async () => {
+  for (const id of ["taras", "taras_2", "taras_3"]) await assertSucceeds(setDoc(doc(db("taras"), "rooms/done/gifts", id), { wish: 3 }));
+  for (const id of ["taras_1", "taras_4", "taras_", "taras_22", "olia_2", "_2"]) await assertFails(setDoc(doc(db("taras"), "rooms/done/gifts", id), { wish: 1 }));
+  await assertFails(setDoc(doc(db("taras"), "rooms/done/gifts/taras_2"), { wish: 4 }));
+  await assertFails(deleteDoc(doc(db("taras"), "rooms/done/gifts/taras_3")));
+  await assertFails(setDoc(doc(db("taras"), "rooms/open/gifts/taras_2"), { wish: 1 }));
+  await assertFails(setDoc(doc(db("olia"), "rooms/done/gifts/olia_2"), { wish: "Мій текст" }));
+});
+
 /* ---------- Приймач ---------- */
 const tuned = (by, song = 1, when = serverTimestamp()) => ({ by, song, at: when });
 test("мелодію перемикає той, хто за столом, а бачать усі", async () => {

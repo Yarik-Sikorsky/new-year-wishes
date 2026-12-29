@@ -52,9 +52,9 @@ export async function createStore(config) {
       return fs.setDoc(fs.doc(cards(id), slot), { text, signature, authorId: me });
     },
     deleteCard: (id, cardId) => fs.deleteDoc(fs.doc(cards(id), cardId)),
-    // Особливі побажання: по одному на людину, лише номер зі списку в gifts.js
-    watchGifts: (id, cb, fail) => fs.onSnapshot(gifts(id), (s) => cb(rows(s)), fail),
-    saveGift: (id, wish) => fs.setDoc(fs.doc(gifts(id), me), { wish }),
+    // Особливі побажання: до трьох на людину, лише номер зі списку в gifts.js. Записи «uid», «uid_2», «uid_3»
+    watchGifts: (id, cb, fail) => fs.onSnapshot(gifts(id), (s) => cb(rows(s).sort((a, b) => (a.id < b.id ? -1 : 1)).map((g) => ({ ...g, id: g.id.replace(/_[23]$/, "") }))), fail),
+    saveGift: (id, wish, place = 0) => fs.setDoc(fs.doc(gifts(id), place ? `${me}_${place + 1}` : me), { wish }),
     // Дотики: в кожного один запис, новий затирає старий. Частіше ніж раз на 8 секунд не пишемо, щоб берегти ліміт бази
     async touch(id, to, kind) {
       if (Date.now() - lastTouch < 8000) return;

@@ -32,16 +32,11 @@ export function createMaker(h, onChange, onSing = () => {}) {
     return b;
   }));
   function draw(focus) {
-    const slid = options.querySelector(".voices")?.scrollLeft ?? 0;
+    options.classList.toggle("tall", tab === "voice"); // дванадцять голосів видно всі одразу, без гортання
     tabs.replaceChildren(...Object.entries(TABS).map(([key, title]) => h("button", { type: "button", className: "tab", textContent: title, ariaPressed: String(key === tab), onclick: () => { tab = key; draw(".tab[aria-pressed=true]"); } })));
     options.replaceChildren(...(tab === "color"
       ? [h("div", { className: "dots" }, PARTS.color.map((_, i) => { const dot = h("i"); dot.style.background = swatch(i); return choice("color", i, "dot", dot); })), pictures("coat")]
       : tab === "voice" ? [voices()] : [pictures(tab)]));
-    const row = options.querySelector(".voices"), mine = row?.querySelector("[aria-pressed=true]");
-    if (mine) { // голоси гортають убік: лишаємо, де були, але обраний завжди видно
-      row.scrollLeft = slid; const a = row.getBoundingClientRect(), m = mine.getBoundingClientRect();
-      if (m.left < a.left || m.right > a.right) row.scrollLeft += m.left + m.width / 2 - a.left - a.width / 2;
-    }
     if (focus) form.querySelector(focus)?.focus({ preventScroll: true }); // кнопки щойно перемальовано, повертаємо місце для клавіатури
     greet();
     onChange(cat);

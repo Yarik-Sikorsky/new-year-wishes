@@ -11,6 +11,7 @@ import { createDresser } from "./dresser.js";
 import { styleCode, styleFrom } from "./rooms.js";
 import { createTables } from "./tables.js";
 import { createAccount } from "./account.js";
+import { createInstall } from "./install.js";
 import { buddy, createScene, peek, portrait, thinker, thought, trio, visit as touchMe } from "./scene.js";
 import { holdWand } from "./sparkler.js";
 import { SONGS, friendSong, mute, preload, rememberSong, wake } from "./sound.js";
@@ -81,6 +82,7 @@ const sharing = createShare($("share"), { h, button, toast, pick: { get: () => (
 const shareIcon = (look, text) => { const b = h("button", { type: "button", className: "shr", ariaLabel: "Поділитися", onclick: () => sharing.open(look, text) }); b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8 12 3.5 16.5 8M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'; return b; };
 const slip = (card, ...extra) => h("article", { className: extra.some(Boolean) ? "slip own" : "slip" }, h("p", { textContent: card.text }), card.signature ? h("small", { textContent: "Від: " + card.signature }) : null, ...extra);
 
+const install = createInstall(h);
 const scene = createScene($("scene"));
 let drawAt = Infinity; // коли відкриється шапка поточного столу
 let store, me, tables, account, storage = null, cats = new Map(); // який у кого кіт
@@ -108,7 +110,7 @@ function showHome() {
   exit();
   const list = tables.list(store.now());
   tone(list.length ? "tables" : "home");
-  if (list.length) return note(h("div", { className: "stack" }, h("h1", { textContent: "Мої столи" }), h("ul", { className: "tables" }, list.map(tableRow)), account.row(), button("Новий стіл", showNewTable, "main")));
+  if (list.length) return note(h("div", { className: "stack" }, install, h("h1", { textContent: "Мої столи" }), h("ul", { className: "tables" }, list.map(tableRow)), account.row(), button("Новий стіл", showNewTable, "main")));
   note(h("div", { className: "stack" }, h("h1", { textContent: "Котошапка" }), steps(), button("Почати гру", (e) => startGame(e.currentTarget), "main"), account.link()));
 }
 const tableRow = (t) => h("li", {}, h("button", { type: "button", onclick: () => (location.hash = t.id) },

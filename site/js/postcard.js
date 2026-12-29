@@ -32,9 +32,9 @@ function words(g, lead, text, w, h, max) {
   g.fillStyle = INK; f.lines.forEach((l, i) => g.fillText(l, 0, top + f.step * (i + 0.79)));
 }
 /** Простий значок фотоапарата перед назвою сторінки. */
-function insta(g, x, y, col) { g.save(); g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y - 15); for (const [a, b, c, d] of [[15, -15, 15, 0], [15, 15, 0, 15], [-15, 15, -15, 0], [-15, -15, 0, -15]]) g.arcTo(x + a, y + b, x + c, y + d, 9); g.closePath(); g.stroke(); g.beginPath(); g.arc(x, y, 7, 0, 7); g.stroke(); g.beginPath(); g.arc(x + 8, y - 8, 2.4, 0, 7); g.fill(); g.restore(); }
+export function insta(g, x, y, col) { g.save(); g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y - 15); for (const [a, b, c, d] of [[15, -15, 15, 0], [15, 15, 0, 15], [-15, 15, -15, 0], [-15, -15, 0, -15]]) g.arcTo(x + a, y + b, x + c, y + d, 9); g.closePath(); g.stroke(); g.beginPath(); g.arc(x, y, 7, 0, 7); g.stroke(); g.beginPath(); g.arc(x + 8, y - 8, 2.4, 0, 7); g.fill(); g.restore(); }
 /** Шапка, назва гри й сторінка в Instagram. */
-function brand(g, x, y, col, small) {
+export function brand(g, x, y, col, small) {
   g.save(); g.translate(x, y); g.save(); g.scale(1.75, 1.75); drawHat(-118, -16, 9); g.restore();
   g.textAlign = "left"; g.fillStyle = col; g.font = font(78); g.letterSpacing = "-2.5px"; g.fillText("Котошапка", -90, 6);
   g.fillStyle = small; insta(g, -72, 37, small); g.font = font(37, 700); g.letterSpacing = "-0.5px"; g.fillText(INSTA, -44, 50); g.restore();

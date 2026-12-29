@@ -90,6 +90,14 @@ export function createStore() {
       timers.push(setTimeout(r.gazer, 8000), setInterval(() => { if (!document.hidden && !r.gaze.size) r.gazer(); }, 45000));
       return () => { timers.forEach(clearTimeout); clearTimeout(r.join); r.gazed = r.gazer = null; };
     },
+    // Хто пише побажання: "on" пише, "sent" кинув у шапку, "off" передумав. У демо друзі пишуть по черзі
+    async saveWriting() {},
+    watchWriting(id, cb) {
+      const r = get(id), now = new Map(), timers = [], tell = () => cb([...now].map(([id, w]) => ({ id, ...w }))); let n = 0;
+      const next = () => { const who = [...r.people.keys()].filter((p) => p !== ME); if (!who.length) return timers.push(setTimeout(next, 5000)); const p = who[(n++ * 5 + 1) % who.length]; now.set(p, { at: store.now() }); tell(); timers.push(setTimeout(() => { now.set(p, { at: store.now(), sent: true }); tell(); timers.push(setTimeout(next, 9000)); }, 11000)); };
+      timers.push(setTimeout(next, 5000));
+      return () => timers.forEach(clearTimeout);
+    },
     // Приймач: у демо друзі зрідка самі перемикають мелодію
     async saveSong() {},
     watchSong(id, cb) {

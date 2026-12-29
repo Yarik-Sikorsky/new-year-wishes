@@ -11,7 +11,7 @@ export function problem(code) {
   return "Не вдалося ввійти. Перевірте інтернет і спробуйте ще раз.";
 }
 
-export function createAccount({ h, button, note, toast, exit, tone, store, tables, home }) {
+export function createAccount({ h, button, note, toast, exit, tone, store, tables, home, leaving = async () => {} }) {
   /** Зводить столи з телефона й з бази. Повертає, чи з'явилися нові. */
   async function sync() {
     const before = tables.list(store.now()).length;
@@ -30,7 +30,7 @@ export function createAccount({ h, button, note, toast, exit, tone, store, table
     if (!pass) return finish();
     // Цим акаунтом уже грають на іншому пристрої, а тут людина була гостем
     const open = tables.list(store.now()).filter((t) => t.drawAt > store.now()).map((t) => t.id);
-    const move = async () => { await store.moveTo(pass, open); location.reload(); };
+    const move = async () => { await leaving(); await store.moveTo(pass, open); location.reload(); };
     if (!open.length) return move();
     ask("З поверненням!", ["Цей акаунт уже грає на іншому пристрої. Перенесемо до нього котика й побажання звідси.", "Якщо якийсь стіл ви накрили тут, прибирати з нього друзів після цього не вийде."],
       button("Перенести", busy(move), "main"), button("Не зараз", home));

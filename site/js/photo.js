@@ -1,12 +1,13 @@
-// Спільне фото: усі котики столу на одній картинці 1080×1350. Лише малює; сцена зі зйомкою в shoot.js.
-import { INK, P, catSide, drawCat, drawFace, drawLongArm, garland, nameLift, on } from "./paint.js";
+// Спільне фото: селфі, яке робить котик гравця, і вертикальний фотосет із трьох кадрів. Лише малює; сцена зі зйомкою в shoot.js.
+import { INK, P, catSide, drawCat, drawFace, garland, nameLift, on } from "./paint.js";
 import { drawBack, drawFrameOf, drawGarlandOf, drawHatOf, drawLive, drawTreeOf, drawView, hangOf, paneOf } from "./rooms.js";
 import { drawSky } from "./view.js";
 import { drawSparks, drawWand } from "./sparkler.js";
 import { INSTA, W, H, brand, insta } from "./postcard.js";
 import { hash } from "./cats.js";
 
-export const LOOKS = ["Кімната", "Фотобудка", "Селфі"];
+export const LOOKS = ["Селфі", "Фотосет"];
+export const SIZES = [[W, H], [W, 1920]];
 const font = (n, w = 900) => `${w} ${n}px Rubik, Arial, sans-serif`, TAU = Math.PI * 2;
 
 /** Де хто стоїть: ряди ззаду наперед, у задніх не менше котиків, ніж у передніх. Рядів стільки, щоб котики вийшли найбільшими. top і bottom: між ними маківки першого й останнього ряду. */
@@ -30,31 +31,32 @@ function tag(g, name, look, p, size = 32) {
   g.beginPath(); const x0 = p.x - w / 2, r = h / 2; g.moveTo(x0 + r, y - r); g.arcTo(x0 + w, y - r, x0 + w, y + r, r); g.arcTo(x0 + w, y + r, x0, y + r, r); g.arcTo(x0, y + r, x0, y - r, r); g.arcTo(x0, y - r, x0 + w, y - r, r); g.closePath();
   g.fillStyle = "#ffffff"; g.fill(); g.fillStyle = INK; g.fillText(text, p.x, y + size * 0.05);
 }
-const POSES = [
-  ["wink", "laugh", undefined, "love", "purr", "wide", "laugh", undefined, "cool"], // хто як уміє
-  [undefined], ["laugh"], ["wide", "grump", "cool", "hiss", "meow", "cry"], ["love", "purr", "love"],
-];
-/** Обличчя котика. set: набір поз; один на все фото якраз кліпнув, як завжди буває. */
-function faceOf(id, i, set, ready, take = 0) {
-  if (!ready) return { look: [Math.sin(hash(id) % 7) * 0.8, 0.1] };
-  const moods = POSES[set], mood = moods[(i + (hash(id) % 2) + take * 2) % moods.length];
-  return { mood, blink: set < 2 && i === (2 + take) % 5, look: [0, 0.15] };
-}
-function kitty(g, look, p, { face, up = 0, tilt = 0, rise = 1 }) {
+const SMILES = ["laugh", "wink", "love", "laugh", "purr", undefined, "wide"], GRIMACES = ["wide", "cool", "laugh", "hiss", "wink", "meow", "grump", "love"]; // хто як уміє
+/** Обличчя котика. set: 0 селфі, 1–3 кадри фотосету; поки не знімають, усі просто дивляться. */
+const faceOf = (id, i, set, take = 0) => (set == null ? { look: [Math.sin(hash(id) % 7) * 0.8, 0.1] } : { mood: set ? GRIMACES[(i * 3 + set * 3 + take) % GRIMACES.length] : SMILES[(i + (hash(id) % 2) + take * 2) % SMILES.length], look: [0, 0.15] });
+/** Котик на своєму місці. back: іде від нас, обличчя не видно. */
+function kitty(g, look, p, { face, tilt = 0, rise = 1, back = false }) {
   g.save(); g.translate(p.x, p.y + (1 - rise) * 900); g.translate(0, 480 * p.s); g.rotate(tilt); g.translate(0, -480 * p.s); g.scale(p.s, p.s);
-  const e = catSide(look.size, 720); P(`M${-e},1060 V2300 H${e} V1060Z`, look.col, 8); drawCat(look); P(`M${-e + 4},1040 H${e - 4} V1130 H${-e + 4}Z`, look.col, 0.01); // довгий тулуб: низ ніколи не в кадрі
-  drawFace(look, face);
-  if (up) for (const k of up === 2 ? [-1, 1] : [p.edge || 1]) drawLongArm(look, [k * 92, 322], [k * 168, 118], -20, 0.92);
+  const e = catSide(look.size, 720); P(`M${-e},1060 V2300 H${e} V1060Z`, look.col, 8); drawCat(back ? { ...look, back: true, coat: look.coat === 1 ? 0 : look.coat } : look); P(`M${-e + 4},1040 H${e - 4} V1130 H${-e + 4}Z`, look.col, 0.01); // довгий тулуб: низ ніколи не в кадрі
+  if (!back) drawFace(look, face);
   g.restore();
 }
-function crowd(g, d, w, top, bottom, set, t, most, names = 0) {
-  const seats = rows(d.people.length, w, top, bottom, most);
+/** Бенгальський вогник у лапці. Повертає, де горить, щоб іскри лягли поверх сусідів. */
+function wand(g, look, p, dir, t, n, rise = 1) {
+  g.save(); g.translate(p.x, p.y + (1 - rise) * 900); g.scale(p.s, p.s);
+  const [x, y] = drawWand(g, look, dir, 0.86, t.calm ? Math.sin(n) * 0.25 : Math.sin(t.sec * 5 + n) * 0.4); g.restore();
+  return { x: p.x + x * p.s, y: p.y + (1 - rise) * 900 + y * p.s, s: p.s, rise };
+}
+const sparks = (g, list, t, r) => list.forEach((q, i) => drawSparks(g, 2, q.x, q.y, Math.max(26, r * q.s), q.rise, t.sec, i, t.calm));
+const side = (p) => p.edge || (p.i % 2 ? 1 : -1);
+function crowd(g, d, w, top, bottom, set, t, most, names) {
+  const seats = rows(d.people.length, w, top, bottom, most), lit = [];
   seats.forEach((p, i) => {
-    const q = d.people[i], n = hash(q.id), rise = t.rise ? t.rise(i) : 1, sway = t.ready || t.calm ? 0 : Math.sin(t.sec * 2.4 + n) * 0.02;
-    const up = p.edge && set !== 1 && t.ready ? (set === 2 || set === 4 ? 1 : n % 2) : 0;
-    kitty(g, q.look, p, { face: { ...faceOf(q.id, i, set, t.ready, d.take), ...(!t.ready && !t.calm && (t.sec + n % 5) % 3.7 < 0.14 && { blink: true }) }, tilt: ((n % 9) - 4) * 0.011 * (t.ready ? 1.6 : 1) + sway, rise, up });
+    const q = d.people[i], n = hash(q.id);
+    kitty(g, q.look, p, { face: faceOf(q.id, i, set, d.take), tilt: ((n % 9) - 4) * 0.018 }); lit.push(wand(g, q.look, p, side(p), t, n));
   });
-  if (d.names && names) seats.forEach((p, i) => { if (!t.rise || t.rise(i) > 0.98) tag(g, d.people[i].name, d.people[i].look, p, names); });
+  sparks(g, lit, t, 88);
+  if (d.names && names) seats.forEach((p, i) => tag(g, d.people[i].name, d.people[i].look, p, names));
 }
 /** Підпис: назва столу. */
 function caption(g, d, y, w, col, n = 66) {
@@ -77,87 +79,82 @@ function digits(g, year, x, y, size, gap, glow) {
 }
 const sign = (g, x, y, size, col) => { g.save(); g.textAlign = "center"; g.textBaseline = "alphabetic"; g.letterSpacing = "0px"; g.font = font(size, 700); const text = `Котошапка · ${INSTA}`, half = g.measureText(text).width / 2; insta(g, x - half - 6, y - size * 0.34, col); g.fillStyle = col; g.fillText(text, x + 24, y); g.restore(); };
 
-/* ---------- Три фото ---------- */
-export const SIZES = [[W, H], [760, 1920], [W, H]];
-const FRAMES = ["#7a5cff", "#ffc93c", "#ff6b57", "#2fcf9a"], FW = 680, FH = 400;
-/** Один кадр фотобудки, 680×400. */
-function booth(g, d, i, t) {
-  g.fillStyle = FRAMES[i]; g.fillRect(0, 0, FW, FH);
-  g.fillStyle = "rgba(255,255,255,.16)"; for (let k = 0; k < 12; k++) { const a = (k * TAU) / 12 + i; g.beginPath(); g.moveTo(FW / 2, FH * 0.7); g.lineTo(FW / 2 + 800 * Math.cos(a), FH * 0.7 + 800 * Math.sin(a)); g.lineTo(FW / 2 + 800 * Math.cos(a + 0.26), FH * 0.7 + 800 * Math.sin(a + 0.26)); g.fill(); }
-  const many = d.people.length > 8; crowd(g, d, FW, many ? 62 : 88, FH - (many ? 92 : 150), i + 1, t, 0.74, i ? 0 : many ? 17 : 24); // імена лише на першому кадрі
+/* ---------- Сцена: селфі й гурт ---------- */
+const HIGH = 1190; // нижче чорна смуга з назвою
+const mix = (a, b, k) => a + (b - a) * k;
+/** Тло: вулиця під салютом або кімната, яку прикрасив організатор. */
+function ground(g, d, t) {
+  if (d.place === "room") return g.drawImage(d.room ??= roomPicture(d.style, W, HIGH, 400), 0, 0, W, HIGH);
+  const q = 2.6; if (!d.street) { d.street = sheet(W, HIGH); const s = d.street.getContext("2d"), o = { x: 0, y: -8, w: W / q, h: 330, bottom: 322, cols: 1, wide: false, R: 56 }; s.scale(q, q); on(s, 29, () => drawView(s, 0, o)); s.fillStyle = "#e8edff"; s.fillRect(0, 300, W / q, 200); }
+  g.drawImage(d.street, 0, 0, W, HIGH);
+  g.save(); g.scale(q, q); on(g, 29, () => drawSky(g, { x: 0, y: 30, w: W / q, h: 290, bottom: 322, cols: 1, wide: true, R: 58 }, t.calm ? 2.05 : t.sec, false, -1, 1)); g.restore();
 }
+/** walk: 0 котик глядача робить селфі, 1 він уже стоїть серед усіх. t.set: яке обличчя (faceOf), t.rise: як котики збігаються. */
+export function drawScene(g, d, t) {
+  const walk = t.walk ?? 0, all = d.people, me = Math.max(0, all.findIndex((p) => p.me)), rest = all.filter((_, i) => i !== me), few = rest.length, h = HIGH;
+  const near = { x: W - 330, y: h - 222, s: 1.3, step: 0, gap: 420 };
+  const a = rows(few, W - 200, few > 12 ? 392 : 430, few < 5 ? 600 : 645, few < 3 ? 1.1 : 0.92, 330), b = rows(all.length, W - 70, few > 12 ? 400 : 450, few < 5 ? 690 : 740, 1, 330);
+  a.forEach((p) => { p.x += few < 4 ? -30 : 78; });
+  const place = (q, i, k) => ({ ...(k < 1 ? q : i), x: mix(q.x, i.x, k), y: mix(q.y, i.y, k), s: mix(q.s, i.s, k) });
+  g.save(); g.beginPath(); g.rect(0, 0, W, h); g.clip();
+  g.translate(W / 2, h / 2); g.rotate(-0.045 * (1 - walk)); g.scale(1.07, 1.07); g.translate(-W / 2, -h / 2); // камеру тримають криво, як завжди
+  ground(g, d, t); digits(g, d.year, W / 2, 268, 210, 168, true);
+  const lit = [], tags = [];
+  all.forEach((q, i) => {
+    if (i === me && walk < 1) return;
+    const j = i < me ? i : i - 1, p = i === me ? b[i] : place(a[j], b[i], walk), n = hash(q.id), rise = t.rise ? t.rise(j) : 1;
+    const blink = !t.calm && t.set == null && (t.sec + (n % 5)) % 3.7 < 0.14;
+    kitty(g, q.look, p, { face: { ...faceOf(q.id, i, t.set, d.take), ...(blink && { blink }) }, tilt: ((n % 9) - 4) * 0.014 + (t.calm || t.set != null ? 0 : Math.sin(t.sec * 2.4 + n) * 0.018), rise });
+    lit.push(wand(g, q.look, p, side(p), t, n, rise)); if (rise > 0.98) tags.push([q, p]);
+  });
+  sparks(g, lit, t, 95);
+  if (d.names) tags.forEach(([q, p]) => tag(g, q.name, q.look, p, few > 12 ? 25 : 31));
+  if (walk < 1) { // котик гравця: великий, бо тримає телефон; потім розвертається, підстрибом іде до своїх і стає обличчям
+    const q = all[me], rise = t.rise ? t.rise(0) : 1, p = place(near, b[me], walk), going = walk > 0.02;
+    if (going) p.y -= Math.abs(Math.sin(walk * Math.PI * 4)) * 34 * (1.2 - walk);
+    kitty(g, q.look, p, { face: { mood: t.set == null ? undefined : ["laugh", "love", "wink"][(d.take ?? 0) % 3], look: [0.2, 0.2] }, tilt: going ? Math.sin(walk * Math.PI * 8) * 0.03 : 0.09, rise, back: going && walk < 0.86 });
+    sparks(g, [wand(g, q.look, p, -1, t, 3, rise)], t, 95);
+    if (d.names && rise > 0.98) tag(g, q.name, q.look, { ...p, x: p.x + (going ? 0 : 26), s: p.s * 0.94, step: 0, gap: 420 }, Math.round(mix(38, few > 12 ? 25 : 31, walk)));
+  }
+  g.restore();
+}
+/** Чорна смуга під час фотосету: місця для трьох кадрів, які заповнюються. */
+export function drawSlots(g, shots) {
+  g.fillStyle = INK; g.fillRect(0, HIGH, W, H - HIGH);
+  for (let i = 0; i < 3; i++) { const x = 126 + i * 290, y = HIGH + 14; g.fillStyle = "#fffdf7"; g.fillRect(x - 5, y - 5, 258, 134); if (shots[i]) g.drawImage(shots[i], x, y, 248, 124); else { g.fillStyle = "#2f2e33"; g.fillRect(x, y, 248, 124); } }
+}
+const FW = 1000, FH = 500;
+/** Один кадр фотосету, 1000×500. */
+function shot(g, d, i) {
+  const t = { calm: true, sec: i * 1.3 };
+  if (d.place === "room") g.drawImage(d.wall ??= roomPicture(d.style, FW, FH, 560), 0, 0, FW, FH);
+  else { d.sky ??= sheet(W, HIGH); const s = d.sky.getContext("2d"); on(s, 7, () => ground(s, d, { sec: 2.05 + i * 1.37 })); g.drawImage(d.sky, 90, 300, 900, 450, 0, 0, FW, FH); }
+  const many = d.people.length > 8; crowd(g, d, FW, many ? 88 : 122, FH - (many ? 112 : 222), i + 1, t, 0.95, i ? 0 : many ? 22 : 29); // імена лише на першому кадрі
+}
+export function frameOf(d, i) { const c = sheet(FW, FH); on(c.getContext("2d"), 7, (g) => shot(g, d, i)); return c; }
 const DRAW = [
-  // 1. Кімната, яку прикрасив організатор; у білій рамці, попереду цифри року
-  (g, d, t) => {
-    g.fillStyle = "#fffdf7"; g.fillRect(0, 0, W, H);
-    const w = W - 88, h = 1060;
-    frame(g, 44, 44, w, h, () => {
-      g.drawImage(d.room ??= roomPicture(d.style, w, h), 0, 0, w, h);
-      crowd(g, d, w, 165, h - (d.people.length < 5 ? 540 : 455), 0, t, 1.18, d.people.length > 14 ? 28 : 33);
-      digits(g, d.year, w / 2, h - 34, 300, 232);
-      g.save(); g.translate(w / 2 - 1.5 * 232 + 8, h - 268); g.rotate(-0.13); g.scale(1.5, 1.5); drawHatOf(g, d.style[3], 0, 0, 0); g.restore();
-    });
-    caption(g, d, 1208, w - 20, INK); sign(g, W / 2, 1298, 32, "#5b5762");
-  },
-  // 2. Фотобудка: стрічка з чотирьох кадрів, на кожному інші обличчя
+  (g, d) => { drawScene(g, d, { calm: true, sec: 0, set: 0 }); foot(g); },
+  // Фотосет: три кадри один під одним, внизу рік, назва столу й гри
   (g, d) => {
-    g.fillStyle = "#fffdf7"; g.fillRect(0, 0, 760, 1920); g.strokeStyle = INK; g.lineWidth = 6; g.strokeRect(3, 3, 754, 1914);
-    FRAMES.forEach((_, i) => frame(g, 40, 40 + i * (FH + 18), FW, FH, () => booth(g, d, i, { ready: true, calm: true, sec: 0 })));
-    g.save(); g.translate(380 - W / 2, 0); caption(g, d, 1786, 660, INK, 56); g.restore(); sign(g, 380, 1858, 30, "#5b5762");
-  },
-  // 3. Селфі на вулиці під салютом: ваш котик найближче до камери
-  (g, d, t) => {
-    const h = 1190, q = 2.6; if (!d.street) { d.street = sheet(W, h); const s = d.street.getContext("2d"), o = { x: 0, y: -8, w: W / q, h: 330, bottom: 322, cols: 1, wide: false, R: 56 }; s.scale(q, q); on(s, 29, () => drawView(s, 0, o)); s.fillStyle = "#e8edff"; s.fillRect(0, 300, W / q, 200); }
-    const mine = d.people.find((p) => p.me) ?? d.people[0], rest = d.people.filter((p) => p !== mine), few = rest.length;
-    g.save(); g.beginPath(); g.rect(0, 0, W, h); g.clip();
-    g.translate(W / 2, h / 2); g.rotate(-0.045); g.scale(1.07, 1.07); g.translate(-W / 2, -h / 2); // камеру тримають криво, як завжди
-    g.drawImage(d.street, 0, 0, W, h);
-    g.save(); g.scale(q, q); on(g, 29, () => drawSky(g, { x: 0, y: 30, w: W / q, h: 290, bottom: 322, cols: 1, wide: true, R: 58 }, t.calm ? 2.05 : t.sec, false, -1, 1)); g.restore();
-    digits(g, d.year, W / 2, 268, 210, 168, true);
-    const s = 1.3, x = W - 330, y = h - 222, size = few > 13 ? 25 : 31, seats = rows(few, W - 200, few > 12 ? 392 : 430, few < 5 ? 600 : 645, few < 3 ? 1.1 : 0.92, 330);
-    seats.forEach((p, i) => {
-      const r = rest[i], n = hash(r.id), rise = t.rise ? t.rise(i) : 1; p.x += few < 4 ? -30 : 78;
-      kitty(g, r.look, p, { face: faceOf(r.id, i, 0, t.ready, d.take), tilt: ((n % 9) - 4) * 0.014, rise });
-      if (p.edge || i % 3 === 1) { g.save(); g.translate(p.x, p.y + (1 - rise) * 900); const dir = p.edge || 1, [x, y] = (g.scale(p.s, p.s), drawWand(g, r.look, dir, 0.8, t.calm ? 0 : Math.sin(t.sec * 5 + n) * 0.4)); drawSparks(g, 2, x, y, 105, rise, t.sec, i, t.calm); g.restore(); }
-    });
-    if (d.names) seats.forEach((p, i) => { if (!t.rise || t.rise(i) > 0.98) tag(g, rest[i].name, rest[i].look, p, size); });
-    const rise = t.rise ? t.rise(0) : 1;
-    // Найближчий котик: великий, бо тримає телефон; вільною лапкою махає
-    kitty(g, mine.look, { x, y, s, edge: -1 }, { face: { mood: t.ready ? ["laugh", "love", "wink"][(d.take ?? 0) % 3] : undefined, look: [0.2, 0.2] }, tilt: 0.09, rise, up: 1 });
-    if (d.names && rise > 0.98) tag(g, mine.name, mine.look, { x: x + 20 * s, y, s: s * 0.94, step: 0, gap: 420 }, 38);
-    g.restore(); foot(g);
+    g.fillStyle = "#fffdf7"; g.fillRect(0, 0, W, 1920);
+    for (let i = 0; i < 3; i++) frame(g, 40, 40 + i * (FH + 20), FW, FH, () => shot(g, d, i));
+    digits(g, d.year, W / 2, 1772, 176, 146);
+    g.save(); g.translate(W / 2 - 1.5 * 146 - 8, 1632); g.rotate(-0.13); g.scale(0.95, 0.95); drawHatOf(g, d.style[3], 0, 0, 0); g.restore();
+    caption(g, d, 1840, W - 120, INK, 46); sign(g, W / 2, 1888, 30, "#5b5762");
   },
 ];
-/** Зйомка у фотобудці: великий кадр наживо, під ним уже зняті. */
-export function drawBooth(g, d, t, shot) {
-  on(g, 7, () => {
-    g.fillStyle = "#c9203a"; g.fillRect(0, 0, W, H); g.fillStyle = "rgba(0,0,0,.16)"; for (let x = 0; x < W; x += 90) g.fillRect(x, 0, 38, H); // завіса
-    const put = (x, y, w, i, state) => { const k = w / FW; g.save(); g.translate(x, y); g.fillStyle = "#fffdf7"; g.fillRect(-14, -14, w + 28, FH * k + 28); g.scale(k, k); frame(g, 0, 0, FW, FH, () => { if (state) booth(g, d, i, state); else { g.fillStyle = "#2b2a2b"; g.fillRect(0, 0, FW, FH); } }); g.restore(); };
-    put(60, 150, 960, Math.min(3, shot), t);
-    for (let i = 0; i < 4; i++) put(60 + i * 247, 900, 219, i, i < shot ? { ready: true, calm: true, sec: 0 } : null);
-  });
-}
-/** Кілька фото на одній картинці: лежать на столі, як справжні. list: номери фото. */
-export function drawAlbum(g, list, shots) {
-  g.fillStyle = "#ffc93c"; g.fillRect(0, 0, W, H); g.fillStyle = "#ffd669"; for (let k = 0; k < 12; k++) { const a = (k * TAU) / 12; g.beginPath(); g.moveTo(W / 2, 620); g.lineTo(W / 2 + 1500 * Math.cos(a), 620 + 1500 * Math.sin(a)); g.lineTo(W / 2 + 1500 * Math.cos(a + 0.26), 620 + 1500 * Math.sin(a + 0.26)); g.fill(); }
-  const key = list.join(""), place = { "012": [[0, 320, 392, 580, -0.045], [2, 330, 842, 510, 0.05], [1, 838, 600, 420, 0.035]], "02": [[0, 305, 372, 540, -0.05], [2, 755, 800, 560, 0.045]], "01": [[0, 350, 600, 610, -0.035], [1, 855, 600, 410, 0.035]], "12": [[2, 350, 600, 610, -0.035], [1, 855, 600, 410, 0.035]] }[key];
-  for (const [n, x, y, w, a] of place) { const c = shots[n], h = (w * c.height) / c.width; g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = "#0f0e0f40"; g.fillRect(-w / 2 + 12, -h / 2 + 14, w, h); g.drawImage(c, -w / 2, -h / 2, w, h); g.strokeStyle = INK; g.lineWidth = 6; g.strokeRect(-w / 2, -h / 2, w, h); g.restore(); }
-  on(g, 7, () => foot(g));
-}
 const sheet = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
 /** Кімната без столу: стіна, вікно, гірлянда, ялинка й підлога. */
-function roomPicture(style, w, h) {
-  const c = sheet(w, h), g = c.getContext("2d"), q = 2.48, U = 400, [id, , tree, , wire] = style, cord = hangOf(id, 66), o = paneOf(id, U, cord);
-  g.scale(q, q); g.translate(0, -44); g.fillStyle = "#7a5cff"; g.fillRect(0, 0, U, 844);
+function roomPicture(style, w, h, U) {
+  const c = sheet(w, h), g = c.getContext("2d"), q = w / U, [id, , tree, , wire] = style, cord = hangOf(id, 66), o = paneOf(id, U, cord);
+  g.scale(q, q); g.translate(0, U > 400 ? -92 : -30); g.fillStyle = "#7a5cff"; g.fillRect(0, 0, U, 844);
   on(g, 29, () => { drawBack(g, id, U, o); drawLive(g, id, o, 3.1); drawSky(g, o, 2.4, true, -1, 1); drawFrameOf(g, id, U, o); drawGarlandOf(g, wire, garland(U, cord)); }); drawTreeOf(g, tree, U);
   return c;
 }
 /** Готове фото. d: { people: [{ id, name, look, me }], title, year, style, names }. */
-export function drawPhoto(g, kind, d, t = { ready: true, calm: true, sec: 0 }) { on(g, 7, () => DRAW[kind](g, d, t)); }
+export function drawPhoto(g, kind, d) { on(g, 7, () => DRAW[kind](g, d)); }
 export async function photo(kind, d) {
   try { await Promise.all(["900 40px Rubik", "700 40px Rubik"].map((f) => Promise.all([document.fonts.load(f, "Кит"), document.fonts.load(f, "abc")]))); } catch { /* звичайний шрифт */ }
   const c = sheet(...SIZES[kind]); drawPhoto(c.getContext("2d"), kind, d); return c;
 }
-/** Картинка для надсилання: одне фото, як є, або кілька разом. */
-export function album(list, shots) { if (list.length === 1) return shots[list[0]]; const c = sheet(W, H); drawAlbum(c.getContext("2d"), list, shots); return c; }
 export { W, H };

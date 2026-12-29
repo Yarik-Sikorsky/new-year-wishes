@@ -109,6 +109,9 @@ export async function createStore(config) {
     },
     watchTouches: (id, cb) => fs.onSnapshot(fs.query(touches(id), fs.where("to", "==", me)),
       (s) => s.docChanges().forEach((c) => { const t = c.doc.data(); if (c.type !== "removed" && t.at) cb({ from: c.doc.id, kind: t.kind, at: t.at.toMillis() }); }), console.warn),
+    // Біля вікна: один запис на людину, поки вона там стоїть
+    saveGaze: (id, yes) => { const mine = fs.doc(db, "rooms", id, "gaze", me); return yes ? fs.setDoc(mine, { at: fs.serverTimestamp() }) : fs.deleteDoc(mine); },
+    watchGaze: (id, cb) => fs.onSnapshot(fs.collection(db, "rooms", id, "gaze"), (s) => cb(s.docs.map((d) => ({ id: d.id, at: d.data().at?.toMillis() ?? Date.now() }))), console.warn),
     // Приймач: один запис на стіл, хто й що ввімкнув. База приймає не частіше ніж раз на 5 секунд
     saveSong: (id, song) => fs.setDoc(fs.doc(db, "rooms", id, "radio", "now"), { by: me, song, at: fs.serverTimestamp() }),
     watchSong: (id, cb) => fs.onSnapshot(fs.doc(db, "rooms", id, "radio", "now"), (s) => { const t = s.data(); if (t?.at) cb({ from: t.by, song: t.song, at: t.at.toMillis() }); }, console.warn),

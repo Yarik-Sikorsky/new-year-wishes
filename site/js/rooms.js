@@ -62,6 +62,8 @@ export function drawBack(g, id, W, o) {
   if (!id) return drawOutside(g, o);
   WALLS[id].wall(g, W, o); clip(g, () => glass(g, o), () => WALLS[id].view(g, o));
 }
+/** Лише вид надвір, без стіни. */
+export const drawView = (g, id, o) => (id ? WALLS[id].view(g, o) : drawOutside(g, o));
 /** Рухоме за склом (поїзд їде) і перед вікном (пара в лазні). */
 export const drawLive = (g, id, o, sec) => WALLS[id]?.live?.(g, o, sec);
 export const drawFront = (g, id, o, sec, W) => WALLS[id]?.front?.(g, o, sec, W);

@@ -172,6 +172,9 @@ body[data-lit][data-tone=show]{--on:#fff}body[data-lit] #test{background:#0f0e0f
 @media(max-width:380px){.seg button:not(.cube){font-size:13px;padding:0 4px}}
 /* Біля вікна: сцена наближається до вікна, далі вулиця на весь екран */
 #gaze{position:fixed;inset:0;width:100%;height:100%;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}#gaze[hidden]{display:none}
+/* Збивати шахеди біля вікна */
+#zbyty{position:fixed;left:50%;bottom:22px;translate:-50% 0;min-height:56px;padding:6px 26px;border-radius:20px;background:#fff;box-shadow:0 0 0 3px var(--ink);font-size:18px;font-weight:900;white-space:nowrap}
+#zbyto{position:fixed;left:50%;top:calc(200*var(--u));translate:-50% 0;width:min(320px,calc(100vw - 40px));display:grid;gap:12px;padding:24px 22px 20px;border-radius:30px;background:#fff;text-align:center}#zbyto h2{font-size:34px}
 body[data-near] #scene{transform-origin:var(--wx) var(--wy);transform:scale(2.6);transition:transform .75s cubic-bezier(.5,0,.8,.6)}
 /* Світліше й просторіше (29.12): відлік головним числом, листочок без дрібниць, кімнати на світлому тлі */
 [data-tone=table] header h1{font-size:14px;opacity:.85}[data-tone=table] #title{font-weight:700;letter-spacing:0}[data-tone=table] #clock{font-size:27px;line-height:1;font-weight:900;letter-spacing:-.03em}[data-tone=table] #clock.word{font-size:20px;letter-spacing:-.02em}

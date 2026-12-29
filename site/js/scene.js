@@ -384,7 +384,7 @@ export function createScene(canvas) {
     watchers.forEach((w, i) => { const x = pane.x + pane.w / 2 - (pane.wide ? 0 : 10) + (i - (n - 1) / 2) * gap; w.x = w.p < 0.5 ? x : w.x + (x - w.x) * 0.15; w.s = s; w.hop = 0; w.t = pane.bottom - Math.min(94, pane.h * 0.78) + (n > 2 && i % 2 ? 26 : 0) + duckAt(alarm ? (performance.now() - alarm) / 1000 : -1) * (Math.min(94, pane.h * 0.78) + 12) + (1 - ease(Math.max(0, w.p * 2 - 1))) * 330; });
   }
   function drawWatchers(sec) { const low = duckAt(alarm ? (performance.now() - alarm) / 1000 : -1); for (const w of watchers) if (w.p > 0.5) { if (low > 0.05 && w.p > 0.9) for (const d of [-1, 1]) on(view, null, () => drawPaw(w.look, w.x + d * 104 * w.s, pane.bottom - 1 + (1 - low) * 26, w.s)); view.save(); view.translate(w.x, w.t + (calm ? 0 : Math.sin(sec * 1.4 + w.x) * 0.8)); view.scale(w.s, w.s); drawBackCat(view, w.look, calm ? 0 : Math.sin(sec * 2 + w.x)); view.restore(); } }
-  let last = 0, raids = true, clap = 0, heard = 0; // clap: коли почали плескати, heard: яку частину тривоги вже чути
+  let last = 0, raids = true, truce = false, clap = 0, heard = 0; // clap: коли почали плескати, heard: яку частину тривоги вже чути
   function frame(now) {
     requestAnimationFrame(frame);
     if (now - last < 30 || document.hidden) return; // близько 30 кадрів: плавно й не гріє телефон
@@ -402,7 +402,7 @@ export function createScene(canvas) {
     if (!["table", "show", "night"].includes(stage)) return;
     if (stage === "show" && !style[0]) on(view, null, () => drawBursts(W, now / 1000, calm));
     // Час від часу за вікном збивають шахед, і коти обіймаються. Лише поки чекаємо: не в останню хвилину й не під час показу
-    if (stage !== "table" || last60 !== null || calm || !raids) { alarm = 0; nextAlarm = now + 9000; }
+    if (stage !== "table" || last60 !== null || calm || !raids || truce) { alarm = 0; nextAlarm = now + 9000; }
     else if (!alarm && now > nextAlarm && !hand && !hint) { alarm = now; alarmSide = Math.random() < 0.5 ? -1 : 1; }
     let at0 = alarm ? (now - alarm) / 1000 : -1;
     if (at0 > ALARM.end) { alarm = 0; at0 = -1; nextAlarm = now + 32000 + Math.random() * 22000; }
@@ -563,6 +563,8 @@ export function createScene(canvas) {
     sing() { if (star) star.sing = performance.now() + 520; },
     /** Показувати тривогу за вікном чи ні. */
     raids(yes) { raids = yes; if (!yes) alarm = 0; },
+    /** Поки збивають шахедів біля вікна, звичайна тривога чекає. */
+    truce(yes) { truce = yes; if (yes) alarm = 0; },
     /** Коти плескають тому, хто кинув записку. Лише на його екрані. */
     applaud() {
       const here = seats.filter((s) => !s.trip);

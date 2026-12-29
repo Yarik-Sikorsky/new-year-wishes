@@ -43,6 +43,8 @@ export const purrPitch = (v) => [1.05, 0.8, 1.3, 0.88, 1, 1.12, 1.18, 0.95, 0.85
 export function hiss(pitch = 1) { if (!muted) play("hiss", { rate: pitch * near(0.08) }); }
 /** Няв обраним голосом; grumpy: нижче й коротше, ніби свариться. */
 export async function meow(voice = 0, grumpy = false) { if (muted) return; const m = await play("meow" + (voice < VOICES ? voice : 0), { rate: (grumpy ? 0.8 : 1) * near(0.07) }); if (grumpy) setTimeout(() => m?.stop(0.12), 380); }
+/** М'який «пух», коли збили шахеда у грі біля вікна. Музику не стишує. */
+export function puff() { if (!muted) play("puff", { rate: near(0.25), loud: 0.6 }); }
 export function applause() { if (!muted) play("applause", { rate: near(0.1) }); }
 /** Тривога за вікном: далека сирена, а потім глухий «пух». Сам контекст не вмикає: до першого дотику тихо. */
 export function alarmSound(name) {

@@ -284,18 +284,6 @@ export const ARMS = [
   { angle: 120, reach: 64, col: "#28506a", slip: 1 }, { angle: 303, reach: 72, col: "#d8a034", palm: "#f3c6b8", claws: 1 }, { angle: 181, reach: 66, col: "#b99d7f", sock: "#ebe6dd", claws: 1, slip: 1 },
 ];
 
-const BURST = ["#ffffff", "#ffc93c", "#ff6b57", "#7a5cff"];
-/** Пласкі салюти на тлі показу. */
-export function drawBursts(W, sec, calm, big = 1) {
-  for (let i = 0; i < (big > 1 ? 9 : 6); i++) {
-    const len = 2.4 + i * 0.31, n = Math.floor((sec + i * 1.3) / len), t = calm ? 0.45 : ((sec + i * 1.3) % len) / len, q = Math.abs(Math.sin((n + 1) * 91.7 + i * 47.3));
-    const x = W * (0.08 + 0.84 * ((q * 7.13) % 1)), y = (big > 1 ? 110 : 215) + (big > 1 ? 330 : 190) * ((q * 13.7) % 1), r = 46 * big * (1 - (1 - t) ** 3), w = 5 * big * (1 - t);
-    if (w < 0.3) continue;
-    g.strokeStyle = BURST[(n + i) % 4]; g.lineCap = "round"; g.lineWidth = w;
-    for (let j = 0; j < 8; j++) { const a = (j * Math.PI) / 4 + i, c = Math.cos(a), d = Math.sin(a); g.beginPath(); g.moveTo(x + c * r * 0.5, y + d * r * 0.5); g.lineTo(x + c * r, y + d * r); g.stroke(); }
-  }
-}
-
 /* ---------- Ніч в Україні: за вікном збивають шахеди ---------- */
 export const ALARM = { hit: 3.1, calm: 5.2, end: 9 }; // секунди: влучання, видих, кінець
 const DRONE = "M-30,14 L0,-34 L30,14 L10,9 L0,17 L-10,9Z";

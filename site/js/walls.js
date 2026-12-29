@@ -1,7 +1,8 @@
 // Кімнати: вид за вікном (view), стіна (wall), рама й те, що перед нею (frame), світло (mood).
 // pane: де вікно. live: що рухається за склом, front: що рухається перед вікном. high: гірлянда висить вище, щоб не закривати вивіски.
 // Номери лежать у базі: не переставляй, нові додавай у кінець.
-import { O, S, beam, books, box, catface, clip, crescent, drape, fir, glow, hash, lamp, lin, path, put, rod, shade, stars, PAL } from "./brush.js";
+import { O, S, beam, books, box, catface, clip, crescent, drape, fir, glow, hash, lamp, lin, path, put, rod, shade, PAL } from "./brush.js";
+import { drawLand, stars } from "./nebo.js";
 
 const TAU = Math.PI * 2, L = "#140c1c", GOLD = "#ffc93c", PALE = ["#8f2f3a", "#2f5a7a", "#b8772f", "#3f6b4a", "#6a3f7a", "#c9a05a", "#274a5c"];
 const word = (g, t, x, y, size, c, a = 0) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = c; g.font = `900 ${size}px Rubik,Arial`; g.textAlign = "center"; g.fillText(t, 0, 0); g.restore(); };
@@ -27,7 +28,7 @@ const CATLINE = "M-24,22 V-10 L-20,-32 L-7,-19 H7 L20,-32 L24,-10 V22 Q0,34 -24,
 const city = (g, o, back, front, lit, seed = 1) => { for (let r = 0; r < 2; r++) for (let x = -8, i = 0; x < o.w; i++) { const w = 20 + hash(i + r * 9 + seed) * 24, h = o.h * (r ? 0.22 : 0.36) + hash(i * 3 + r + seed) * o.h * 0.4; fill(g, o.x + x, o.bottom - h, w, h, r ? front : back); for (let a = 4; a < w - 5; a += 8) for (let b = 6; b < h - 4; b += 10) if (hash(x * 3 + a + b * 7 + r) > 0.52) fill(g, o.x + x + a, o.bottom - h + b, 4, 5, lit[Math.floor(hash(a + b + i) * lit.length)]); x += w + 1; } };
 
 /** Нічна вулиця: будинки, ліхтар, сніг. */
-const street = (g, o, a, b, c, seed) => { fill(g, o.x, o.y, o.w, o.h, lin(g, 0, o.y, 0, o.bottom, a, b, c)); stars(g, o.x, o.y, o.w, o.h * 0.5, 34, seed); crescent(g, o.x + o.w * 0.8, o.y + 24, 8, a); city(g, o, "#26306a", "#161d48", ["#ffd57a", "#ffeab0", "#ff9f6b"], seed); path(g, `M${o.x},${o.bottom} v-11 q${o.w / 4},-9 ${o.w / 2},-1 t${o.w / 2},-2 v14Z`, "#dbe6ff", 0); };
+const street = (g, o, a, b, c, seed) => drawLand(g, o, seed);
 /** Дитячий малюнок. */
 const drawing = (g, x, y, s, a, t) => put(g, x, y, s, () => { box(g, -23, -17, 46, 34, "#fbf6e6", 2.2); if (t) { for (const [c, q, h] of [["#3f7fe0", -13, 13], [GOLD, 0, 13]]) clip(g, () => { g.beginPath(); g.rect(-20, q, 40, h); }, () => S(g, "M0,11 C-20,-3 -11,-17 0,-7 C11,-17 20,-3 0,11Z", c)); } else { fill(g, -21, -15, 42, 19, "#a9dcff"); fill(g, -21, 3, 42, 12, "#8fd07a"); O(g, -12, -7, 5, 5, GOLD); path(g, "M2,8 V-3 L9,-10 L16,-3 V8Z", "#ff8a5f", 1.6); } O(g, 0, -15, 2.4, 2.4, "#d8432f", 1.3, L); }, a);
 const inPane = (g, o) => { if (o.path) o.path(g, o); else { g.beginPath(); g.rect(o.x, o.y, o.w, o.h); } };

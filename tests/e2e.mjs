@@ -42,7 +42,7 @@ try {
     await page.waitForFunction(() => window.hinted, { timeout: 12000 }); await look("0b-hint");
     await page.waitForFunction(() => getComputedStyle(document.getElementById("guest")).visibility === "visible", { timeout: 26000 }); await new Promise((r) => setTimeout(r, 2300)); await look("0c-visit");
     await page.waitForFunction(() => getComputedStyle(document.getElementById("guest")).visibility === "hidden", { timeout: 8000 });
-    // Біля вікна: котик іде до вікна, відкривається вулиця, салют від дотику, назад кнопкою й стрілкою телефона
+    // Біля вікна: котик іде до вікна, відкривається вулиця, зірка від дотику, назад кнопкою й стрілкою телефона
     const window1 = [width < 600 ? 110 : 540, 130], street = (yes) => page.waitForFunction((yes) => document.getElementById("gaze").hidden !== yes, { timeout: 8000 }, yes);
     for (const back of [() => click("До столу"), () => page.evaluate(() => history.back())]) {
       await page.mouse.click(...window1); await has("Біля вікна"); await street(true); await new Promise((r) => setTimeout(r, 1500)); await page.mouse.click(width / 2, 220); await new Promise((r) => setTimeout(r, 900)); await look("0e-window");

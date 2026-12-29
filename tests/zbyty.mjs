@@ -14,8 +14,7 @@ const run = async (width, height, way, no) => {
     window.seen = []; let at = null; const move = CanvasRenderingContext2D.prototype.translate, P = window.Path2D;
     CanvasRenderingContext2D.prototype.translate = function (x, y) { at = [x, y]; return move.call(this, x, y); };
     window.Path2D = class extends P { constructor(d) { super(d); if (typeof d === "string" && d.startsWith("M-30,14 L0,-34")) window.real = performance.now(); } };
-    const save = CanvasRenderingContext2D.prototype.rotate; CanvasRenderingContext2D.prototype.rotate = function (a) { turn = at; return save.call(this, a); }; let turn = null;
-    const line = CanvasRenderingContext2D.prototype.lineTo; CanvasRenderingContext2D.prototype.lineTo = function (x, y) { if (x === -35 && turn) seen.push([...turn, performance.now()]); return line.call(this, x, y); };
+    const draw = CanvasRenderingContext2D.prototype.drawImage; CanvasRenderingContext2D.prototype.drawImage = function (c, x, y, w, ...a) { if (x === -90 && w === 180 && at) seen.push([...at, performance.now()]); return draw.call(this, c, x, y, w, ...a); };
   });
   await page.goto("http://localhost:8123/?demo"); await page.waitForFunction(() => document.body.innerText.includes("Друзі: 6")); await sleep(1500);
   await page.evaluate((w) => { document.body.dataset.variant = w; }, way);

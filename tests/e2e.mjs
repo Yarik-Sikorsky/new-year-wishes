@@ -115,10 +115,24 @@ try {
     assert.equal(await page.$eval("#big", (e) => getComputedStyle(e).opacity), "0", "00:00 лишилося поверх показу");
     await new Promise((r) => setTimeout(r, 700)); await look("4-reveal");
     await click("Пауза"); await has("Продовжити"); await click("Далі"); await slide(2);
-    await click("Усі результати"); await has("Кому що дісталося"); await look("5-board");
+    // Спільне фото: селфі саме, три кадри знімає гравець, далі вибір; хрестик веде до результатів
+    // Пропустили показ: фото однаково пропонують. Закрили, не знявши: на картці можна зняти
+    await click("Усі результати"); await page.waitForSelector("#foto:not([hidden])"); await new Promise((r) => setTimeout(r, 600)); await page.click("#foto .shut"); await page.waitForSelector("#foto[hidden]");
+    await has("Кому що дісталося"); await panelHas("Ще не зроблено"); await look("5g-no-photo"); await page.click(".fotocard"); await page.waitForSelector("#foto:not([hidden])"); await new Promise((r) => setTimeout(r, 1900)); await look("5c-selfie");
+    await page.waitForSelector("#foto .camera:not([hidden])", { timeout: 20000 }); await new Promise((r) => setTimeout(r, 400)); await look("5d-camera");
+    const inside = (sel) => page.$$eval(sel, (all) => all.every((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; }));
+    assert.ok(await inside("#foto .shutter, #foto .roll i, #foto .shut"), "кнопка чи комірки фото за краєм екрана");
+    for (let i = 0; i < 3; i++) { await page.click("#foto .shutter"); await new Promise((r) => setTimeout(r, 250)); }
+    assert.equal(new Set(await page.$$eval("#foto .roll i", (all) => all.map((e) => e.style.backgroundImage))).size, 3, "кадри фотосету однакові");
+    const album = (kind) => page.waitForFunction((kind) => { const f = document.getElementById("foto"); return f.dataset.step === "done" && f.querySelector("h2").textContent === kind && f.querySelectorAll(".looks img[src]").length === 2; }, { timeout: 30000 }, kind);
+    await album("Селфі"); await new Promise((r) => setTimeout(r, 700)); await look("5e-album"); const retake = () => page.$$eval("#foto .duo button", (all) => all.some((b) => b.textContent === "Ще дубль" && b.offsetParent)); assert.ok(await retake(), "немає «Ще дубль»"); assert.ok(await inside("#foto .duo button, #foto canvas, #foto .looks button"), "альбом не вміщується");
+    await page.evaluate(() => document.querySelectorAll("#foto .looks button")[1].click()); await album("Фотосет"); await look("5f-set");
+    await page.click("#foto .who-in"); assert.equal(await page.$eval("#foto input", (e) => e.checked), false); await page.click("#foto .shut");
+    await page.waitForSelector("#foto[hidden]"); await has("Кому що дісталося"); await page.waitForFunction(() => document.querySelectorAll(".fotocard img[src]").length === 2); await look("5-board");
+    await page.click(".fotocard"); await album("Фотосет"); assert.ok(!(await retake()), "зафіксоване фото можна перезняти"); assert.ok(await page.$eval("#foto .duo", (e) => e.lastChild.clientWidth > e.clientWidth - 4), "«Надіслати» не на всю ширину"); await look("5h-kept"); assert.equal(await page.$eval("#foto input", (e) => e.checked), false, "вимкнені імена не запам'яталися"); await page.keyboard.press("Escape"); await page.waitForSelector("#foto[hidden]");
     assert.equal(await page.$$eval(".slip:not(.gift)", (e) => e.length), 13);
     assert.equal(await page.$$eval("#of-taras1 .gift", (e) => e.length), 1, "побажання котика в друга не видно");
-    assert.equal(await page.$$eval("img", (e) => e.length), 0, "HTML у картці виконався");
+    assert.equal(await page.$$eval("img:not(.fotocard img)", (e) => e.length), 0, "HTML у картці виконався");
     // Котик-розробник: підказка, спуск до банки, відмова з перепитуванням, донат і побажання. Саму банку тест не відкриває
     const until = (f, ms = 12000, ...a) => page.waitForFunction(f, { timeout: ms }, ...a), inTreat = (q) => page.waitForSelector(`#treat ${q}`, { visible: true, timeout: 12000 }), tap = async (q) => { await inTreat(q); await page.$eval(`#treat ${q}`, (e) => e.click()); };
     await page.evaluate(() => document.addEventListener("click", (e) => { if (e.target.closest?.("a")) e.preventDefault(); }));
@@ -146,7 +160,7 @@ try {
     await page.locator(".me .shr").click(); await ready(1); await look("5b-share"); await page.locator('button[aria-label="Картинка 3"]').click(); await ready(3); await new Promise((r) => setTimeout(r, 700)); await look("5c-share3"); await click("Надіслати"); await page.waitForFunction(() => window.sent);
     const sent = await page.evaluate(() => window.sent); assert.equal(sent.name, "kotoshapka.png"); assert.ok(sent.size > 20000); assert.match(sent.text, /instagram\.com\/kotoshapka\.ua/); assert.ok(!sent.text.includes("#"), "посилання на стіл потрапило в текст"); assert.ok(!["Оля", "Тарас", "Іра", "Макс", "Софія", "Денис"].some((n) => sent.text.includes(n)));
     assert.ok(await page.$eval(".sheet > img", (e) => Math.abs(e.clientWidth / e.clientHeight - 0.8) < 0.02), "картинка сплющена"); await page.locator("#share .shut").click(); assert.equal(await page.$eval("#share", (e) => e.hidden), true); await page.locator(".me .shr").click(); await ready(3); await page.keyboard.press("Escape"); assert.equal(await page.$eval("#share", (e) => e.hidden), true); assert.equal(await page.$eval("#panel", (e) => e.hidden), false, "Escape сховав і результати");
-    await click("Подивитися ще раз"); await slide(1); assert.equal(await page.$("#treat"), null, "котик лишився поверх показу"); await click("Усі результати"); await has("Кому що дісталося"); assert.equal((await gifts()).length, 1); assert.equal(await page.$$eval(".gift", (e) => e.length), 2); await click("Подивитися ще раз"); await slide(1);
+    await click("Подивитися ще раз"); await slide(1); assert.equal(await page.$("#treat"), null, "котик лишився поверх показу"); await click("Усі результати"); assert.ok(await page.$eval("#foto", (e) => e.hidden), "фото пропонують удруге"); await has("Кому що дісталося"); assert.equal((await gifts()).length, 1); assert.equal(await page.$$eval(".gift", (e) => e.length), 2); await click("Подивитися ще раз"); await slide(1);
     // Мої столи: назва вгорі повертає до списку, новий стіл питає назву, з нового стола можна повернутися
     await page.locator("#title").click(); await has("Мої столи"); await has("Шапку відкрито, є результати");
     await click("Новий стіл"); await has("Як назвемо?"); await look("7b-new"); await page.locator("#back").click(); await has("Мої столи"); await click("Новий стіл");

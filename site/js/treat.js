@@ -298,6 +298,6 @@ export function mountTreat(host, onWish, mine, owe) {
   addEventListener("keydown", onKey, true); addEventListener("resize", layout); layout(); at.y = -270; place(); if (calm) draw(); else loop(performance.now());
   later(() => move(HANG(), 700, soft), 2500); // спершу людина читає свої побажання
   if (owe.get() || mine().length) later(invite, 3200);
-  else if (!hinted && !answered) { later(() => { hinted = calling = true; hint(true); }, 4600); later(() => { calling = false; hint(false); }, 13500); }
+  else if (!hinted && !answered) { later(function tell() { if (document.querySelector("#foto:not([hidden])")) return later(tell, 1500); hinted = calling = true; hint(true); later(() => { calling = false; hint(false); }, 8900); }, 4600); } // поки роблять спільне фото, підказка чекає
   return () => { alive = false; stop(); cancelAnimationFrame(frame); removeEventListener("keydown", onKey, true); removeEventListener("resize", layout); root.remove(); };
 }

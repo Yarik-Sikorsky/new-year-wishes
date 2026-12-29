@@ -44,7 +44,7 @@ export function hiss(pitch = 1) { if (!muted) play("hiss", { rate: pitch * near(
 /** Няв обраним голосом; grumpy: нижче й коротше, ніби свариться. */
 export async function meow(voice = 0, grumpy = false) { if (muted) return; const m = await play("meow" + (voice < VOICES ? voice : 0), { rate: (grumpy ? 0.8 : 1) * near(0.07) }); if (grumpy) setTimeout(() => m?.stop(0.12), 380); }
 /** М'який «пух», коли збили шахеда у грі біля вікна. Музику не стишує. */
-export function puff() { if (!muted) play("puff", { rate: near(0.25), loud: 0.6 }); }
+export function puff() { if (!muted) play("puff", { rate: 0.85 * near(0.2), loud: 0.9 }); }
 /** Тихий «пах» автомата в тій самій грі. */
 export function shot() { if (!muted) play("puff", { rate: 3 * near(0.2), loud: 0.16 }); }
 export function applause() { if (!muted) play("applause", { rate: near(0.1) }); }

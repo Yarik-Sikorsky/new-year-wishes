@@ -13,6 +13,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;border
 #go>:first-child,#bt>:first-child{margin-left:auto}#go>:last-child,#bt>:last-child{margin-right:auto}#go button,#bt button{flex:none;padding:0 14px}
 #go [aria-pressed=true]{background:#fff;color:#0f0e0f}#sw [aria-pressed=true],#bt [aria-pressed=true]{background:#ffc93c;color:#0f0e0f}
 main{flex:1;min-height:0;position:relative}iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}iframe.off{visibility:hidden;pointer-events:none}
+@media(max-width:480px){#bt{gap:4px;padding-inline:6px}#bt button{padding:0 8px;font-size:13px}#go{gap:4px;padding-inline:6px}#go button{padding:0 9px;font-size:13px}}
 </style></head><body>
 <div id="sw" role="group" aria-label="Було чи стане"><button data-v="old" aria-pressed="false">Було</button><button data-v="new" aria-pressed="true">Стане</button></div>
 <div id="go" role="group" aria-label="Екран">{{screens}}</div>

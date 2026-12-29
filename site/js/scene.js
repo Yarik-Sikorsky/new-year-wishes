@@ -384,7 +384,8 @@ export function createScene(canvas) {
     watchers.forEach((w, i) => { const x = pane.x + pane.w / 2 - (pane.wide ? 0 : 10) + (i - (n - 1) / 2) * gap; w.x = w.p < 0.5 ? x : w.x + (x - w.x) * 0.15; w.s = s; w.hop = 0; w.t = pane.bottom - Math.min(94, pane.h * 0.78) + (n > 2 && i % 2 ? 26 : 0) + duckAt(alarm ? (performance.now() - alarm) / 1000 : -1) * (Math.min(94, pane.h * 0.78) + 12) + (1 - ease(Math.max(0, w.p * 2 - 1))) * 330; });
   }
   function drawWatchers(sec) { const low = duckAt(alarm ? (performance.now() - alarm) / 1000 : -1); for (const w of watchers) if (w.p > 0.5) { if (low > 0.05 && w.p > 0.9) for (const d of [-1, 1]) on(view, null, () => drawPaw(w.look, w.x + d * 104 * w.s, pane.bottom - 1 + (1 - low) * 26, w.s)); view.save(); view.translate(w.x, w.t + (calm ? 0 : Math.sin(sec * 1.4 + w.x) * 0.8)); view.scale(w.s, w.s); drawBackCat(view, w.look, calm ? 0 : Math.sin(sec * 2 + w.x)); view.restore(); } }
-  let last = 0, raids = true, truce = false, clap = 0, heard = 0; // clap: коли почали плескати, heard: яку частину тривоги вже чути
+  const ASK = 5000, SOON = 6000; // біля вікна: сирена за стільки до шахеда, щоб устигнути спитати; коли тривога після приходу
+  let last = 0, quiet = -1e9, raids = true, truce = false, clap = 0, heard = 0; // clap: коли почали плескати, heard: яку частину тривоги вже чути
   function frame(now) {
     requestAnimationFrame(frame);
     if (now - last < 30 || document.hidden) return; // близько 30 кадрів: плавно й не гріє телефон
@@ -403,10 +404,10 @@ export function createScene(canvas) {
     if (stage === "show" && !style[0]) on(view, null, () => drawBursts(W, now / 1000, calm));
     // Час від часу за вікном збивають шахед, і коти обіймаються. Лише поки чекаємо: не в останню хвилину й не під час показу
     if (stage !== "table" || last60 !== null || calm || !raids || truce) { alarm = 0; nextAlarm = now + 9000; }
-    else if (!alarm && now > nextAlarm && !hand && !hint) { alarm = now; alarmSide = Math.random() < 0.5 ? -1 : 1; }
+    else if (!alarm && now > nextAlarm && !hand && !hint) { alarm = now + (gazing === "far" ? ASK : 0); alarmSide = Math.random() < 0.5 ? -1 : 1; }
     let at0 = alarm ? (now - alarm) / 1000 : -1;
-    if (at0 > ALARM.end) { alarm = 0; at0 = -1; nextAlarm = now + 32000 + Math.random() * 22000; }
-    const part = at0 < 0 ? 0 : at0 < ALARM.hit ? 1 : 2; // 1: тривога, 2: збили
+    if (at0 > ALARM.end) { alarm = 0; at0 = -1; quiet = now; nextAlarm = now + 32000 + Math.random() * 22000; }
+    const part = !alarm ? 0 : at0 < ALARM.hit ? 1 : 2; // 1: тривога, 2: збили
     if (part !== heard) { heard = part; part ? alarmSound(part === 1 ? "alarm" : "puff") : quietScene(); }
     if (gazing === "far") { walkers(); return; } // стіл не видно, але тривога йде своїм часом
     const smooth = (a, b) => { const t = Math.min(1, Math.max(0, (at0 - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -547,8 +548,8 @@ export function createScene(canvas) {
     /** Хто біля вікна: [{ id, name, look, mine }]. */
     watchers(all) { const list = [...all].sort((a, b) => (b.mine ? 1 : 0) - (a.mine ? 1 : 0)).slice(0, pane.wide ? 7 : 4); for (const w of watchers) w.stay = list.some((x) => x.id === w.id); for (const x of list) { const w = watchers.find((y) => y.id === x.id); if (w) Object.assign(w, x); else watchers.push({ ...x, stay: true, p: 0, x: 0, t: 999, s: 0.34, hop: 0 }); } },
     /** Ви самі біля вікна: true підходите, "far" стіл не видно, false за столом. Повертає середину вікна у частках екрана. */
-    gaze(v) { gazing = v; if (v) { hint = null; hand = null; hush(); } return [(pane.x + pane.w / 2) / W, (pane.y + pane.h / 2) / H]; },
-    alarmAt: () => [alarm ? (performance.now() - alarm) / 1000 : -1, alarmSide],
+    gaze(v) { if (v === "far") nextAlarm = Math.min(nextAlarm, Math.max(quiet + 25000, performance.now() + SOON)); gazing = v; if (v) { hint = null; hand = null; hush(); } return [(pane.x + pane.w / 2) / W, (pane.y + pane.h / 2) / H]; },
+    alarmAt: () => { const t = alarm ? (performance.now() - alarm) / 1000 : -1; return [t, alarmSide, Boolean(alarm) && t < 0]; }, // третє: сирена вже є, шахеда ще немає
     /** Ви перемкнули приймач: номер мелодії або null, коли вимкнули. */
     onSong(f) { onSong = f; },
     /** Кіт друга йде до вашого: пірнає під стіл. radio: { text, turn } якщо він іде до приймача; turn спрацює, коли натисне. Повертає час початку або null, якщо зараз не може: ви саме гладите його або всі обіймаються. */
@@ -564,7 +565,7 @@ export function createScene(canvas) {
     /** Показувати тривогу за вікном чи ні. */
     raids(yes) { raids = yes; if (!yes) alarm = 0; },
     /** Поки збивають шахедів біля вікна, звичайна тривога чекає. */
-    truce(yes) { truce = yes; if (yes) alarm = 0; },
+    truce(yes) { if (truce && !yes) { quiet = performance.now(); nextAlarm = quiet + 32000; } truce = yes; if (yes) alarm = 0; },
     /** Коти плескають тому, хто кинув записку. Лише на його екрані. */
     applaud() {
       const here = seats.filter((s) => !s.trip);

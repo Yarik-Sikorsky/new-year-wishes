@@ -18,9 +18,9 @@ export function drawBackCat(g, c, wag = 0) {
   });
 }
 
-/** alarmAt: () => [секунди тривоги або -1, з якого боку летить]. onPlay: чи збивають зараз шахедів. */
+/** alarmAt: () => [секунди тривоги або менше нуля, з якого боку летить, чи вже сирена, а шахеда ще немає]. onPlay: чи збивають зараз шахедів. */
 export function createGaze(canvas, alarmAt, onPlay = () => {}) {
-  let part0 = 0; // яку частину тривоги вже бачили
+  let soon0 = false, part0 = 0; // яку частину тривоги вже бачили
   const g = canvas.getContext("2d"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let W = 400, k = 1, q = 2.4, o = null, back = null, room = 0, me = null, friends = [], on0 = false, lids = 1, lidTo = 0, still = false, last = 0, shots = [], bubbles = [];
   function resize() {
@@ -63,12 +63,14 @@ export function createGaze(canvas, alarmAt, onPlay = () => {}) {
     if (now - last < (zbyty.on ? 12 : 30) || document.hidden) return; // у грі плавніше
     last = now; lids += Math.sign(lidTo - lids) * Math.min(Math.abs(lidTo - lids), 0.12);
     const sec = now / 1000; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H);
-    const [at0, side] = alarmAt(), low = duckAt(at0);
+    const [at0, side, soon] = alarmAt(), low = duckAt(at0);
+    if (!still && !calm) zbyty.ask(soon);
+    if (soon && !soon0) { shots = []; bubbles = []; if (friends[0]) say(friends[0].id, "Ой, тривога!", 2200); } soon0 = soon;
     const part = at0 < 0 ? 0 : at0 < ALARM.hit ? 1 : at0 < ALARM.calm + 0.6 ? 2 : 3;
     if (part !== part0) { part0 = part; if (part === 1) { shots = []; bubbles = bubbles.filter((b) => b.id !== "me"); } if (part === 2) friends.slice(0, 2).forEach((f, i) => say(f.id, i ? "Ой!" : "Ховайся!", 1500)); if (part === 3) { const f = friends[0]; f ? say(f.id, "Фух… збили!", 2200) : say("me", "Фух… збили!", 2200); } }
     if (!still) {
       g.drawImage(back, 0, 0, W, H);
-      g.save(); g.scale(q, q); drawLive(g, room, o, calm ? 1.9 : sec); if (at0 < 0 && !zbyty.busy) on(g, null, () => drawSky(g, o, calm ? 1.9 : sec, calm, -1, 1)); g.restore();
+      g.save(); g.scale(q, q); drawLive(g, room, o, calm ? 1.9 : sec); if (at0 < 0 && !soon && !zbyty.busy) on(g, null, () => drawSky(g, o, calm ? 1.9 : sec, calm, -1, 1)); g.restore();
       if (at0 >= 0) on(g, null, () => drawAlarm(W / 2, 30, at0, side, 2.04, true));
       drawShots(now);
       zbyty.frame(g, now, me);
@@ -116,7 +118,7 @@ export function createGaze(canvas, alarmAt, onPlay = () => {}) {
     /** Котик кліпнув, і ви бачите вулицю. style: вигляд кімнати, look: ваш котик. */
     async open(style, look) {
       const now = ++run; room = style[0]; me = look; shots = []; bubbles = []; friends.forEach((f) => { f.p = 1; }); resize(); canvas.hidden = false; still = true; lids = calm ? 1 : 0; lidTo = 1; if (!on0) { on0 = true; requestAnimationFrame(frame); }
-      await wait(330); if (now !== run) return; still = false; lids = 1; await wait(120); if (now !== run) return; lidTo = 0; if (calm) lids = 0; zbyty.show(true);
+      await wait(330); if (now !== run) return; still = false; lids = 1; await wait(120); if (now !== run) return; lidTo = 0; if (calm) lids = 0; zbyty.show(true); if (calm) zbyty.ask(true); // без анімацій тривоги немає, тож питаємо одразу
       if (alarmAt()[0] < 0) say("me", "Торкніться неба", 5200); friends.slice(0, 2).forEach((f, i) => setTimeout(() => say(f.id, i ? "Привіт!" : "О, і ти тут!"), 900 + i * 700));
     },
     async close(between) { const now = ++run; zbyty.show(false); lidTo = 1; await wait(330); if (now !== run) return; still = true; between(); await wait(120); if (now !== run) return; lidTo = 0; await wait(330); if (now !== run) return; on0 = false; canvas.hidden = true; },

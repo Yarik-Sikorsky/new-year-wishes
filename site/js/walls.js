@@ -67,7 +67,7 @@ export const WALLS = {
     mood: mood("#7a78a0", "#846c70", [60, 140, 300, "#fff0d0", -420, 180, 540], [250, 200, 200, "#ffeccc", 330, 230, 440]) },
   /* 4. Бліндаж: земля, коріння, накат, нари, буржуйка, автомат */
   4: { pane: P(136, 300, 122, 196, 210, { cols: 3, kind: "slit", R: 24 }),
-    view(g, o) { fill(g, o.x, o.y, o.w, o.h, lin(g, 0, o.y, 0, o.bottom, "#0a1236", "#22336b", "#5a6ab0")); stars(g, o.x, o.y, o.w, o.h * 0.7, 40); for (let i = 0; i < o.w / 14; i++) fir(g, o.x + i * 14, o.bottom - 3, 0.28 + hash(i) * 0.18, "#0c1a36", "#1a3158", "#9fb8f088"); },
+    view(g, o) { drawLand(g, o, 3, true); },
     wall(g, W, o) { const m = W / 2, big = o.wide, vy = 190, bw = big ? 260 : 116, top = 104, k0 = m / bw, far = [m - bw, m + bw], up = (x) => vy + (top - vy) * (Math.abs(x - m) / bw); // задня стіна, а бічні сходяться до неї
       const soil = (x0, x1, c, seed) => { for (let i = 0; i < (x1 - x0) * 0.9; i++) { const x = x0 + hash(i + seed) * (x1 - x0), y = 70 + hash(i * 3 + seed) * 500, r = 1 + hash(i * 5) * 2.6; O(g, x, y, r * 1.5, r, hash(i * 7) > 0.55 ? c : "#0d0603aa"); } for (let i = 0; i < (x1 - x0) / 22; i++) { const x = x0 + hash(i * 9 + seed) * (x1 - x0), y = 110 + hash(i * 11 + seed) * 420; O(g, x, y, 6 + hash(i) * 6, 4 + hash(i * 2) * 4, ["#6f665c", "#564e46", "#7d7266"][i % 3], 2, L); } };
       const root = (x, y, s, a, kind = 0) => put(g, x, y, s, () => { for (const [w, c] of [[1, L], [0, null]]) for (const [d, t] of [["M0,-4 Q7,16 -2,32 Q-10,48 3,70", 6], ["M1,12 Q16,22 20,42 Q21,50 28,56", 3.6], ["M-4,34 Q-18,38 -21,58", 3.4], ["M-3,46 Q8,54 14,66", 2.6], ["M18,36 Q27,34 32,40", 2.2], ["M-17,46 Q-26,46 -30,54", 2]]) path(g, d, null, t + w * 2.6, c ?? (kind ? "#b98a5a" : "#d6ab78")); }, a);

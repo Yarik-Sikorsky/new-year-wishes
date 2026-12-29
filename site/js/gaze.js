@@ -32,7 +32,7 @@ export function createGaze(canvas, alarmAt) {
   function build() {
     q = W > 760 ? 2.7 : 2.4; o = { x: 0, y: 0, w: W / q, h: SILL / q, bottom: SILL / q, cols: 1, wide: false, R: 40 };
     back = document.createElement("canvas"); back.width = canvas.width; back.height = canvas.height;
-    const b = back.getContext("2d"); b.scale(k * q, k * q); b.save(); b.beginPath(); b.rect(0, 0, o.w, o.h); b.clip(); const low = { ...o, y: TOP, h: o.h - TOP, lift: W > 760 ? 26 : 38, house: W > 760 ? 0.2 : 0.3 }; on(b, 29, () => drawView(b, room, low)); b.restore(); b.setTransform(1, 0, 0, 1, 0, 0); const cut = Math.ceil((TOP + 1) * k * q); const dot = document.createElement("canvas"); dot.width = dot.height = 1; dot.getContext("2d").drawImage(back, 0, cut, back.width, 1, 0, 0, 1, 1); // верх під назвою: віддзеркалене небо, що переходить у рівний колір, без видимої межі
+    const b = back.getContext("2d"); b.scale(k * q, k * q); b.save(); b.beginPath(); b.rect(0, 0, o.w, o.h); b.clip(); const low = { ...o, y: TOP, h: o.h - TOP, lift: W > 760 ? 32 : 52, house: W > 760 ? 0.2 : 0.3 }; on(b, 29, () => drawView(b, room, low)); b.restore(); b.setTransform(1, 0, 0, 1, 0, 0); const cut = Math.ceil((TOP + 1) * k * q); const dot = document.createElement("canvas"); dot.width = dot.height = 1; dot.getContext("2d").drawImage(back, 0, cut, back.width, 1, 0, 0, 1, 1); // верх під назвою: віддзеркалене небо, що переходить у рівний колір, без видимої межі
     b.save(); b.scale(1, -1); b.drawImage(back, 0, cut, back.width, cut, 0, -cut, back.width, cut); b.restore();
     const [cr, cg, cb] = dot.getContext("2d").getImageData(0, 0, 1, 1).data, fade = b.createLinearGradient(0, 0, 0, cut); fade.addColorStop(0, `rgb(${cr},${cg},${cb})`); fade.addColorStop(0.55, `rgb(${cr},${cg},${cb})`); fade.addColorStop(1, `rgba(${cr},${cg},${cb},0)`); b.fillStyle = fade; b.fillRect(0, 0, back.width, cut);
   }
@@ -114,7 +114,7 @@ export function createGaze(canvas, alarmAt) {
     g.save(); g.translate(W / 2 + shiver, 716 + 116 * low + breath); g.scale(1.22, 1.22); g.rotate(calm ? 0 : Math.sin(sec * 0.7) * 0.02); drawBackCat(g, me); g.restore();
   }
   const wait = (ms) => new Promise((r) => setTimeout(r, calm ? 0 : ms));
-  addEventListener("resize", resize);
+  addEventListener("resize", resize); addEventListener("nebo", () => { if (on0) resize(); });
   canvas.addEventListener("pointerdown", (e) => {
     const x = (e.clientX * W) / innerWidth, y = (e.clientY * H) / innerHeight, f = friends.slice(0, MAX()).find((f) => f.y !== undefined && Math.abs(x - f.x) < 110 * f.s && y > f.y - 50 * f.s);
     if (f) { f.hop = performance.now(); meow(f.look.voice); return say(f.id, ["Мур!", "Гарно ж як", "Дивись, зірка падає!", "Няв"][Math.floor(Math.random() * 4)], 1500); }

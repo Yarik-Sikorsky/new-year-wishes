@@ -1,5 +1,6 @@
 // Небо й краєвид за вікном: Чумацький Шлях, зорі, сніг, зимова ніч. Салютів у грі немає (рішення власника 29.12: війна).
-import { fir, glow, hash, lin } from "./brush.js";
+import { hash, lin } from "./brush.js";
+import { drawPlace } from "./misto.js";
 
 const TAU = Math.PI * 2, clamp = (t) => Math.min(1, Math.max(0, t)), TINT = ["#ffffff", "#ffffff", "#ffeccb", "#cfe0ff"];
 const dot = (g, x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
@@ -27,32 +28,12 @@ export function nightSky(g, x, y, w, h, seed = 1) {
 export const stars = (g, x, y, w, h, n, seed = 1) => nightSky(g, x, y, w, Math.max(h, w * 0.4), seed);
 
 /* ---------- Краєвиди ---------- */
-function hill(g, o, up, amp, f, seed, fill) { const G = o.bottom; g.fillStyle = fill; g.beginPath(); g.moveTo(o.x - 2, G + 300); for (let a = -2; a <= o.w + 6; a += 5) g.lineTo(o.x + a, G - up - Math.sin(a / f + seed) * amp - Math.sin(a / f / 0.43 + seed * 2) * amp * 0.35); g.lineTo(o.x + o.w + 6, G + 300); g.fill(); }
-const hillY = (o, a, up, amp, f, seed) => o.bottom - up - Math.sin(a / f + seed) * amp - Math.sin(a / f / 0.43 + seed * 2) * amp * 0.35;
-function firs(g, o, up, amp, f, seed, step, size, c) { for (let a = -6, i = 0; a < o.w + 10; i++) { fir(g, o.x + a, hillY(o, a, up, amp, f, seed) + 3, size * (0.75 + hash(i * 3 + seed) * 0.5), ...c); a += step * (0.6 + hash(i + seed) * 0.9); } }
-/** Хатка: засніжений дах, тепле вікно, дим. */
-function home(g, x, y, s) {
-  g.save(); g.translate(x, y); g.scale(s, s);
-  for (let i = 0; i < 6; i++) soft(g, 11 + Math.sin(i * 0.9) * 3 + i * 1.6, -33 - i * 7, 4 + i * 1.7, "#dfe6ff", 0.3 - i * 0.04); g.globalAlpha = 1;
-  g.fillStyle = "#5b3a4a"; g.fillRect(-15, -15, 30, 17); g.fillStyle = "#432a3c"; g.fillRect(-15, -15, 8, 17);
-  g.fillStyle = "#4a3550"; g.fillRect(8, -34, 5, 12); g.fillStyle = "#f4f7ff"; g.fillRect(7, -36, 7, 4);
-  g.beginPath(); g.moveTo(-21, -12); g.quadraticCurveTo(-12, -22, -9, -30); g.lineTo(9, -30); g.quadraticCurveTo(12, -22, 21, -12); g.quadraticCurveTo(0, -16, -21, -12); g.fill(); g.fillStyle = "#c3cdf5"; g.beginPath(); g.moveTo(-21, -12); g.quadraticCurveTo(0, -17, 21, -12); g.quadraticCurveTo(0, -13.5, -21, -12); g.fill();
-  g.fillStyle = "#ffd873"; g.fillRect(-4, -11, 7, 7); g.fillRect(6, -11, 6, 7); g.fillStyle = "#432a3c"; g.fillRect(-1, -11, 1, 7); g.fillRect(8.6, -11, 1, 7); g.restore();
-  glow(g, x, y - 7 * s, 30 * s, "#ffb545", 0.5);
-}
-const FAR = ["#1d2468", "#29327f", "#93a6ff66"], NEAR = ["#101a4c", "#1c2a6a", "#dfe8ff"];
 /** Небо й земля. seed: щоб у різних кімнатах краєвид трохи відрізнявся. */
-export function drawLand(g, pane, seed = 1) {
-  const o = { ...pane, bottom: pane.bottom - (pane.lift ?? 0) }, G = o.bottom, s = Math.min(1.7, Math.max(1, o.h / 165)), sky = o.h * 0.8; // lift: підняти землю, щоб її не закривали котики
-  g.fillStyle = lin(g, 0, o.y, 0, G, [0, "#070a30"], [0.42, "#171d68"], [0.72, "#3f3aa0"], [1, "#8f74d6"]); g.fillRect(o.x, o.y, o.w, o.h + 2);
-  nightSky(g, o.x, o.y, o.w, sky, seed);
-  // озеро, у якому відбиваються зорі (вибір власника 29.12)
-  hill(g, o, 50 * s, 9 * s, 62 * s, seed, "#3a3d9c"); hill(g, o, 42 * s, 6 * s, 38 * s, seed + 3, "#262c7c"); firs(g, o, 41 * s, 4 * s, 38 * s, seed + 3, 9 * s, 0.24 * s, FAR);
-  const y = G - 37 * s; g.fillStyle = lin(g, 0, y, 0, G, "#8f7ee0", "#3b3fa8", "#141a5c"); g.fillRect(o.x, y, o.w, 40 * s); g.fillStyle = "#e9efff"; g.fillRect(o.x, y - 1.5 * s, o.w, 2.4 * s);
-  for (let i = 0; i < o.w / 5; i++) { g.globalAlpha = 0.25 + hash(i * 3) * 0.6; g.fillStyle = TINT[i % 4]; const w = 1.4 + hash(i * 5) * 4; g.fillRect(o.x + hash(i * 7 + seed) * o.w, y + 4 * s + hash(i * 11) * 30 * s, w, 0.7); } g.globalAlpha = 1;
-  const X = o.x + o.w * (o.house ?? (o.wide ? 0.68 : 0.3)); home(g, X, y, 0.72 * s); g.save(); g.globalCompositeOperation = "lighter"; for (let i = 0; i < 7; i++) { g.globalAlpha = 0.5 - i * 0.06; g.fillStyle = "#ffb545"; const w = (13 - i) * s * (0.6 + hash(i) * 0.5); g.fillRect(X - w / 2 + 2, y + (3 + i * 3.6) * s, w, 1.5 * s); } g.restore();
-  const bank = (d) => { g.fillStyle = "#eef3ff"; g.beginPath(); const e = d < 0 ? o.x : o.x + o.w; g.moveTo(e, G - 20 * s); g.quadraticCurveTo(e - d * o.w * 0.2, G - 14 * s, e - d * o.w * 0.42, G + 2); g.lineTo(e, G + 9); g.fill(); }; bank(-1); bank(1); g.fillStyle = "#eef3ff"; g.fillRect(o.x, G - 3 * s, o.w, 300);
-  for (const [q, z] of [[0.03, 0.62], [0.13, 0.42], [0.97, 0.7], [0.87, 0.46], [0.8, 0.3]]) fir(g, o.x + o.w * q, G - (q < 0.1 || q > 0.9 ? 12 : 6) * s, z * s, ...NEAR);
+let city = 1, wood = 5; // поки власник обирає в ескізі
+globalThis.addEventListener?.("variant", (e) => { const n = +e.detail || 1; if (n > 4 ? n !== wood : n !== city) { if (n > 4) wood = n; else city = n; dispatchEvent(new Event("nebo")); } });
+export function drawLand(g, o, seed = 1, forest = false) {
+  g.fillStyle = lin(g, 0, o.y, 0, o.bottom - (o.lift ?? 0), [0, "#070a30"], [0.42, "#171d68"], [0.72, "#3f3aa0"], [1, "#8f74d6"]); g.fillRect(o.x, o.y, o.w, o.h + 2);
+  nightSky(g, o.x, o.y, o.w, o.h * 0.8, seed); drawPlace(g, o, forest ? wood : city, seed);
 }
 
 /* ---------- Рухоме ---------- */
@@ -65,7 +46,7 @@ export function comet(g, x, y, len, t, w = 1.6) {
 /** Зорі мерехтять, зрідка одна падає. */
 export function drawTwinkle(g, o, sec, calm) {
   const n = Math.round(6 + o.w / 60);
-  for (let i = 0; i < n; i++) { const a = calm ? 0.7 : 0.5 + 0.5 * Math.sin(sec * (0.7 + hash(i) * 0.9) + i * 2.1); spark(g, o.x + (0.04 + hash(i * 31 + 5) * 0.92) * o.w, o.y + (0.06 + hash(i * 37 + 3) * 0.38) * o.h, (2 + hash(i * 41) * 2.8) * (0.5 + a * 0.6), TINT[i % 4], 0.2 + a * 0.8); }
+  for (let i = 0; i < n; i++) { const a = calm ? 0.7 : 0.5 + 0.5 * Math.sin(sec * (0.7 + hash(i) * 0.9) + i * 2.1); spark(g, o.x + (0.04 + hash(i * 31 + 5) * 0.92) * o.w, o.y + (0.05 + hash(i * 37 + 3) * 0.3) * o.h, (2 + hash(i * 41) * 2.8) * (0.5 + a * 0.6), TINT[i % 4], 0.2 + a * 0.8); }
   if (calm) return;
   const T = 7.5, k = Math.floor(sec / T), t = (sec % T) / 1.3; comet(g, o.x + o.w * (0.55 + hash(k) * 0.45), o.y + o.h * (0.05 + hash(k * 3) * 0.18), Math.min(o.w * 0.6, 150), t);
 }

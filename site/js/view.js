@@ -8,7 +8,7 @@ export function windowAt(W, hang = 66) {
   return { x: W / 2 - w / 2, y, w, h: bottom - y, bottom, cols: wide ? 5 : 3, wide };
 }
 const hash = (n) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
-const glass = (g, o) => { g.save(); g.beginPath(); g.rect(o.x, o.y, o.w, o.h); g.clip(); };
+const glass = (g, o) => { g.save(); if (o.path) o.path(g, o); else g.beginPath(), o.kind === "round" && g.roundRect ? g.roundRect(o.x, o.y, o.w, o.h, o.h / 2) : g.rect(o.x, o.y, o.w, o.h); g.clip(); };
 /** Те, що не рухається: небо, місяць, місто, сніг на дахах. */
 export function drawOutside(g, o) {
   glass(g, o);
@@ -36,9 +36,9 @@ export function drawOutside(g, o) {
 /** Рухоме: салют і сніг, а під час тривоги (at0 ≥ 0) прожектори й ціль. */
 export function drawSky(g, o, sec, calm, at0, side) {
   glass(g, o);
-  if (at0 >= 0) { const s = SCALE * 1.25; on(g, null, () => drawAlarm(o.x + o.w / 2, o.y + 6 - ALARM_TOP * s, at0, side, s)); }
+  if (at0 >= 0) { const s = SCALE * (o.kind === "slit" ? 0.8 : 1.25); on(g, null, () => drawAlarm(o.x + o.w / 2, o.y + 6 - ALARM_TOP * s, at0, side, s)); }
   else {
-    const R = 44, many = o.wide ? 6 : 4;
+    const R = o.R ?? 44, many = o.wide ? 6 : 4;
     for (let i = 0; i < many; i++) {
       const len = 2.7 + i * 0.27, T = (calm ? 1.9 : sec) + i * 1.63, k = Math.floor(T / len), t = (T % len) / len, q = hash(k * 3.7 + i * 11), x = o.x + 26 + ((i + q * 0.9) / many) * (o.w - 52), y = o.y + 28 + hash(k + i * 5) * (o.h * 0.36), col = COLORS[Math.floor(q * 997) % 6], up = 0.26;
       if (t < up) { const e = t / up, yy = o.bottom - 20 - (o.bottom - 20 - y) * e; g.strokeStyle = "#fff3cf"; g.lineWidth = 2; g.lineCap = "round"; g.beginPath(); g.moveTo(x, yy); g.lineTo(x, yy + 10 * (1 - e) + 3); g.stroke(); continue; }

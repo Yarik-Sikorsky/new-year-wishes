@@ -158,7 +158,7 @@ export function createScene(canvas) {
   const view = canvas.getContext("2d");
   let style = [0, 0, 0, 0, 0], mood = null, plant, pop = [0, 0, 0, 0, 0]; // вигляд столу: кімната, стіл, дерево, шапка, гірлянда. mood: шар світла. pop: коли річ щойно змінили
   let W = 390, cord = 66, k = 1, room, front, pane, lights, table, hat, count = 0, seats = [], people = [], key = "", focus = null, shake = 0, dark = 0, last60 = null;
-  let nextCall = 0, watchers = [], gazing = false, onWindow = () => {}; // хто дивиться у вікно: [{ id, name, look }]; p: 0 за столом, 1 біля вікна
+  let boost = 0, nextCall = 0, watchers = [], gazing = false, onWindow = () => {}; // хто дивиться у вікно: [{ id, name, look }]; p: 0 за столом, 1 біля вікна
   let hint = null, onTouch = () => {}, onSong = () => {}, tuner = null; // tuner: друг, який саме перемикає приймач
   let alarm = 0, nextAlarm = 0, alarmSide = 1; // тривога за вікном: коли почалася й коли наступна
   let low = 0, lit = 0, since = 0; // остання хвилина: наскільки присів повний стіл, коли запалили вогники, коли почалася секунда
@@ -185,17 +185,27 @@ export function createScene(canvas) {
     room = layer(W, H, 29, (g) => drawBack(g, style[0], W, pane)); // стіна й вид за вікном, поверх них салют, потім front
     front = layer(W, H, 29, (g) => { drawFrameOf(g, style[0], W, pane); drawGarlandOf(g, style[4], lights); });
     mood = isLit(style[0]) ? layer(W, H, 29, (g) => drawMood(g, style[0], W, H, pane)) : null;
-    shade(room); shade(front);
+    boost = 0; if (mood) { shade(room, true); boost = Math.min(0.45, Math.max(0, (0.4 - brightness(room)) * 2)); } // світлішають лише темні кімнати, у світлих інакше засвічує стіни
+    if (boost) add(room, boost); shade(front);
+  }
+  /** Наскільки світла верхня частина кімнати, 0–1. */
+  function brightness(c) {
+    const s = document.createElement("canvas"), q = s.getContext("2d"); s.width = s.height = 12; q.drawImage(c, 0, 0, c.width, c.height * 0.6, 0, 0, 12, 12);
+    const d = q.getImageData(0, 0, 12, 12).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; return sum / 144 / 255;
+  }
+  /** Додає шару яскравості. */
+  function add(c, much) {
+    const b = c.getContext("2d"), z = document.createElement("canvas"); z.width = c.width; z.height = c.height; z.getContext("2d").drawImage(c, 0, 0); b.setTransform(1, 0, 0, 1, 0, 0);
+    b.globalCompositeOperation = "lighter"; b.globalAlpha = much; b.drawImage(z, 0, 0); b.globalAlpha = 1; b.globalCompositeOperation = "source-over";
   }
   /** Світло кімнати лягає лише на стіни й меблі: котики, шапка й імена лишаються яскраві. */
-  function shade(c) {
+  function shade(c, only) {
     if (!mood) return;
     const t = document.createElement("canvas"), a = t.getContext("2d"), b = c.getContext("2d"); t.width = c.width; t.height = c.height;
     a.drawImage(mood, 0, 0); a.globalAlpha = 0.6; a.fillStyle = "#fff"; a.fillRect(0, 0, t.width, t.height); a.globalAlpha = 1; // світло м'яке, щоб темні кімнати не чорніли
     a.globalCompositeOperation = "destination-in"; a.drawImage(c, 0, 0);
     b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = "multiply"; b.drawImage(t, 0, 0);
-    const z = document.createElement("canvas"); z.width = c.width; z.height = c.height; z.getContext("2d").drawImage(c, 0, 0); // і трохи додаємо яскравості
-    b.globalCompositeOperation = "lighter"; b.globalAlpha = 0.45; b.drawImage(z, 0, 0); b.globalAlpha = 1; b.globalCompositeOperation = "source-over";
+    b.globalCompositeOperation = "source-over"; if (!only) add(c, Math.max(boost, 0.2));
   }
   const buildTree = () => { plant = layer(W, H, 29, (g) => { treeLights = drawTreeOf(g, style[2], W); }); shade(plant); };
   const buildTable = () => { table = layer(W, H, 41, (g) => drawTableOf(g, style[1], W, H)); shade(table); };

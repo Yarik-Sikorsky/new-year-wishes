@@ -276,7 +276,7 @@ function showRoom(room) {
   const stopGaze = store.watchGaze(room.id, (list) => { gazers = list; showWatchers(); });
   // Хто закрив гру біля вікна, сам зникне за кілька хвилин. Поки дивитеся, нагадуємо, що ви ще тут
   const stay = setInterval(() => { showWatchers(); if (here && told && !document.hidden) store.saveGaze(room.id, true).catch(console.warn); }, GAZE / 2);
-  cleanup.push(() => { ++steps; clearInterval(stay); stopGaze(); here = false; if (told) tellGaze(0); gaze.hide(); scene.gaze(false); scene.onWindow(() => {}); scene.watchers([]); delete document.body.dataset.near; });
+  cleanup.push(() => { ++steps; clearInterval(stay); stopGaze(); here = false; if (told) tellGaze(0); gaze.hide(); scene.gaze(false); scene.onWindow(() => {}); scene.watchers([]); delete document.body.dataset.near; document.body.removeAttribute("data-street"); });
   $("paint").onclick = () => show("room");
   wear(style);
   const myCat = h("button", { type: "button", id: "mycat", ariaLabel: "Мій котик: змінити", onclick: () => show("maker") });
@@ -285,6 +285,7 @@ function showRoom(room) {
     view = next;
     exit(next === "gaze" ? leaveWindow : next === "room" ? leaveRoom : next === "snack" ? () => show("maker") : next === "maker" && p ? () => show("table") : next === "maker" && room.ownerId !== me ? () => show("intro") : next === "intro" && !tables.list(store.now()).length ? null : toTables);
     tone({ intro: "home", maker: "make", snack: "make", table: "table", room: "table", gaze: "table", full: "table" }[next], next !== "intro");
+    document.body.toggleAttribute("data-street", next === "gaze");
     $("title").textContent = next === "maker" ? "Зберіть свого котика" : next === "snack" ? "Що береш із собою?" : next === "room" ? "Кімната" : next === "gaze" ? "Біля вікна" : room.title;
     if (next === "gaze") note(); else if (next === "room") { note(); dresser.open(style); } else { dresser.close(); note({ intro: introCard, maker: maker.form, snack: snack.form, table: cardForm, full: fullCard }[next]); }
     if (next === "maker") maker.open(was !== "snack" && p && { name: p.name, cat: fromCode(p.cat) }, "Далі");

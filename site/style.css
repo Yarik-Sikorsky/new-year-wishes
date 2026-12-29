@@ -175,9 +175,14 @@ body[data-lit][data-tone=show]{--on:#fff}body[data-lit] #test{background:#0f0e0f
 body[data-near] #scene{transform-origin:var(--wx) var(--wy);transform:scale(2.6);transition:transform .75s cubic-bezier(.5,0,.8,.6)}
 /* Світліше й просторіше (29.12): відлік головним числом, листочок без дрібниць, кімнати на світлому тлі */
 [data-tone=table] header h1{font-size:14px;opacity:.85}[data-tone=table] #title{font-weight:700;letter-spacing:0}[data-tone=table] #clock{font-size:27px;line-height:1;font-weight:900;letter-spacing:-.03em}[data-tone=table] #clock.word{font-size:20px;letter-spacing:-.02em}
-#note.paper{border-width:3px;border-radius:26px;box-shadow:none;background:#fff6b8;padding:12px 18px 14px}
+#note.paper{padding:12px 18px 14px}
 .paper form{gap:2px}.paper .row.top label{font-size:24px}.paper textarea{height:60px;font-size:22px;font-weight:700;letter-spacing:-.02em}.paper textarea::placeholder{color:#7d6d2c}
 .paper .row .main{border-radius:99px;padding:6px 20px;min-height:52px;white-space:nowrap}.paper .row:has(.check):not(:has(button:not(.main):not([hidden]))){flex-wrap:nowrap}
 .paper .check{font-size:15px;gap:8px}.paper .check input{appearance:none;flex:none;width:46px;height:28px;border-radius:99px;background:#0f0e0f4d;position:relative;cursor:pointer}.paper .check input::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:translate .15s}.paper .check input:checked{background:var(--ink)}.paper .check input:checked::after{translate:18px 0;background:var(--yellow)}
 @media(max-width:385px){.paper .row .main{padding:6px 13px;font-size:15px}.paper .check{font-size:14px;gap:6px}.paper .check input{width:42px}.paper .check input:checked::after{translate:14px 0}}
 body[data-mini]{background:#9a7bff;--on:#0f0e0f}.grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}.look{font-size:15px;gap:7px}.look .shot{height:104px;border-radius:20px}.pic{border-radius:20px}
+/* Верх читається в кожній кімнаті й на тлі салюту: під назвою й відліком м'яка тінь */
+body:is([data-lit]:not([data-mini]),[data-street]):is([data-tone=table],[data-tone=show],[data-tone=night]) header::before{content:"";position:absolute;inset:-22px -100vw -34px;z-index:-1;pointer-events:none;background:linear-gradient(#0f0e0f94,#0f0e0f78 55%,#0f0e0f00)}
+/* «До столу» біля вікна: жовта, щоб не губилася на тлі неба (вибір власника 29.12) */
+[data-street] #nav button{background:var(--yellow);color:var(--ink);font-size:17px;font-weight:900;padding:6px 20px;min-height:48px;box-shadow:0 0 0 3px var(--ink);white-space:nowrap}
+@media(max-width:385px){[data-street] #nav button{font-size:15px;padding:6px 13px}}

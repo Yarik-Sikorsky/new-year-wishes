@@ -20,6 +20,7 @@
 - `hiss.mp3`: «catAttack», Zabuhailo, https://freesound.org/people/Zabuhailo/sounds/146972/
 - `alarm.mp3`: «01052010 Tornado siren test», thaighaudio, https://freesound.org/people/thaighaudio/sounds/121532/ (приглушено, додано відлуння й спад)
 - `jet.mp3` рев реактивного: «Jet over Rosemont Horizon Parking Lot», Terwelp, https://freesound.org/people/Terwelp/sounds/24796/ , CC BY 3.0 (скорочено, вище, тихіше, плавний початок і кінець)
+- `drone.mp3` дрон: Drone-detection-dataset, CC0, https://github.com/DroneDetectionThesis/Drone-detection-dataset (вище, тихіше, закільцьовано)
 
 Зроблено для гри: `purr.mp3`, `puff.mp3`.
 

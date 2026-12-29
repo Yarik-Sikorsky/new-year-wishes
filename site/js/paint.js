@@ -1,4 +1,5 @@
 // Малюнок на canvas: рівна заливка й товста чорна лінія. Лише малює, нічого не знає про гру.
+import { drawBoom, drawShahed, makeBoom } from "./shahed.js";
 import { HATS as MORE_HATS, IRIS, beard, bridge, face, mouth, overEye, shine, underEye } from "./looks.js";
 export const INK = "#0f0e0f";
 let g, seed = 5;
@@ -286,7 +287,7 @@ export const ARMS = [
 
 /* ---------- Ніч в Україні: за вікном збивають шахеди ---------- */
 export const ALARM = { hit: 3.1, calm: 5.2, end: 9 }; // секунди: влучання, видих, кінець
-const DRONE = "M-30,14 L0,-34 L30,14 L10,9 L0,17 L-10,9Z";
+let boom = null; // вибух цієї тривоги
 export const ALARM_TOP = 75; // верх видимого неба в одиницях drawAlarm
 /** Небо під час тривоги: прожектори шукають, ціль падає. Без різких спалахів. Межі вікна дає той, хто малює. */
 export function drawAlarm(x, y, t, side, size, far = false) { // far: великий вид, промені тягнуться далі й тануть
@@ -301,14 +302,8 @@ export function drawAlarm(x, y, t, side, size, far = false) { // far: велик
       g.fillStyle = `rgba(255,246,205,${0.26 * fade})`; g.beginPath(); g.moveTo(base - 7, 340); g.lineTo(aim - 30, b - 46); g.lineTo(aim + 30, b - 46); g.lineTo(base + 7, 340); g.fill();
     }
     if (t > 1.7 && t < ALARM.hit) for (let i = 0; i < 7; i++) { const e = ((t * 1.9 + i / 7) % 1), px = 40 * side + (a - 40 * side) * e, py = 340 + (b - 340) * e; g.strokeStyle = "#ffd98a"; g.lineCap = "round"; g.lineWidth = 5; g.beginPath(); g.moveTo(px, py); g.lineTo(px + (a - 40 * side) * 0.05, py + (b - 340) * 0.05); g.stroke(); }
-    if (t < ALARM.hit) at(a, b, side * 1.35, () => P(DRONE, "#1a1c22", 3, "#8f98a3"));
-    else {
-      const e = t - ALARM.hit, r = 74 * (1 - Math.exp(-e * 3.4)), glow = Math.max(0, 1 - e / 1.7), smoke = Math.max(0, Math.min(1, e * 2, (4 - e) / 2.6));
-      for (const [sx, sy, sr] of [[-20, 0, 26], [16, -10, 32], [2, 14, 24], [34, 8, 20]]) E(a + sx * (1 + e * 0.25), b + sy - e * 9, sr * (0.7 + e * 0.16), sr * (0.6 + e * 0.14), `rgba(150,156,170,${0.42 * smoke})`);
-      const halo = g.createRadialGradient(a, b, 3, a, b, r * 1.9 + 1); halo.addColorStop(0, `rgba(255,214,120,${0.95 * glow})`); halo.addColorStop(0.4, `rgba(255,120,50,${0.6 * glow})`); halo.addColorStop(1, "rgba(255,90,40,0)"); g.fillStyle = halo; g.fillRect(-400, -60, 800, 500);
-      for (let i = 0; i < 7; i++) { const w = i * 0.9 + 0.3, sp = 46 + (i % 3) * 22; g.globalAlpha = Math.max(0, 1 - e / 2.1); E(a + Math.cos(w) * sp * e, b + Math.sin(w) * sp * 0.6 * e + 46 * e * e, 5, 5, i % 2 ? "#ffb14a" : "#ff7a3a"); }
-      g.globalAlpha = 1;
-    }
+    if (t < ALARM.hit) { boom = null; drawShahed(g, a, b, side, 0.16, 0.56, t); }
+    else drawBoom(g, (boom ??= makeBoom(a, b, 0.95, side * 60, ALARM.hit)), t);
   }, size);
 }
 /** Лапа, що обіймає сусіда: dir куди тягнеться, reach як далеко, low на якій висоті. */

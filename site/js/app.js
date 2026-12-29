@@ -100,7 +100,7 @@ const slip = (card, ...extra) => h("article", { className: extra.some(Boolean) ?
 
 const install = createInstall(h);
 const scene = createScene($("scene"));
-const gaze = createGaze($("gaze"), () => scene.alarmAt());
+const gaze = createGaze($("gaze"), () => scene.alarmAt(), (yes) => scene.truce(yes));
 let drawAt = Infinity; // коли відкриється шапка поточного столу
 let store, me, tables, account, storage = null, cats = new Map(); // який у кого кіт
 function seatFriends(people) { cats = pickCats(people); scene.setPeople(people.filter((p) => p.id !== me), cats); }
@@ -173,7 +173,7 @@ async function startGame(b, title) {
 const saved = (key, or) => { try { return JSON.parse(localStorage.getItem("hat-" + key)) ?? or; } catch { return or; } };
 const keep = (key, value) => { try { localStorage.setItem("hat-" + key, JSON.stringify(value)); } catch { /* не страшно */ } };
 const prefs = saved("prefs", { sound: true, raid: true });
-const applyPrefs = () => { mute(!prefs.sound); scene.raids(prefs.raid); };
+const applyPrefs = () => { mute(!prefs.sound); scene.raids(prefs.raid); gaze.allow(prefs.raid); };
 applyPrefs();
 /** Вигляд кімнати за столом: у сцені й у кольорі написів. */
 function wear(style, bounce) { scene.dress(style, bounce); document.body.toggleAttribute("data-lit", style[0] > 0); }
@@ -271,7 +271,7 @@ function showRoom(room) {
     here = true; show("gaze"); tellGaze();
     css.setProperty("--wx", x * 100 + "%"); css.setProperty("--wy", y * 100 + "%");
     setTimeout(() => { if (step === steps) document.body.dataset.near = ""; }, calm ? 0 : 1000);
-    setTimeout(async () => { if (step !== steps) return; await gaze.open(style, cats.get(me)); if (step === steps) scene.gaze("far"); }, calm ? 0 : 1450);
+    setTimeout(async () => { if (step !== steps) return; await gaze.open(style, cats.get(me), myFood()); if (step === steps) scene.gaze("far"); }, calm ? 0 : 1450);
   }
   function leaveWindow() {
     if (!here) return;
@@ -290,7 +290,7 @@ function showRoom(room) {
   function show(next) {
     const was = view, p = mine();
     view = next;
-    exit(next === "gaze" ? leaveWindow : next === "room" ? leaveRoom : next === "snack" ? () => show("maker") : next === "maker" && p ? () => show("table") : next === "maker" && room.ownerId !== me ? () => show("intro") : next === "intro" && !tables.list(store.now()).length ? null : toTables);
+    exit(next === "gaze" ? () => gaze.stop() || leaveWindow() : next === "room" ? leaveRoom : next === "snack" ? () => show("maker") : next === "maker" && p ? () => show("table") : next === "maker" && room.ownerId !== me ? () => show("intro") : next === "intro" && !tables.list(store.now()).length ? null : toTables);
     tone({ intro: "home", maker: "make", snack: "make", table: "table", room: "table", gaze: "table", full: "table" }[next], next !== "intro");
     document.body.toggleAttribute("data-street", next === "gaze");
     $("title").textContent = next === "maker" ? "Зберіть свого котика" : next === "snack" ? "Що береш із собою?" : next === "room" ? "Кімната" : next === "gaze" ? "Біля вікна" : room.title;

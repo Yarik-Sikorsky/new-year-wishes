@@ -9,7 +9,8 @@
     "test:rules": "npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-wishes \"node --test tests/rules.test.js\"",
     "test:login": "npx --yes firebase-tools@14 emulators:exec --only auth,firestore --project demo-wishes \"node tests/login.mjs\"",
     "test:stats": "npx --yes firebase-tools@14 emulators:exec --only auth,firestore --project demo-wishes \"node tests/stats.mjs\"",
-    "test:e2e": "node tests/e2e.mjs"
+    "test:e2e": "node tests/e2e.mjs",
+    "eskiz": "node tools/eskiz.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",

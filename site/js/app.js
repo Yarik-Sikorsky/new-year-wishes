@@ -7,6 +7,7 @@ import { createMaker } from "./maker.js";
 import { phoneBack } from "./back.js";
 import { isFood } from "./food.js";
 import { createSnack, mountBite } from "./snack.js";
+import { createWriting } from "./pyshe.js";
 import { createDresser } from "./dresser.js";
 import { createGaze } from "./gaze.js";
 import { styleCode, styleFrom } from "./rooms.js";
@@ -313,6 +314,9 @@ function showRoom(room) {
   let offered = !store.demo && saved("offered", false);
   const cardForm = h("form", { className: "sticker" }, myCat, guest, offer, h("div", { className: "row top" }, heading, mineLink), text, h("div", { className: "row" }, h("label", { className: "check" }, sign, "Підписати"), cancel, save));
   cleanup.push(mountBite(h, myCat, guest, () => ({ look: cats.get(me), food: myFood(), busy: view !== "table" || Boolean(wand) }), wake));
+  // Поки ви пишете, друзі бачать, що ваш котик пише; на вашому екрані він не змінюється (рішення власника 29.12). Текст нікуди не йде, лише «пише» або «кинув»
+  const writing = createWriting(text, store, room.id, me, (ids) => scene.writers(ids), (id) => scene.threw(id));
+  cleanup.push(() => writing.end());
   $("test").onclick = () => { store.fastForward(room.drawAt - store.now() > 61000 ? room.drawAt - 60500 : room.drawAt); tick(); }; // спершу остання хвилина, потім одразу 00:00
   function edit(card) {
     editing = card;
@@ -327,6 +331,7 @@ function showRoom(room) {
     const was = editing, count = cards.length + 1;
     if (!was && cards.length >= MAX_CARDS) return toast(`У шапці вже ${MAX_CARDS} ваших побажань. Щоб додати нове, змініть або видаліть старе.`);
     await store.saveCard(room.id, { id: was?.id, text: text.value.trim(), signature: sign.checked ? mine().name : null });
+    if (was) writing.stop(); else writing.sent();
     edit(null);
     text.blur();
     if (was) return toast("Зміни збережено.");

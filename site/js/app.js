@@ -7,6 +7,8 @@ import { createMaker } from "./maker.js";
 import { phoneBack } from "./back.js";
 import { isFood } from "./food.js";
 import { createSnack, mountBite } from "./snack.js";
+import { createDresser } from "./dresser.js";
+import { styleCode, styleFrom } from "./rooms.js";
 import { createTables } from "./tables.js";
 import { createAccount } from "./account.js";
 import { createInstall } from "./install.js";
@@ -62,7 +64,7 @@ function panel(title, ...children) {
 }
 function closePanel() { $("panel").hidden = true; if (opener?.isConnected) opener.focus(); }
 $("pclose").onclick = closePanel;
-$("title").onclick = () => { if (document.body.dataset.tone !== "make") location.hash = ""; }; // назад до «Моїх столів»
+$("title").onclick = () => { if (document.body.dataset.tone !== "make" && !("mini" in document.body.dataset)) location.hash = ""; }; // назад до «Моїх столів»
 addEventListener("keydown", (e) => { if (e.key === "Escape") closePanel(); });
 // Клавіатура телефона не має закривати листочок.
 visualViewport?.addEventListener("resize", () => {
@@ -91,7 +93,7 @@ let goBack = null;
 const exit = (f = null) => { goBack = f; $("back").hidden = !f; };
 $("back").onclick = () => goBack?.();
 const toTables = () => { location.hash = ""; };
-const leave = () => { exit(); cleanup.forEach((f) => f()); cleanup = []; $("panel").hidden = $("alone").hidden = $("test").hidden = true; $("clock").textContent = ""; note(); nav(); $("bars").replaceChildren(); $("big").className = ""; $("panel").className = ""; scene.calmDown(); scene.stage("empty"); };
+const leave = () => { exit(); cleanup.forEach((f) => f()); cleanup = []; $("panel").hidden = $("alone").hidden = $("test").hidden = $("paint").hidden = true; $("clock").textContent = ""; note(); nav(); $("bars").replaceChildren(); $("big").className = ""; $("panel").className = ""; scene.calmDown(); scene.stage("empty"); };
 // Кожен екран має свій колір: його задає data-tone у стилях
 function tone(name, low) { $("toast").textContent = ""; document.body.dataset.tone = name; scene.stage(name, low); }
 /** Де починається панель знизу. Поки її немає, пам'ятаємо попереднє місце. */
@@ -156,6 +158,8 @@ const keep = (key, value) => { try { localStorage.setItem("hat-" + key, JSON.str
 const prefs = saved("prefs", { sound: true, raid: true });
 const applyPrefs = () => { mute(!prefs.sound); scene.raids(prefs.raid); };
 applyPrefs();
+/** Вигляд кімнати за столом: у сцені й у кольорі написів. */
+function wear(style, bounce) { scene.dress(style, bounce); document.body.toggleAttribute("data-lit", style[0] > 0); }
 /* ---------- 3. За столом до розподілу ---------- */
 function showRoom(room) {
   let people = [], cards = [], editing = null, view = null; // view: який листочок зараз видно, intro, maker, table чи full
@@ -176,6 +180,8 @@ function showRoom(room) {
     // Остання хвилина: великі цифри над столом, останні десять секунд найбільші
     const last = view === "table" && s <= 60 ? s : null, big = $("big");
     if (s <= 68) offer.hidden = true;
+    if (view === "room" && s <= 66) return leaveRoom(); // в останню хвилину всі за столом
+    $("paint").hidden = !canDress();
     scene.countdown(last);
     $("test").textContent = s <= 61 ? "Тест: 00:00" : "Тест: хвилина";
     if (last === null) big.className = "";
@@ -215,14 +221,29 @@ function showRoom(room) {
     show("table");
     if (first) toast("Ви за столом! Потім відкривайте гру в цьому ж браузері, щоб вона вас упізнала.");
   });
+  // Прикрасити кімнату може лише організатор, бачать її всі за столом. У базу пишемо один раз, коли він повертається до столу
+  let style = styleFrom(room.look);
+  const mayDress = () => room.ownerId === me && room.drawAt - store.now() > 66000;
+  const canDress = () => view === "table" && mayDress() && people.length > 1; // поки друзів немає, кнопка стоїть під «Запросити друзів»
+  const dresser = createDresser($("things"), h, (s) => wear((style = s), true));
+  const dressButton = (className) => button("Прикрасити кімнату", () => { closePanel(); show("room"); }, className);
+  function leaveRoom() {
+    show("table");
+    const look = styleCode(style);
+    if (look === styleCode(styleFrom(room.look))) return;
+    const before = room.look; room.look = look;
+    store.saveLook(room.id, look).then(() => toast("Кімнату прикрашено, друзі теж її бачать."), (e) => { console.error(e); room.look = before; toast("Кімнату поки бачите лише ви. Спробуйте ще раз трохи пізніше."); });
+  }
+  $("paint").onclick = () => show("room");
+  wear(style);
   const myCat = h("button", { type: "button", id: "mycat", ariaLabel: "Мій котик: змінити", onclick: () => show("maker") });
   function show(next) {
     const was = view, p = mine();
     view = next;
-    exit(next === "snack" ? () => show("maker") : next === "maker" && p ? () => show("table") : next === "maker" && room.ownerId !== me ? () => show("intro") : next === "intro" && !tables.list(store.now()).length ? null : toTables);
-    tone({ intro: "home", maker: "make", snack: "make", table: "table", full: "table" }[next], next !== "intro");
-    $("title").textContent = next === "maker" ? "Зберіть свого котика" : next === "snack" ? "Що береш із собою?" : room.title;
-    note({ intro: introCard, maker: maker.form, snack: snack.form, table: cardForm, full: fullCard }[next]);
+    exit(next === "room" ? leaveRoom : next === "snack" ? () => show("maker") : next === "maker" && p ? () => show("table") : next === "maker" && room.ownerId !== me ? () => show("intro") : next === "intro" && !tables.list(store.now()).length ? null : toTables);
+    tone({ intro: "home", maker: "make", snack: "make", table: "table", room: "table", full: "table" }[next], next !== "intro");
+    $("title").textContent = next === "maker" ? "Зберіть свого котика" : next === "snack" ? "Що береш із собою?" : next === "room" ? "Кімната" : room.title;
+    if (next === "room") { note(); dresser.open(style); } else { dresser.close(); note({ intro: introCard, maker: maker.form, snack: snack.form, table: cardForm, full: fullCard }[next]); }
     if (next === "maker") maker.open(was !== "snack" && p && { name: p.name, cat: fromCode(p.cat) }, "Далі");
     if (next === "snack") snack.open(myFood(), p ? "Готово" : "Сісти за стіл");
     tick();
@@ -277,7 +298,7 @@ function showRoom(room) {
     open = showPeople;
     panel(`За столом: ${people.length}`,
       h("div", { className: "stack" }, invite(), h("p", { textContent: `Шапку відкриємо ${when(room.drawAt)} за вашим часом. До того чужих побажань не бачить ніхто, навіть організатор. Може випасти й ваше власне.` })),
-      h("ul", { className: "people" }, people.map((p) => h("li", {}, portrait(cats.get(p.id)), h("span", { textContent: p.id === me ? `${p.name} (ви)` : p.name }), room.ownerId === me && p.id !== me ? removeButton(p) : null))), button("Створити свій стіл", ownTable, "own"), switches());
+      h("ul", { className: "people" }, people.map((p) => h("li", {}, portrait(cats.get(p.id)), h("span", { textContent: p.id === me ? `${p.name} (ви)` : p.name }), room.ownerId === me && p.id !== me ? removeButton(p) : null))), mayDress() ? dressButton("own") : null, button("Створити свій стіл", ownTable, "own"), switches());
   }
   // Вимикачі: діють лише на цьому телефоні
   const switches = () => h("div", { className: "people switches" }, [["sound", "Звуки котиків"], ["raid", "Тривога за вікном"]].map(([key, title]) => {
@@ -316,9 +337,9 @@ function showRoom(room) {
     const atTable = view === "table";
     if (isIn) { dropWand(); myCat.replaceChildren(buddy(cats.get(me))); }
     const friends = people.filter((p) => p.id !== me).length;
-    nav(...(atTable && friends ? [button(`Друзі: ${friends}`, showPeople)] : []));
+    nav(...(view === "room" ? [button("Готово", leaveRoom)] : atTable && friends ? [button(`Друзі: ${friends}`, showPeople)] : []));
     $("alone").hidden = !atTable || friends > 0;
-    $("test").hidden = !atTable || !store.demo;
+    $("test").hidden = !atTable || !store.demo; $("paint").hidden = !canDress();
     mineLink.textContent = `Мої: ${cards.length}`; mineLink.hidden = !cards.length;
     if (!$("panel").hidden) open?.();
   }
@@ -377,11 +398,13 @@ function showRoom(room) {
   });
   cleanup.push(() => { clearTimeout(songTimer); clearTimeout(late); wanted = null; stopSongs(); scene.onSong(() => {}); });
   cleanup.push(() => { clearTimeout(hints[0]); clearInterval(hints[1]); clearInterval(gather); clearTimeout(busy); stopTouches(); scene.onTouch(() => {}); document.removeEventListener("visibilitychange", back); });
-  $("alone").replaceChildren(h("p", { textContent: "За столом поки тільки ви" }), invite());
+  $("alone").replaceChildren(h("p", { textContent: "За столом поки тільки ви" }), invite(), room.ownerId === me ? dressButton("second") : "");
   edit(null);
   // Після розподілу підписки вже не потрібні, тож помилки в той момент ігноруємо.
   const fail = (e) => { if (store.now() < room.drawAt) explain(e); };
   cleanup.push(store.watchParticipants(room.id, (v) => { people = v; update(); }, fail));
+  // Організатор щось змінив: кімната оновлюється в усіх. Поки він сам обирає, його вибір не чіпаємо
+  cleanup.push(store.watchLook(room.id, (look) => { if (view === "room" || !look || look === room.look) return; room.look = look; wear((style = styleFrom(look)), true); }), () => dresser.close());
   cleanup.push(store.watchMyCards(room.id, (v) => { cards = v; if (view) update(); }, fail));
   const timer = setInterval(tick, 500);
   cleanup.push(() => { clearInterval(timer); dropWand(); document.body.removeAttribute("data-final"); $("big").style.top = $("big").style.fontSize = ""; });
@@ -399,6 +422,7 @@ const WAITING = [
 const OFFLINE = ["Хм… А де інтернет?", "Здається, хтось із котів перегриз дріт. Побажання цілі: з'явиться інтернет, відкриється й шапка."];
 async function showDraw(room) {
   leave();
+  wear(styleFrom(room.look));
   $("title").textContent = room.title;
   let alive = true;
   cleanup.push(() => { alive = false; $("big").className = ""; });

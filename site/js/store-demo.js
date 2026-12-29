@@ -57,6 +57,9 @@ export function createStore() {
       return id;
     },
     getRoom: async (id) => get(id)?.room ?? null,
+    // Вигляд кімнати: змінює лише організатор, бачать усі
+    async saveLook(id, look) { get(id).room.look = look; changed(get(id)); },
+    watchLook: (id, cb) => watch(id, (r) => r.room.look, cb),
     watchParticipants: (id, cb) => watch(id, people, cb),
     watchMyCards: (id, cb) => watch(id, (r) => [...r.cards.values()].filter((c) => c.authorId === ME), cb),
     async join(id, name, cat, food) { get(id).people.set(ME, { name, cat, food }); changed(get(id)); },

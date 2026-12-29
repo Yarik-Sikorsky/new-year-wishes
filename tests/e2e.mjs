@@ -55,6 +55,19 @@ try {
     await pick("Фігура", "Пухкий"); await look("2b-size"); await pick("Колір", "Рожевий"); await pick("Колір", "Плями"); await look("2c-color"); await pick("Голос", "Басок"); await look("2e-voice"); await pick("Вуса", "Козацькі"); await pick("Шапка", "Віночок"); await pick("Очі", "В окулярах"); await look("2d-eyes");
     await page.type("#name", "Оля"); await click("Далі"); await has("Таке ім'я вже є");
     await page.$eval("#name", (e) => (e.value = "")); await page.type("#name", "Ярик"); await click("Далі"); await has("Що береш із собою?"); assert.equal(await page.$$eval(".foods button[aria-pressed=true]", (e) => e.length), 1); await click("Піца"); await look("2f-snack"); await click("Сісти за стіл"); await has("Друзі: 6"); await has("Ваше побажання"); await has("Ви за столом!");
+    const phone = () => page.evaluate(() => history.back()), at = (t) => page.waitForFunction((t) => document.getElementById("title").textContent === t, { timeout: 5000 }, t), settle = () => new Promise((r) => setTimeout(r, 250));
+    // Прикрасити кімнату: кнопка під «Друзі», набори, окремі речі, вибір лишається за столом
+    await page.waitForSelector("#paint:not([hidden])"); await page.locator("#paint").click(); await at("Кімната"); await has("Бліндаж"); await page.waitForFunction(() => document.querySelectorAll(".look canvas").length === 21); await look("2h-room");
+    const chosen = () => page.$eval(".look[aria-pressed=true]", (e) => e.innerText.trim()); assert.equal(await chosen(), "Вітальня"); await click("Бліндаж"); assert.equal(await chosen(), "Бліндаж"); await click("Шапка"); assert.equal(await chosen(), "Флісова"); await click("Чарівна"); await click("Гірлянда"); assert.equal(await chosen(), "Прапорці"); await click("Рибки"); await click("Набори"); assert.equal(await chosen(), "Ваша"); await click("Нова пошта"); await new Promise((r) => setTimeout(r, 700)); await look("2i-room");
+    await click("Готово"); await has("Кімнату прикрашено"); await has("Ваше побажання"); await look("2j-dressed");
+    await page.locator("#paint").click(); await at("Кімната"); assert.equal(await chosen(), "Нова пошта"); await page.locator('.cube').click(); await settle(); await phone(); await has("Ваше побажання"); await settle();
+    // Кожна кімната, стіл, дерево й шапка малюються без помилок, на вузькому й широкому екрані
+    assert.deepEqual(await page.evaluate(async () => {
+      const r = await import("/js/rooms.js"), { on } = await import("/js/paint.js"), bad = [], g = document.createElement("canvas").getContext("2d");
+      const go = (name, f) => { try { on(g, 1, f); } catch (e) { bad.push(name + ": " + e.message); } };
+      for (const W of [390, 1400]) { r.ROOMS.forEach((n, i) => go(n + W, () => { const o = r.paneOf(i, W, r.hangOf(i, 66)); r.drawBack(g, i, W, o); r.drawLive(g, i, o, 2); r.drawFrameOf(g, i, W, o); r.drawFront(g, i, o, 2, W); if (r.isLit(i)) r.drawMood(g, i, W, 844, o); })); r.TABLES.forEach((n, i) => go(n + W, () => r.drawTableOf(g, i, W, 844))); r.TREES.forEach((n, i) => go(n + W, () => { if (!(r.drawTreeOf(g, i, W)?.length > 3)) throw new Error("немає вогників"); })); }
+      const { garland } = await import("/js/paint.js"); r.GARLANDS.forEach((n, i) => go(n, () => { const l = garland(390, 66); r.drawGarlandOf(g, i, l); l.bulbs.forEach((b, k) => r.glowOf(g, i, b, k, k / 9)); })); r.HATS.forEach((n, i) => go(n, () => r.drawHatOf(g, i, 85, 45, 20))); return bad;
+    }), []);
     // Страва в лапці вашого котика: дотик до неї відкушує, а не відкриває конструктор
     const bites = () => page.$eval("#snackcat", (c) => c.toDataURL()); await page.waitForSelector("#bite:not([hidden])"); const whole = await bites();
     await page.locator("#bite").click(); await new Promise((r) => setTimeout(r, 1300)); assert.notEqual(await bites(), whole); await has("Ваше побажання"); await look("2g-bite");
@@ -62,7 +75,7 @@ try {
     await page.locator("#mycat").click(); await has("Далі"); assert.equal(await page.$eval("#name", (e) => e.value), "Ярик"); await click("Очі"); assert.equal(await page.$eval('button[aria-label="В окулярах"]', (b) => b.ariaPressed), "true");
     await page.locator("#dice").click(); await pick("Шапка", "Корона"); await click("Далі"); await has("Готово"); assert.equal(await page.$eval(".foods button[aria-pressed=true]", (b) => b.textContent), "Піца"); await click("Готово"); await has("Ваше побажання"); await page.locator("#mycat").click(); await click("Шапка"); assert.equal(await page.$eval('button[aria-label="Корона"]', (b) => b.ariaPressed), "true"); await click("Далі"); await click("Готово"); await has("Ваше побажання");
     // Вихід однаковий: стрілка веде на крок назад, а кнопка «Назад» телефона робить те саме, що стрілка й хрестик
-    const phone = () => page.evaluate(() => history.back()), at = (t) => page.waitForFunction((t) => document.getElementById("title").textContent === t, { timeout: 5000 }, t), settle = () => new Promise((r) => setTimeout(r, 250)), table = await page.evaluate(() => location.hash);
+    const table = await page.evaluate(() => location.hash);
     await page.locator("#mycat").click(); await click("Далі"); await at("Що береш із собою?"); await page.locator("#back").click(); await at("Зберіть свого котика"); await page.locator("#back").click(); await at("Новий рік " + (new Date().getFullYear() + 1)); await settle();
     await page.locator("#mycat").click(); await click("Далі"); await at("Що береш із собою?"); await settle(); await phone(); await at("Зберіть свого котика"); await settle(); await phone(); await has("Ваше побажання"); await settle();
     await click("Друзі: 6"); await panelHas("Звуки котиків"); await settle(); await phone(); await page.waitForFunction(() => document.getElementById("panel").hidden); await settle();
@@ -79,7 +92,7 @@ try {
     await page.evaluate(() => [...document.querySelectorAll(".slip")].find((s) => s.innerText.includes("зайве")).querySelectorAll("button")[1].click()); await has("Мої: 2");
     await page.evaluate(() => [...document.querySelectorAll(".slip")].find((s) => s.innerText.includes("зайве")).querySelectorAll("button")[1].click());
     await has("Мої: 1"); await page.locator("#pclose").click();
-    await click("Друзі: 6"); await panelHas("Створити свій стіл"); await page.locator("#pbody .own").click(); await has("Як назвемо?"); await settle(); await phone(); await has("Мої столи"); await settle(); await phone(); await has("Мої: 1");
+    await click("Друзі: 6"); await panelHas("Створити свій стіл"); await page.locator("#pbody .own:last-of-type").click(); await has("Як назвемо?"); await settle(); await phone(); await has("Мої столи"); await settle(); await phone(); await has("Мої: 1");
     await click("Друзі: 6"); await panelHas("Ярик (ви)"); assert.equal(await page.$$eval(".face", (e) => e.length), 7); await page.locator("#pclose").click();
     // Котів можна гладити: сцена змінюється, гра не падає
     const [cx, cy] = await page.evaluate(() => [innerWidth / 2 + (innerWidth > 700 ? innerHeight * 0.08 : 0), innerHeight * 0.5]);

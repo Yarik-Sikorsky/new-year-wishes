@@ -1,5 +1,6 @@
 // Справжнє сховище: Firebase Authentication (гість або, за бажанням, Google) + Cloud Firestore.
 import { freeSlot } from "./fair.js";
+import { fromCode, toOldCode } from "./cats.js";
 const SDK = "https://www.gstatic.com/firebasejs/13.5.1";
 
 export async function createStore(config) {
@@ -88,8 +89,9 @@ export async function createStore(config) {
       fs.onSnapshot(myCards(id), (s) => { used.set(id, s.docs.map((d) => d.id)); cb(rows(s)); }, fail),
     async join(id, name, cat, food) {
       const put = (extra) => fs.setDoc(fs.doc(people(id), me), { name, cat, ...extra });
-      // Поки власник не опублікував нові правила, база не приймає страву в лапці, а ще старіші не знають голосу: сідаємо без них
-      for (const extra of [{ food }, {}, { cat: cat.slice(0, 6) }]) try { return await put(extra); } catch (e) { if (e?.code !== "permission-denied" || extra.cat) throw e; }
+      // Поки власник не опублікував нові правила, база не знає нових рис: сідаємо найближчим старим котиком
+      const old = { food, cat: toOldCode(fromCode(cat)) };
+      for (const extra of [{ food }, old]) try { return await put(extra); } catch (e) { if (e?.code !== "permission-denied" || extra === old) throw e; }
     },
     removeParticipant: (id, who) => fs.deleteDoc(fs.doc(people(id), who)),
     async saveCard(id, { id: cardId, text, signature }) {

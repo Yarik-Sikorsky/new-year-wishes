@@ -42,11 +42,12 @@ test("після 00:00 нічого не змінити", async () => {
   await assertFails(deleteDoc(doc(db("olia"), "rooms/done/cards/c1")));
   await assertFails(setDoc(doc(db("late"), "rooms/done/participants/late"), { name: "Пізній" }));
 });
-test("котик зберігається лише свій і лише як шість чи сім цифр", async () => {
+test("котик зберігається лише свій і лише як сім літер або шість чи сім цифр", async () => {
   const me = doc(db("taras"), "rooms/open/participants/taras");
   await assertSucceeds(setDoc(me, { name: "Тарас", cat: "202201" }));
   await assertSucceeds(setDoc(me, { name: "Тарас", cat: "1110332" })); // передумав, тепер із голосом
-  for (const cat of ["20220", "20220111", "<img>1", 202201, { hat: 1 }]) await assertFails(setDoc(me, { name: "Тарас", cat }));
+  for (const cat of ["aaaaaaa", "blafmml", "mmmmmmm"]) await assertSucceeds(setDoc(me, { name: "Тарас", cat }));
+  for (const cat of ["20220", "20220111", "<img>1", 202201, { hat: 1 }, "aaaaaa", "aaaaaaaa", "aaaaaan", "AAAAAAA", "aaa1111", "111aaaa", "aaaaaaa\n"]) await assertFails(setDoc(me, { name: "Тарас", cat }));
   await assertFails(setDoc(doc(db("taras"), "rooms/open/participants/olia"), { name: "Оля", cat: "202201" }));
   await assertFails(setDoc(doc(db("taras"), "rooms/done/participants/taras"), { name: "Тарас", cat: "202201" }));
 });

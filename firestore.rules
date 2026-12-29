@@ -16,7 +16,7 @@ service cloud.firestore {
     // Лічильник гри (site/js/stats.js): один запис на гравця, лише кількості. Пише тільки він сам, усі записи бачить лише власник гри.
     // Час кроків ставить сервер, а записане раніше не стерти й не підмінити
     match /stats/{uid} {
-      function owner() { return request.auth != null && request.auth.uid == 'UID_VLASNYKA'; }
+      function owner() { return request.auth != null && request.auth.uid == 'KpayhAYmQOYHLzweTx4yOO9MeSn1'; }
       function mine() { return request.auth != null && request.auth.uid == uid; }
       function d() { return request.resource.data; }
       function was() { return resource == null ? {} : resource.data; }
@@ -68,9 +68,9 @@ service cloud.firestore {
           && request.resource.data.name is string
           && request.resource.data.name.trim().size() > 0
           && request.resource.data.name.size() <= 30
-          // котик: сім цифр, по одній на рису (site/js/cats.js); у зібраних ще без голосу їх шість
+          // котик: сім літер від a до m, по одній на рису (site/js/cats.js); у зібраних раніше шість або сім цифр
           && (!('cat' in request.resource.data)
-              || (request.resource.data.cat is string && request.resource.data.cat.matches('^[0-9]{6,7}$')))
+              || (request.resource.data.cat is string && request.resource.data.cat.matches('^([0-9]{6,7}|[a-m]{7})$')))
           // страва в лапці: номер зі списку (site/js/food.js), а не текст
           && (!('food' in request.resource.data)
               || (request.resource.data.food is int && request.resource.data.food >= 0 && request.resource.data.food < 100));

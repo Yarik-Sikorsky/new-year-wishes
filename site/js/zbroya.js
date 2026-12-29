@@ -29,6 +29,12 @@ export function drawWeapon(g, w, food, x, y, s, a = 0, flip = 1) {
   for (const [d, fill] of ART[w.id]) { g.stroke(path(d)); if (fill) { g.fillStyle = fill; g.fill(path(d)); } }
   g.restore();
 }
+/** Прожектор у лапці друга: світить праворуч, a повертає. */
+export function drawLamp(g, x, y, a, s) {
+  g.save(); g.translate(x, y); g.rotate(a); g.scale(s, s); g.lineJoin = "round"; g.lineWidth = 7; g.strokeStyle = INK;
+  for (const [d, fill] of [["M-34,-16 H2 L22,-30 V30 L2,16 H-34Z", D], ["M-42,-10 H-32 V10 H-42Z", M], ["M20,-32 H32 V32 H20Z", Y], ["M31,-25 Q42,0 31,25Z", "#fffbe6"]]) { g.stroke(path(d)); g.fillStyle = fill; g.fill(path(d)); }
+  g.restore();
+}
 /** Ракета в польоті, носом уперед. */
 export function drawRocket(g, x, y, a, s) {
   g.save(); g.translate(x, y); g.rotate(a); g.scale(s, s); g.lineJoin = "round"; g.lineWidth = 6; g.strokeStyle = INK;

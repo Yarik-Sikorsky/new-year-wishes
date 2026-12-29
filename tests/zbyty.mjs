@@ -18,8 +18,8 @@ const run = async (width, height, way, no) => {
   await page.goto("http://localhost:8123/?demo"); await page.waitForFunction(() => document.body.innerText.includes("Друзі: 6")); await sleep(1500);
   await page.mouse.click(width < 760 ? 110 : 540, 130); await page.waitForSelector("#zbyty:not([hidden])", { timeout: 14000 }); await sleep(500); assert.equal(await page.evaluate(() => seen.length), 0, "шахед з'явився до питання"); await page.screenshot({ path: join(OUT, `${width}-pytaie.png`) });
   if (no) { await page.click("#zbyty button"); await page.waitForFunction(() => seen.length, { timeout: 11000 }); assert.ok(await page.$eval("#zbyty", (e) => e.hidden)); assert.deepEqual(errors, []); console.log(width, "«Ні»: гра не почалася, шахед полетів, як завжди"); return page.close(); }
-  await page.click("#zbyty .main"); await sleep(300); if (way === 1) { const x = width - 50 * height / 844, y = 300 * height / 844; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y - 90 * height / 844, { steps: 6 }); await page.mouse.up(); } else for (let i = 0; i < way; i++) { // список гортається і свайпом, і коліщатком
-    await page.mouse.wheel({ deltaY: 100 }); await sleep(420); } await sleep(500); await page.screenshot({ path: join(OUT, `${width}-${way}-vybir.png`) });
+  await page.click("#zbyty .main"); await sleep(300); if (way === 1) { const x = width - 50 * height / 844, y = 300 * height / 844; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + 90 * height / 844, { steps: 6 }); await page.mouse.up(); } else for (let i = 0; i < Math.abs(way - 2); i++) { // список гортається і свайпом, і коліщатком
+    await page.mouse.wheel({ deltaY: 100 * Math.sign(way - 2) }); await sleep(420); } await sleep(500); await page.screenshot({ path: join(OUT, `${width}-${way}-vybir.png`) });
   const u = height / 844, now = () => page.evaluate(() => seen.filter((s) => performance.now() - s[2] < 60).slice(-1)[0]);
   const snap = (n) => page.screenshot({ path: join(OUT, `${width}-${way}-${n}.png`) }), t0 = Date.now(); let n = 0;
   while (await page.$eval("#zbyto", (e) => e.hidden)) {

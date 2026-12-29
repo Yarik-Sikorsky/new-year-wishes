@@ -49,7 +49,7 @@ export function createGaze(canvas, alarmAt, onPlay = () => {}) {
     g.fillStyle = fill; g.beginPath(); g.arc(x - w / 2 + h / 2, y, h / 2, Math.PI / 2, Math.PI * 1.5); g.arc(x + w / 2 - h / 2, y, h / 2, -Math.PI / 2, Math.PI / 2); g.fill(); g.fillStyle = INK; g.fillText(text, x, y + size * 0.36);
   }
   const say = (id, text, life = 2600) => { bubbles = bubbles.filter((b) => b.id !== id); bubbles.push({ id, text, born: performance.now(), life }); };
-  const zbyty = createZbyty(canvas, { size: () => W, pill, onPlay: (yes) => { lit = []; fell = 0; bubbles = []; onPlay(yes); }, cheer: (text) => { const f = friends[Math.floor(Math.random() * Math.min(friends.length, MAX()))]; if (f) { f.hop = performance.now(); say(f.id, text, 1300); } } });
+  const zbyty = createZbyty(canvas, { size: () => W, team: () => friends.slice(0, MAX()).filter((f) => f.y !== undefined && f.p > 0.9), pill, onPlay: (yes) => { lit = []; fell = 0; bubbles = []; if (yes) friends.slice(0, 2).forEach((f, i) => say(f.id, i ? "І я!" : "Я світитиму!", 1800)); onPlay(yes); }, cheer: (text) => { const f = friends[Math.floor(Math.random() * Math.min(friends.length, MAX()))]; if (f) { f.hop = performance.now(); say(f.id, text, 1300); } } });
   /** Зорі, які ви запалили: з'єднуються по черзі. Перестали торкатися, і за три секунди вони швидко гаснуть одна за одною. */
   function drawLit(now) {
     if (lit.length && now - tapAt > REST) lit.forEach((s, i) => { s.out ??= now + i * 130; });

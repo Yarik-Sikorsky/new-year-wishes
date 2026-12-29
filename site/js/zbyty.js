@@ -2,7 +2,7 @@
 import { drawLongArm, nameLift, on } from "./paint.js";
 import { meow, puff, shot } from "./sound.js";
 import { BOOM, drawBoom, drawShahed, makeBoom, puffAt } from "./shahed.js";
-import { WEAPONS, drawRocket, drawWeapon, nameOf } from "./zbroya.js";
+import { WEAPONS, drawLamp, drawRocket, drawWeapon, nameOf } from "./zbroya.js";
 
 const H = 844, INK = "#0f0e0f", ROUND = 30, READY = 4, TAU = Math.PI * 2; // READY: секунди на вибір зброї, поки небо порожнє
 const PRAISE = ["Влучно!", "Так його!", "Є!", "Ще один!"];
@@ -11,8 +11,8 @@ const KINDS = [{ hp: 5, v: 1, s: 1, rare: 1 }, { hp: 5, v: 1.4, s: 0.78, rare: 0
 const SIZE = 0.66, BULLET = 1500, LIST = 300, STEP = 86; // LIST: висота середини списку зброї, STEP: крок між кружечками
 const clamp = (t, a = 0, b = 1) => Math.min(b, Math.max(a, t)), mix = (a, b, t) => a + (b - a) * t;
 
-/** size(): ширина сцени. pill: напис на плашці. cheer(текст): радіє друг. onPlay(чи грають). */
-export function createZbyty(canvas, { size, pill, cheer, onPlay }) {
+/** size(): ширина сцени. team(): друзі біля вікна [{ look, x, y, s }], вони світять прожекторами. pill: напис на плашці. cheer(текст): радіє друг. onPlay(чи грають). */
+export function createZbyty(canvas, { size, team, pill, cheer, onPlay }) {
   const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
   const go = el("section", { id: "zbyty", hidden: true }, el("h2", { textContent: "Летять шахеди!" }), el("p", { textContent: "Зіб'ємо їх разом?" }), el("div", { className: "duo" }, el("button", { type: "button", textContent: "Ні", onclick: () => { asking = false; refused = true; buttons(); } }), el("button", { type: "button", className: "main", textContent: "Збиваємо!", onclick: () => start() })));
   go.setAttribute("role", "status");
@@ -21,12 +21,13 @@ export function createZbyty(canvas, { size, pill, cheer, onPlay }) {
   let asking = false, refused = false, playing = false, allowed = true, open = false; // asking: саме питаємо, refused: на цю тривогу вже сказали «ні»
   let left = 0, time = 0, next = 0, last = 0, hits = 0, all = 0, head = 600, me = null, food = 2;
   let drones = [], flying = [], bits = [], smoke = [], booms = [], hand = null, lamp = null, fired = -9, ready = [], lock = null, dron = null;
-  let chosen = 0, scroll = 0, wide = 1, until = 0, pick = null, told = 0; // список зброї: обрана, де стоїть, наскільки розгорнутий, доки, палець на ньому, коли сказали підказку
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let chosen = 2, scroll = 2, touched = false, wide = 1, until = 0, pick = null, told = 0; // список зброї: обрана, де стоїть, наскільки розгорнутий, доки, палець на ньому, коли сказали підказку
 
   const buttons = () => { go.hidden = !open || !allowed || !asking || playing || !card.hidden; };
   function start() {
     playing = true; asking = false; left = ROUND; time = 0; next = READY; last = 0; hits = all = 0; drones = []; flying = []; bits = []; smoke = []; booms = []; hand = pick = lock = dron = null; lamp = { x: size() / 2, y: 300 }; fired = -9; ready = WEAPONS.map(() => 0);
-    scroll = chosen; wide = 1; until = READY + 0.6; told = 0; card.hidden = true; buttons(); onPlay(true);
+    scroll = chosen; touched = false; wide = 1; until = READY + 0.6; told = 0; card.hidden = true; buttons(); onPlay(true);
   }
   function stop() { if (!playing && card.hidden) return false; playing = false; card.hidden = true; hand = pick = null; buttons(); onPlay(false); return true; }
   function finish() {
@@ -72,13 +73,13 @@ export function createZbyty(canvas, { size, pill, cheer, onPlay }) {
   /* ---------- Пальці ---------- */
   const at = (e) => ({ x: (e.clientX * size()) / innerWidth, y: (e.clientY * H) / innerHeight });
   const aimAt = (e, p) => (e.pointerType === "touch" ? { x: p.x, y: p.y - 58 } : p); // цілимося трохи вище пальця, щоб він не закривав шахеда
-  const onList = (p) => p.x > size() - (wide > 0.5 ? 100 : 80) && Math.abs(p.y - LIST) < (wide > 0.5 ? 235 : 42);
+  const onList = (p) => p.x > size() - (wide > 0.5 ? 100 : 76) && Math.abs(p.y - LIST) < 215;
   const choose = (i) => { i = clamp(i, 0, WEAPONS.length - 1); if (i !== chosen) { chosen = i; lock = dron = null; told = Math.max(time, READY - 1.5); } until = Math.max(until, time + 1.5); };
   canvas.addEventListener("pointerdown", (e) => {
     if (!playing) return;
     const p = at(e); try { canvas.setPointerCapture(e.pointerId); } catch { /* і без цього працює */ }
-    if (onList(p) && (wide > 0.5 || !near(aimAt(e, p), 60).length)) { // під пальцем шахед: це постріл, а не список
-      if (!pick) pick = { id: e.pointerId, y0: p.y, from: scroll, was: wide > 0.5, moved: 0 }; return; }
+    if (onList(p) && !near(aimAt(e, p), wide > 0.5 ? 60 : 130).length) { // під пальцем шахед: це постріл, а не список
+      if (!pick) pick = { id: e.pointerId, y0: p.y, from: scroll, moved: 0 }; touched = true; return; }
     if (!hand) { hand = { id: e.pointerId }; lamp = aimAt(e, p); }
   });
   canvas.addEventListener("pointermove", (e) => {
@@ -87,17 +88,18 @@ export function createZbyty(canvas, { size, pill, cheer, onPlay }) {
     if (hand ? hand.id === e.pointerId : e.pointerType === "mouse" && !onList(p)) lamp = aimAt(e, p);
   });
   const up = (e) => {
-    if (pick?.id === e.pointerId) { const i = pick.moved > 8 ? Math.round(scroll) : pick.was ? Math.round(chosen + (at(e).y - LIST) / STEP) : chosen; pick = null; choose(i); return; }
+    if (pick?.id === e.pointerId) { const i = pick.moved > 8 ? Math.round(scroll) : Math.round(chosen + (at(e).y - LIST) / STEP); pick = null; choose(i); return; }
     if (hand?.id !== e.pointerId) return;
     hand = null; lock = null; if (playing && e.type === "pointerup" && !WEAPONS[chosen].hold && time >= ready[chosen] && lamp.y < head - 30) fire(chosen);
   };
   canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up);
-  canvas.addEventListener("wheel", (e) => { if (playing && !pick && Math.abs(e.deltaY) > 3 && time - (wheel ?? -9) > 0.12) { wheel = time; choose(chosen + Math.sign(e.deltaY)); } }, { passive: true });
+  canvas.addEventListener("wheel", (e) => { if (playing && !pick && Math.abs(e.deltaY) > 3 && time - (wheel ?? -9) > 0.12) { wheel = time; touched = true; choose(chosen + Math.sign(e.deltaY)); } }, { passive: true });
   let wheel = -9;
 
   function move(dt) {
     time += dt; if (time > READY) left -= dt; const W = size(), w = WEAPONS[chosen];
-    if (!pick) scroll += (chosen - scroll) * Math.min(1, dt * 14);
+    const sway = !touched && !calm && time > 0.5 && time < 2.9 ? Math.sin((time - 0.5) * 2.62) * 0.42 : 0; // список сам хитається туди-сюди: видно, що його гортають
+    if (!pick) scroll += (chosen + sway - scroll) * Math.min(1, dt * 14);
     wide += ((pick || time < until ? 1 : 0) - wide) * Math.min(1, dt * 9);
     if (time > next && left > 2.2) { spawn(); next = time + 1.2 - Math.min(time - READY, ROUND) * 0.018 + Math.random() * 0.3; }
     for (const d of drones) {
@@ -135,7 +137,12 @@ export function createZbyty(canvas, { size, pill, cheer, onPlay }) {
   function draw(g, sec) {
     const W = size(), mid = W / 2, w = WEAPONS[chosen];
     g.fillStyle = `rgba(8,9,40,${0.4 * clamp(time / 0.8)})`; g.fillRect(0, 0, W, 726);
-    for (const x of [W * 0.1, W * 0.9]) { const ex = x + (lamp.x - x) * 1.5, ey = 700 + (lamp.y - 700) * 1.5, q = g.createLinearGradient(x, 700, ex, ey); q.addColorStop(0, "rgba(255,246,205,.4)"); q.addColorStop(0.6, "rgba(255,246,205,.24)"); q.addColorStop(1, "rgba(255,246,205,0)"); g.fillStyle = q; g.beginPath(); g.moveTo(x - 6, 700); g.lineTo(ex - 78, ey); g.lineTo(ex + 78, ey); g.lineTo(x + 6, 700); g.fill(); }
+    const cats = team(); [W * 0.1, W * 0.9].slice(Math.min(2, cats.length)).forEach((x) => beam(g, { x, y: 700 }, lamp, 6)); // немає друзів біля вікна: світять із міста
+    cats.forEach((f, i) => { // перший світить туди, куди цілитеся, решта кожен свого шахеда
+      const side = f.x < mid ? 1 : -1, top = f.y - (nameLift(f.look) - 6) * f.s, from = { x: f.x + side * 74 * f.s, y: top - 26 * f.s }, other = drones.filter((d) => !d.gone).sort((a, b) => a.born - b.born)[i - 1], to = i && other ? where(other) : i && !drones.length ? { x: mid + Math.sin(sec * 0.8 + i * 2) * W * 0.3, y: 250 + Math.cos(sec * 0.6 + i) * 60 } : lamp;
+      const t = lights.get(f.id) ?? { ...to }; lights.set(f.id, t); t.x += (to.x - t.x) * 0.16; t.y += (to.y - t.y) * 0.16; const a = Math.atan2(t.y - from.y, t.x - from.x);
+      beam(g, { x: from.x + Math.cos(a) * 26 * f.s, y: from.y + Math.sin(a) * 26 * f.s }, t, 20 * f.s); on(g, null, () => drawLongArm(f.look, [from.x, top + 110 * f.s], [from.x, top + 14 * f.s], -60 * f.s, 0.62 * f.s)); drawLamp(g, from.x, from.y, a, 0.78 * f.s);
+    });
     outlined(g, String(hits), mid, 146, 64, "#ffd23f");
     for (const [th, col, part] of [[14, INK, 1], [8, "#ffffff55", 1], [8, "#fff", clamp(left / ROUND)]]) if (part > 0) { g.lineCap = "round"; g.strokeStyle = col; g.lineWidth = th; g.beginPath(); g.moveTo(mid - 70, 168); g.lineTo(mid - 70 + 140 * part, 168); g.stroke(); }
     for (const p of smoke) { const t = (time - p.born) / 1.5; puffAt(g, p.x, p.y - 12 * t, p.r * (1 + t * 1.6), "smoke", 0.85 * (1 - t)); }
@@ -160,6 +167,12 @@ export function createZbyty(canvas, { size, pill, cheer, onPlay }) {
     if (hand || time > READY - 0.5) for (const [th, col] of [[6, INK], [2.6, "#fff"]]) { g.strokeStyle = col; g.lineWidth = th; g.beginPath(); g.arc(lamp.x, lamp.y, 25, 0, TAU); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(lamp.x + x * 18, lamp.y + y * 18); g.lineTo(lamp.x + x * 33, lamp.y + y * 33); } g.stroke(); }
     if (time < 2.4) pill("Гортайте зброю збоку", mid - 40, 206, 17); else if (time - Math.max(told, 2.4) < 3) pill(w.hint, Math.min(mid, W - 200), 206, 16);
   }
+  /** Промінь від лампи до цілі й трохи далі, там він тане. */
+  function beam(g, s, to, half) {
+    const l = Math.hypot(to.x - s.x, to.y - s.y) || 1, c = (to.x - s.x) / l, q = (to.y - s.y) / l, far = l * 1.35, w = 52 * 1.35, x = s.x + c * far, y = s.y + q * far, f = g.createLinearGradient(s.x, s.y, x, y);
+    f.addColorStop(0, "rgba(255,246,205,.5)"); f.addColorStop(0.65, "rgba(255,246,205,.24)"); f.addColorStop(1, "rgba(255,246,205,0)"); g.fillStyle = f; g.beginPath(); g.moveTo(s.x - q * half, s.y + c * half); g.lineTo(x - q * w, y + c * w); g.lineTo(x + q * w, y - c * w); g.lineTo(s.x + q * half, s.y - c * half); g.fill();
+  }
+  const lights = new Map(); // куди зараз світить кожен друг
   /** Обране в лапці котика: ствол дивиться туди, куди цілитеся. */
   function held(g, w, sec) {
     const s = paw(), a = Math.atan2(lamp.y - s.y, lamp.x - s.x), t = clamp((time - fired) / (w.wait || 1)), gun = ["avt", "rpg", "pzrk"].includes(w.id), kick = clamp(1 - (time - fired) / 0.12) * (w.id === "avt" ? 5 : 14);
@@ -167,13 +180,13 @@ export function createZbyty(canvas, { size, pill, cheer, onPlay }) {
     if (gun) { if (w.id === "avt" && kick > 1 && hand) puffAt(g, s.x + Math.cos(a) * 74, s.y + Math.sin(a) * 74, 18, "yel", 0.8); return drawWeapon(g, w, food, s.x - Math.cos(a) * kick, s.y - Math.sin(a) * kick, 0.76, a, Math.cos(a) < 0 ? -1 : 1); }
     if (w.id === "drn" ? !dron && time >= ready[chosen] : t > 0.45 || fired < 0) drawWeapon(g, w, food, s.x, s.y - 14, 0.5 * (fired < 0 || w.id === "drn" ? 1 : clamp((t - 0.45) / 0.4)), w.id === "drn" ? 0 : Math.sin(sec * 3) * 0.08);
   }
-  /** Список зброї збоку, поверх котиків. Під час бою згортається до обраної. */
+  /** Список зброї збоку, поверх котиків. Під час бою обрана лишається яскравою, решта прозора. */
   function over(g) {
     if (!playing) return;
     const W = size(), e = wide, items = WEAPONS.map((w, i) => ({ w, i, d: i - scroll })).sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
     for (const { w, i, d } of items) {
-      const f = Math.abs(d), main = clamp(1 - f), alpha = (f <= 1 ? 1 : f < 2 ? mix(1, 0.6, f - 1) : clamp(0.6 - (f - 2) * 1.4)) * mix(main, 1, e); if (alpha < 0.03) continue;
-      const r = mix(mix(27, 33, clamp(2 - f)), mix(30, 47, e), main), x = W - mix(mix(46, 50, clamp(2 - f)), mix(42, 62, e), main) + (1 - e) * (1 - main) * 60, y = LIST + Math.sign(d) * (f <= 1 ? f * 92 : 92 + (f - 1) * 78);
+      const f = Math.abs(d), main = clamp(1 - f), alpha = (f <= 1 ? 1 : f < 2 ? mix(1, 0.6, f - 1) : clamp(0.6 - (f - 2) * 1.4)) * mix(mix(0.3, 1, main), 1, e); if (alpha < 0.03) continue;
+      const r = mix(mix(27, 33, clamp(2 - f)) * mix(0.82, 1, e), mix(36, 47, e), main), x = W - mix(mix(46, 50, clamp(2 - f)) - 10 * (1 - e), mix(46, 62, e), main), y = LIST + Math.sign(d) * (f <= 1 ? f * 92 : 92 + (f - 1) * 78);
       g.globalAlpha = alpha; g.fillStyle = main > 0.5 ? "#ffc93c" : "#ffffffe6"; g.beginPath(); g.arc(x, y, r, 0, TAU); if (main > 0.5) { g.strokeStyle = INK; g.lineWidth = 7; g.stroke(); } g.fill();
       drawWeapon(g, w, food, x, y, r / 116, w.id === "strava" || w.id === "drn" || w.id === "bnk" ? 0 : -0.5);
       const wait = ready[i] - time; if (i === chosen && w.wait > 0.5 && wait > 0) { ring(g, x, y, r + 1, 1, 7, INK); ring(g, x, y, r + 1, clamp(1 - wait / w.wait), 5, "#2fcf9a"); } // перезаряджання

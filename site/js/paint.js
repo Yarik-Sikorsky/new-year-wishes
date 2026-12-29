@@ -1,5 +1,5 @@
 // Малюнок на canvas: рівна заливка й товста чорна лінія. Лише малює, нічого не знає про гру.
-import { COATS, HATS as MORE_HATS, IRIS, bridge, face, mouth, overEye, shine, underEye } from "./looks.js";
+import { COATS, HATS as MORE_HATS, IRIS, beard, bridge, face, mouth, overEye, shine, underEye } from "./looks.js";
 export const INK = "#0f0e0f";
 let g, seed = 5;
 /** Малює на вказаному полотні. Однакове зерно дає однаковий малюнок. */
@@ -59,7 +59,7 @@ export function drawCat(c) {
   if (c.size === 7) mirror(() => P("M99,-68 Q108,-20 100,24 Q76,8 56,6 Q80,-30 99,-68Z", "rgba(0,0,0,.17)"));
   else if (c.size !== 8) mirror(() => P("M77,-24 Q88,8 91,22 Q72,12 56,10 Q68,-8 77,-24Z", "rgba(0,0,0,.17)"));
   P(body, null, 8);
-  if (c.size === 8) mirror(() => P("M44,-7 Q88,-20 106,34 Q108,46 96,44 Q62,36 44,-7Z", c.coat === 4 ? c.dark : mix(c.col, "#000000", 0.14), 7)); // капловухий
+  if (c.size === 8 && c.hat !== 9 && c.hat !== 12) mirror(() => P("M44,-7 Q88,-20 106,34 Q108,46 96,44 Q62,36 44,-7Z", c.coat === 4 ? c.dark : mix(c.col, "#000000", 0.14), 7)); // капловухий
   if (c.size === 10) mirror(() => { P("M80,-42 L98,-78 M76,-42 L80,-76 M85,-34 L108,-60", null, 7); P("M106,82 L146,104 L116,112 L142,138 L110,136", c.col, 7); }); // китички й баки рисі
   if (c.size === 9) mirror(() => P("M126,116 q10,14 2,30", null, 5));
   if (c.size === 5) P("M-86,214 Q-44,250 0,222 Q44,250 86,214 M0,222 V262", null, 6); // груди качка
@@ -123,7 +123,7 @@ export function drawFace(c, { mood, blink, look = [0, 0] } = {}) {
     g.restore();
   });
   if (c.eyes === 5) P("M-15,68 Q0,58 15,68", null, 7, "#b5352c");
-  bridge(c, mood);
+  bridge(c, mood); beard(c);
   if (c.whisk === 5) { P("M-84,104 Q-62,96 -40,108 Q0,96 40,108 Q62,96 84,104 Q104,136 84,158 Q84,190 54,196 Q38,226 0,232 Q-38,226 -54,196 Q-84,190 -84,158 Q-104,136 -84,104Z", "#fbf8f0", 6.5); P("M-34,168 q-6,14 4,26 M34,168 q6,14 -4,26 M0,176 v26", null, 4, "#b9b1a0"); }
   if (mouth(c, mood)) { /* помаду намальовано */ }
   else if (mood === "laugh") { P("M-36,106 Q0,116 36,106 Q34,160 0,160 Q-34,160 -36,106Z", RED, 6); P("M-20,150 Q0,128 20,150 Q12,157 0,157 Q-12,157 -20,150Z", "#ee8f8a"); }

@@ -56,7 +56,7 @@ try {
   // 5. Шапка відкрилася: час побачили, «Поділитися» пораховано
   const done = await fetch(`http://127.0.0.1:8181/v1/projects/demo-wishes/databases/(default)/documents/rooms/${id}?updateMask.fieldPaths=drawAt`, { method: "PATCH", headers: { authorization: "Bearer owner", "content-type": "application/json" }, body: JSON.stringify({ fields: { drawAt: { timestampValue: new Date(Date.now() - 4000).toISOString() } } }) });
   assert.ok(done.ok);
-  await b.page.reload(); await b.has("Усі результати"); await b.click("Усі результати"); await b.has("Кому що дісталося");
+  await b.page.reload(); await b.has("Усі результати"); await b.click("Усі результати"); await b.page.waitForSelector("#foto:not([hidden])"); await b.page.click("#foto .shut"); await b.has("Кому що дісталося");
   await until("час відкриття", (l) => l.find((r) => r.src === "druh" && r.open?.[id] >= 0 && r.open[id] < 120));
   const share = await b.page.$(".me .shr"); assert.ok(share); await share.click(); await wait(2500); await b.click("Надіслати"); await until("поділитися", (l) => l.find((r) => r.src === "druh" && r.share));
 

@@ -3,7 +3,7 @@ import { on, ALARM, ARM_TOP, ARM_WIDTH, ARMS, CAT, SCALE, catSide, drawArm, draw
 import { drawSparks, drawWand, waveAt } from "./sparkler.js";
 import { drawSky } from "./view.js";
 import { drawBackCat, duckAt } from "./gaze.js";
-import { drawCloud, drawWriter, kind as penKind, penFace } from "./pyshe.js";
+import { drawWriter, penFace } from "./pyshe.js";
 import { drawBack, drawFrameOf, drawFront, drawGarlandOf, drawHatOf, drawLive, drawMood, drawTableOf, drawTreeOf, glowOf, hangOf, isLit, paneOf } from "./rooms.js";
 import { hash } from "./cats.js";
 import { FOODS, IDLE, MEAL, drawFood, drawHeld, isFood, mealAt } from "./food.js";
@@ -461,7 +461,7 @@ export function createScene(canvas) {
         if (Math.abs(s.x + s.arm * 172 * s.s - W / 2) > W / 2) s.arm *= -1; // не за край екрана
         const [a, b] = drawHeld(view, s.look, s.arm, s.food, m ?? IDLE); s.held = [s.x + a * s.s, s.t - up + b * s.s];
       }
-      if (s.pen) { s.penDir = s.x < W / 2 - 8 ? -1 : 1; drawWriter(view, s.look, penKind(), s.penDir, penT, ease(s.pen), s.row > 0); }
+      if (s.pen) drawWriter(view, s.look, s.x < W / 2 - 8 ? -1 : 1, penT, ease(s.pen), s.row > 0);
       if (final) {
         // Запалюють по черзі від середини. За повним столом лапка з вогником до середини, щоб не виходила за край
         const joy = last60 <= 10, side = s.x < W / 2 - 8 ? -1 : 1, on60 = Math.min(1, Math.max(0, (now - lit - 700 - (Math.abs(s.x - W / 2) / W) * 2600 - s.row * 420) / 500));
@@ -476,7 +476,7 @@ export function createScene(canvas) {
     const names = () => { for (const w of watchers) if (w.p > 0.9) label(w); for (const s of [...seats].sort((a, b) => b.row - a.row)) if (s.away < 0.1) label(s.dir && hug ? { ...s, x: s.x + s.dir * hug * s.near * 1.6 } : s); };
     if (!final) names();
     view.drawImage(table, 0, jump(1) * 16 + (jump(1) ? 3 : 0), W, H);
-    on(view, null, () => { for (const s of seats) if (s.row === 0) for (const q of [-1, 1]) if (s.arm !== q && !(s.pen && penKind() !== 3) && !(hug > 0.25 && s.dir === q) && s.away < 0.1 && bravo < 0.05) drawPaw(s.look, ...pawAt(W, s, q), s.s); });
+    on(view, null, () => { for (const s of seats) if (s.row === 0) for (const q of [-1, 1]) if (s.arm !== q && !s.pen && !(hug > 0.25 && s.dir === q) && s.away < 0.1 && bravo < 0.05) drawPaw(s.look, ...pawAt(W, s, q), s.s); });
     if (stage !== "table" || final || alarm || calm) nextMeal = now + 4000;
     else if (now > nextMeal) { nextMeal = now + 9000 + Math.random() * 9000; const free = seats.filter((s) => s.food !== null && !s.away && !s.trip && !s.meal && !s.pet && !s.pen); if (free.length) eat(any(free)); }
     { const [a, b] = radioAt(W), press = tuner ? pressAt((now - tuner.born) / TRIP) : 0; on(view, null, () => drawRadio(a, b + press * 2.5, radioOn() || !!tuner?.done, calm ? 0.4 : sec, 0.92)); }
@@ -491,7 +491,6 @@ export function createScene(canvas) {
     // Гірлянда: по черзі хвиля, перемикання через одну й повільне дихання. Світить і в темряві
     const show = Math.floor(sec / 7) % 3;
     on(view, null, () => lights.bulbs.forEach((b, i) => { const want = calm ? 0.75 : show === 0 ? 0.12 + 0.88 * Math.max(0, Math.sin(sec * 3.2 - i * 0.75)) : show === 1 ? ((i + Math.floor(sec * 1.4)) % 2 ? 1 : 0.1) : 0.55 + 0.4 * Math.sin(sec * 1.5); b.power = (b.power ?? want) + (want - (b.power ?? want)) * 0.22; glowOf(view, style[4], b, i, b.power); }));
-    if (penKind() === 3) for (const s of seats) if (s.pen) { const size = Math.max(0.62, Math.min(1, s.s / 0.34)), side = s.x + s.penDir * (80 * s.s + 72 * size) > W - 4 || s.x + s.penDir * (80 * s.s + 72 * size) < 4 ? -s.penDir : s.penDir; drawCloud(view, s.x + side * 84 * s.s, s.t + 34 * s.s, side, (now - s.penAt) / 1000, ease(s.pen), size); }
     drawWords(now); // поверх гірлянди, щоб репліки читалися
     for (const f of flying) f(now);
   }

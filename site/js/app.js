@@ -7,7 +7,7 @@ import { createMaker } from "./maker.js";
 import { phoneBack } from "./back.js";
 import { isFood } from "./food.js";
 import { createSnack, mountBite } from "./snack.js";
-import { createWriting, mountWriter } from "./pyshe.js";
+import { createWriting } from "./pyshe.js";
 import { createDresser } from "./dresser.js";
 import { createGaze } from "./gaze.js";
 import { styleCode, styleFrom } from "./rooms.js";
@@ -307,10 +307,10 @@ function showRoom(room) {
   const offer = h("div", { className: "offer", role: "status", hidden: true }, h("b", { textContent: "Є! Уже в котошапці" }), h("p", { textContent: "Влаштуй таку саму для своїх" }), button("Створити свій стіл", ownTable, "main"), h("button", { type: "button", className: "close", ariaLabel: "Закрити", textContent: "×", onclick: () => (offer.hidden = true) }));
   let offered = !store.demo && saved("offered", false);
   const cardForm = h("form", { className: "sticker" }, myCat, guest, offer, h("div", { className: "row top" }, heading, mineLink), text, h("div", { className: "row" }, h("label", { className: "check" }, sign, "Підписати"), cancel, save));
-  cleanup.push(mountBite(h, myCat, guest, () => ({ look: cats.get(me), food: myFood(), busy: view !== "table" || Boolean(wand) || Boolean(writing.since) }), wake));
-  // Поки ви пишете, котик теж пише, і це бачать друзі. Текст нікуди не йде, лише «пише» або «кинув»
+  cleanup.push(mountBite(h, myCat, guest, () => ({ look: cats.get(me), food: myFood(), busy: view !== "table" || Boolean(wand) }), wake));
+  // Поки ви пишете, друзі бачать, що ваш котик пише; на вашому екрані він не змінюється (рішення власника 29.12). Текст нікуди не йде, лише «пише» або «кинув»
   const writing = createWriting(text, store, room.id, me, (ids) => scene.writers(ids), (id) => scene.threw(id));
-  cleanup.push(mountWriter(h, myCat, () => ({ look: cats.get(me), since: view === "table" && !wand ? writing.since : 0, away: guest.style.visibility === "visible" })), () => writing.end());
+  cleanup.push(() => writing.end());
   $("test").onclick = () => { store.fastForward(room.drawAt - store.now() > 61000 ? room.drawAt - 60500 : room.drawAt); tick(); }; // спершу остання хвилина, потім одразу 00:00
   function edit(card) {
     editing = card;

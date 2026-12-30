@@ -36,7 +36,7 @@ const keep = (key, value) => { try { localStorage.setItem(key, value); } catch {
 
 /** store: сховище гри; came: що було в адресі, коли людина прийшла. Усі дії безпечні: ніколи не кидають помилок і нічого не чекають. */
 export function createStats(came) {
-  let store = null, mine = null, off = false, ms = null, timer = null, job = Promise.resolve();
+  let store = null, mine = null, off = false, signed = false, ms = null, timer = null, job = Promise.resolve();
   let wait; // що ще не надіслано
   const early = []; // події, які сталися до запуску
   const safe = (f) => (...args) => { try { return f(...args); } catch (e) { console.warn("лічильник", e); } };
@@ -68,6 +68,8 @@ export function createStats(came) {
       for (const [k, v] of Object.entries(now.maps)) mine[k] = { ...mine[k], ...v };
       for (const [k, v] of Object.entries(now.add)) mine[k] = { ...mine[k], ...v };
     }).catch((e) => { if (e?.code === "unavailable" && !mine) return; console.warn("лічильник вимкнено", e?.code ?? e); off = true; }); // немає інтернету: спробуємо з наступною подією
+    // Вхід через Google пишемо окремо: поки правила бази старі, вона відмовить лише в цьому, а решта лічильника працює далі
+    job = job.then(async () => { if (off || !signed || !mine?.src || mine.google) return; try { await store.saveStats({ ...fresh(), stamp: ["google"] }); mine.google = true; } catch (e) { signed = false; console.warn("лічильник: вхід не записано", e?.code ?? e); } });
     return job;
   }
   const map = (key, id, n) => { if (mine?.[key]?.[id] === undefined && wait.maps[key]?.[id] === undefined && size(key) >= 50) return; (wait.maps[key] ??= {})[id] = n; };
@@ -88,6 +90,8 @@ export function createStats(came) {
       store = s; early.splice(0).forEach((f) => f()); flush();
     }),
     step: safe(step),
+    /** Увійшов через Google: лише сам факт, без пошти й імені. */
+    google: safe(later(() => { signed = true; flush(); })),
     /** Накрив стіл. */
     own: safe(later((room) => { if (!isReal(room)) return; (wait.union.own ??= []).push(room.id); flush(); })),
     /** Сидить за столом, n: скільки його побажань зараз у шапці. */

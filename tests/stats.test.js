@@ -1,7 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { deviceOf, errorKey, isReal, kyivDay, readSource, sourceOf } from "../site/js/stats.js";
-import { asText, report } from "../site/js/report.js";
+import { createStats, deviceOf, errorKey, isReal, kyivDay, readSource, sourceOf } from "../site/js/stats.js";
+import { asText, report, tableIds, withoutTrials } from "../site/js/report.js";
+import { byHour, kyivHour, midnight, pace, series } from "../site/js/dynamika.js";
+import { cleanMoney, dropAd, finance, forecast, readAmount, saveAd, verdict } from "../site/js/finansy.js";
+import { ceiling } from "../site/js/chart.js";
+import { demoData } from "../site/js/stat-demo.js";
 
 test("позначка джерела: читається, перевіряється й зникає з адреси, решта лишається", () => {
   const go = (s, h = "") => readSource(s, h), T = "#AbCdEfGhIjKlMnOpQrSt";
@@ -45,4 +49,46 @@ test("чужі дані не ламають сторінку й не потра�
   const junk = [null, 5, "x", {}, { first: "вчора", src: { a: 1 }, own: "A", seats: [1], thrown: { x: "5" }, err: 7, open: null, dev: 5 }, { first: D, src: "<img src=x>", seats: { "<b>": 9e9, C: -1, E: 21 }, thrown: { "2026-12-29": 1.5 }, dev: "constructor-__proto__", ms: "швидко", err: { "2026-12-29_щось_<b>": 1 } }, ...list];
   const r = report(junk, null, D); assert.equal(r.alive, 1); assert.equal(r.wishes, 3); assert.equal(r.errors.at(-1).where, "Інший пристрій");
   const text = asText(report(list, null, D), "увесь час"); assert.match(text, /Живі столи: 1 із 2/); assert.ok(!/\bA\b|\bB\b/.test(text)); assert.match(asText(report([], null, D), "сьогодні"), /ще немає даних/);
+});
+
+test("стерті столи пробні: зникають вони й ті, хто сидів лише за ними", () => {
+  const l = [{ src: "nevidomo", first: D, cat: D, own: ["T1"], seats: { T1: 3 } }, { src: "druh", first: D, cat: D, seats: { T1: 1, B: 2 }, own: [] }, { src: "reklama-1", first: D }];
+  const r = report(withoutTrials(l, new Set(["T1"])), null, D); assert.deepEqual([r.tables, r.cats, r.wishes, r.total], [1, 1, 2, 2]); assert.equal(withoutTrials(l, new Set()), l);
+  assert.deepEqual(tableIds([...l, null, { own: ["../users", "A".repeat(20)] }]), ["A".repeat(20)]);
+});
+test("динаміка: години, дні, накопичення, фільтр за джерелом, київський час", () => {
+  assert.equal(midnight("2026-12-29"), Date.UTC(2026, 11, 28, 22)); assert.equal(midnight("2026-07-01"), Date.UTC(2026, 5, 30, 21)); assert.equal(kyivHour(D), 12);
+  const people = list.filter((p) => !p.moved), s = series(people, "cats", "all", null, D);
+  assert.deepEqual(s.slots.map((x) => [x.name, x.n, x.total]), [["28.12", 1, 1], ["29.12", 1, 2]]);
+  const t = series(people, "opened", "today", null, D); assert.equal(t.slots.length, 13); assert.equal(t.length, 24); assert.deepEqual([t.slots.at(-1).n, t.slots.at(-1).total, t.slots[0].total], [2, 3, 1]);
+  const three = series(people, "opened", "three", null, D); assert.equal(three.slots.reduce((a, x) => a + x.n, 0), 3); assert.equal(three.length, 24);
+  assert.deepEqual(series(people, "wishes", "today", null, D).slots.map((x) => x.n), [0, 1, 2]); assert.equal(series(people, "opened", "all", "reklama", D).slots.at(-1).total, 1);
+  assert.equal(series(people, "tables", "all", null, D).slots.at(-1).total, 2); assert.equal(byHour(people)[12].n, 3); assert.deepEqual(pace(people, "opened", D), { today: 2, then: 1, yesterday: 1 });
+  assert.equal(series([], "cats", "all", null, D).slots.length, 1); assert.deepEqual([0, 1, 3, 7, 23, 100, 101].map(ceiling), [2, 2, 4, 10, 40, 100, 200]);
+});
+test("гроші: ціни, друзі від реклами, порожні й погані значення", () => {
+  const people = [{ src: "reklama-1", first: D, cat: D, wish: D, own: ["R"], seats: { R: 1 } }, { src: "reklama-1", first: D }, { src: "druh", first: D, cat: D, seats: { R: 2 }, own: ["R2"] }, { src: "druh", first: D, cat: D, seats: { R2: 1 } }, { src: "druh", first: D, cat: D, seats: { чужий: 1 } }, { src: "threads-1", first: D, cat: D }];
+  let m = saveAd(cleanMoney({}), "reklama-1", { spent: 4, shows: 1000, clicks: 10 }, "2026-12-29"); m = saveAd(m, "reklama-1", { spent: 6, shows: 2000, clicks: 20 }, "2026-12-30");
+  const f = finance(people, { ...m, jar: 84, rate: 42, other: 1 }), a = f.ads[0];
+  assert.deepEqual([a.spent, a.opened, a.cats, a.catsAll, a.friends, a.tables, a.alive], [6, 2, 1, 3, 2, 2, 1]); assert.deepEqual([a.perOpen, a.perCat, a.perCatAll, a.perAlive, a.perThousand, a.perClick, a.ctr, a.arrived], [3, 6, 2, 6, 3, 0.3, 0.01, 0.1]);
+  assert.deepEqual([f.costs, f.income, f.balance], [7, 2, -5]); assert.deepEqual(forecast(f, 12), { opened: 4, cats: 2, alive: 2 }); assert.match(verdict(f)[0], /замало/);
+  const none = finance(people, null); assert.deepEqual([none.total.spent, none.total.perCat, none.unpaid, none.balance], [0, null, ["reklama-1"], null]); assert.equal(forecast(none, 5), null); assert.equal(finance(people, { jar: 100 }).income, null);
+  assert.deepEqual(dropAd(m, "reklama-1").ads, {}); assert.deepEqual(["7,5", " 1 200 ", "", "-3", "сім", "1.2.3"].map(readAmount), [7.5, 1200, null, undefined, undefined, undefined]);
+  assert.deepEqual(cleanMoney({ ads: { "<b>": { days: { "2026-12-30": 1 } }, "reklama-2": { days: { x: 1, "2026-12-30": -1 } } }, jar: "багато", rate: 0 }), { ads: {}, jar: null, other: null, rate: null });
+  // Двоє запросили одне одного: пошук першого джерела не зациклюється
+  finance([{ src: "druh", own: ["X"], seats: { Y: 1 } }, { src: "druh", own: ["Y"], seats: { X: 1 } }], m);
+});
+test("приклад без бази рахується, як справжні записи", () => { const d = demoData(D), r = report(d.list, null, D), f = finance(d.list, d.money); assert.ok(r.cats > 30 && r.alive > 5 && f.total.alive > 0 && r.wishes > 50); });
+
+test("вхід через Google: рахує людей, старий запис після переходу не враховує", () => {
+  const l = [{ src: "nevidomo", first: Y, google: D }, { src: "druh", first: D, google: D, moved: true }, { src: "druh", first: D, google: "так" }]; assert.equal(report(l, null, D).google, 1); assert.equal(report(l, "2026-12-28", D).google, 0); assert.match(asText(report(l, null, D), "усе"), /Увійшли через Google: 1/);
+});
+test("старі правила відмовили у вході через Google: решта лічильника працює далі", async () => {
+  const kept = globalThis.location, sent = []; Object.defineProperty(globalThis, "location", { value: { hostname: "kotoshapka.com.ua" }, configurable: true, writable: true });
+  try {
+    const stats = createStats({ from: "threads-1", table: false, off: false }), room = { id: "A".repeat(20), drawAt: Date.UTC(2026, 11, 31, 22) }, pause = (ms) => new Promise((r) => setTimeout(r, ms));
+    stats.start({ demo: false, loadStats: async () => null, saveStats: async (x) => { if (x.stamp.includes("google")) { assert.deepEqual([x.stamp, x.set, x.union, x.maps, x.add], [["google"], {}, {}, {}, {}]); sent.push("google"); throw Object.assign(new Error(), { code: "permission-denied" }); } sent.push(x); } }, false);
+    stats.google(); await pause(1500); stats.wish(room); await pause(1500);
+    assert.equal(sent[1], "google"); assert.equal(sent.length, 3); assert.ok(sent[2].stamp.includes("wish"));
+  } finally { Object.defineProperty(globalThis, "location", { value: kept, configurable: true, writable: true }); }
 });

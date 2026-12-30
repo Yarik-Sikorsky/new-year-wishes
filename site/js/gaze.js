@@ -2,6 +2,7 @@
 import { ALARM, E, P, catSide, drawAlarm, drawCat, drawPaw, nameLift, on } from "./paint.js";
 import { drawSky } from "./view.js";
 import { comet, spark } from "./nebo.js";
+import { cut } from "./fit.js";
 import { ALL, drawFound, drawName, drawSamples, findSky, nameOf } from "./suzirya.js";
 import { drawLive, drawView, raised } from "./rooms.js";
 import { meow } from "./sound.js";
@@ -44,8 +45,8 @@ export function createGaze(canvas, alarmAt, onPlay = () => {}) {
     return n ? { x: W / 2 + side * (W / 2 - 122), t: 498, s: 0.46 } : { x: W / 2 + side * (W / 2 - 54), t: 548, s: 0.64 };
   }
   const MAX = () => (W > 760 ? 6 : 4);
-  function pill(text, x, y, size, fill = "#fff") {
-    g.font = `700 ${size}px Rubik, sans-serif`; g.textAlign = "center"; const w = g.measureText(text).width + size * 1.4, h = size * 1.7; x = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, x));
+  function pill(text, x, y, size, fill = "#fff", max = W - 12 - size * 1.4) {
+    g.font = `700 ${size}px Rubik, sans-serif`; g.textAlign = "center"; text = cut(g, text, max); const w = g.measureText(text).width + size * 1.4, h = size * 1.7; x = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, x));
     g.fillStyle = fill; g.beginPath(); g.arc(x - w / 2 + h / 2, y, h / 2, Math.PI / 2, Math.PI * 1.5); g.arc(x + w / 2 - h / 2, y, h / 2, -Math.PI / 2, Math.PI / 2); g.fill(); g.fillStyle = INK; g.fillText(text, x, y + size * 0.36);
   }
   const say = (id, text, life = 2600) => { bubbles = bubbles.filter((b) => b.id !== id); bubbles.push({ id, text, born: performance.now(), life }); };
@@ -98,7 +99,7 @@ export function createGaze(canvas, alarmAt, onPlay = () => {}) {
         hold(f.look, f.x, low * ease(f.p), 112 * f.s, f.s);
         g.save(); g.translate(f.x, y); g.scale(f.s, f.s); g.rotate(Math.sign(W / 2 - f.x) * 0.03); drawBackCat(g, f.look, calm ? 0 : Math.sin(sec * 1.8 + i * 2)); g.restore(); f.y = y;
       }
-      for (const f of shown) { const top = f.y - (nameLift(f.look) - 4) * f.s - 12; pill(f.name, f.x, top, 15); const b = bubbles.find((x) => x.id === f.id && now - x.born < x.life && now > x.born); if (b) pill(b.text, f.x, top - 32, 17, "#ffd23f"); }
+      for (const f of shown) { const top = f.y - (nameLift(f.look) - 4) * f.s - 12; pill(f.name, f.x, top, 15, "#fff", shown.length > 1 ? 112 : 220); const b = bubbles.find((x) => x.id === f.id && now - x.born < x.life && now > x.born); if (b) pill(b.text, f.x, top - 32, 17, "#ffd23f"); }
       if (friends.length > shown.length && !zbyty.busy) pill(`і ще ${friends.length - shown.length}`, W - 50, 182, 15);
       drawMe(sec, low); zbyty.over(g);
       const b = bubbles.find((x) => x.id === "me" && now - x.born < x.life); if (b) pill(b.text, W / 2, 548 + 110 * low, 16, b.text[0] === "Ф" ? "#ffd23f" : "#fff");

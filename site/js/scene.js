@@ -1,4 +1,5 @@
 // Жива сцена: хто де сидить, куди дивиться, як летить листочок. Не знає правил гри і не чіпає базу.
+import { cut, list } from "./fit.js";
 import { on, ALARM, ARM_TOP, ARM_WIDTH, ARMS, CAT, SCALE, catSide, drawArm, drawCat, drawClap, drawFace, drawFluff, drawHeart, drawHat, drawHatTop, drawHug, drawLongArm, drawPaw, drawRadio, drawSlip, garland, nameLift, pawAt, radioAt, sparkle, tableEdge, treeAt } from "./paint.js";
 import { drawSparks, drawWand, waveAt } from "./sparkler.js";
 import { drawSky } from "./view.js";
@@ -114,11 +115,11 @@ const ramp = (t, a, b) => ease(Math.min(1, Math.max(0, (t - a) / (b - a))));
 const awayAt = (t) => ramp(t, 0, 0.14) * (1 - ramp(t, 0.88, 1)); // 1: за столом його вже немає
 const pressAt = (t) => (t > 0.36 && t < 0.52 ? Math.max(0, Math.sin((t - 0.36) * (Math.PI / 0.04))) : 0); // лапка двічі тисне на ручку приймача
 const hereAt = (t) => ramp(t, 0.15, 0.27) * (1 - ramp(t, 0.79, 0.87)); // 1: він поруч із вами
-/** Ваш котик, друг поруч і підпис. friend null: лише підпис про тих, хто приходив без вас. born: той самий початок, що й у сцени. */
-export function visit(canvas, look, friend, kind, text, born = performance.now()) {
+/** Ваш котик, друг поруч і підпис. say: [ім'я, що робить] або { lead, names } для кількох, друга лінія. friend null: лише підпис про тих, хто приходив без вас. born: той самий початок, що й у сцени. */
+export function visit(canvas, look, friend, kind, say, born = performance.now()) {
   const q = Math.min(devicePixelRatio || 1, 2), w = 340, h = 200, g = canvas.getContext("2d"), life = friend ? TRIP : 3800, turn = (canvas.turn = {}), own = canvas.previousElementSibling;
   canvas.width = w * q; canvas.height = h * q; canvas.style.visibility = "visible"; own.style.opacity = 0;
-  const cx = w - 72, edge = h - 11, s = 0.3, fx = cx - 88; // edge: край стікера, fx: місце друга
+  let lines = null; const cx = w - 72, edge = h - 11, s = 0.3, fx = cx - 88; // edge: край стікера, fx: місце друга
   const step = (now) => {
     if (canvas.turn !== turn) return;
     const t = (now - born) / life, sec = (now - born) / 1000;
@@ -145,13 +146,15 @@ export function visit(canvas, look, friend, kind, text, born = performance.now()
     });
     // Підпис: така сама хмаринка, як у котів за столом. Друг поруч: вона над ним, інакше збоку від вашого котика
     g.globalAlpha = friend ? Math.min(1, Math.max(0, here - 0.7) * 5) : shown; g.font = "700 16px Rubik, sans-serif"; g.textAlign = "left";
-    const tw = Math.min(g.measureText(text).width, 236), r = 12, right = friend ? Math.max(tw / 2 + 16, fx - 34) + tw / 2 + 12 : cx - 48, a = right - tw - 24, b = friend ? 26 : 146, d = b + 36;
+    const room = friend ? 236 : 180; // скільки місця для тексту
+    lines ??= say.lead ? [say.lead, list(g, say.names, room)] : [cut(g, say[0], room - g.measureText(" " + say[1]).width) + " " + say[1]]; // імена вміщуються завжди
+    const tw = Math.max(...lines.map((l) => g.measureText(l).width)), r = 12, right = friend ? Math.max(tw / 2 + 16, fx - 34) + tw / 2 + 12 : cx - 48, a = right - tw - 24, high = 16 + 20 * lines.length, b = friend ? 26 : 182 - high, d = b + high;
     g.beginPath(); g.moveTo(a + r, b); g.arcTo(right, b, right, d, r);
     if (!friend) { g.lineTo(right, b + 13); g.lineTo(right + 10, b + 23); g.lineTo(right - 1, b + 27); }
     g.arcTo(right, d, a, d, r);
     if (friend) { g.lineTo(fx + 8, d); g.lineTo(fx, d + 11); g.lineTo(fx - 8, d); }
     g.arcTo(a, d, a, b, r); g.arcTo(a, b, right, b, r); g.closePath();
-    g.lineJoin = "round"; g.strokeStyle = "#0f0e0f"; g.lineWidth = 5; g.fillStyle = "#fff"; g.stroke(); g.fill(); g.fillStyle = "#0f0e0f"; g.fillText(text, a + 12, b + 24, 236); g.globalAlpha = 1;
+    g.lineJoin = "round"; g.strokeStyle = "#0f0e0f"; g.lineWidth = 5; g.fillStyle = "#fff"; g.stroke(); g.fill(); g.fillStyle = "#0f0e0f"; lines.forEach((l, i) => g.fillText(l, a + 12, b + 24 + i * 20)); g.globalAlpha = 1;
   };
   requestAnimationFrame(step);
 }
@@ -244,9 +247,7 @@ export function createScene(canvas) {
   // Ім'я на білій плашці. Без roundRect: на iPhone з iOS 15 його немає, і зникав увесь стіл
   function label(s, size = Math.max(13, (13 * H) / innerHeight)) {
     const max = Math.max(60, (isFull(seats.length, W) ? 230 : 262) * s.s);
-    let text = s.name;
-    view.font = `700 ${size}px Rubik, sans-serif`;
-    if (view.measureText(text).width > max) { while (text.length > 2 && view.measureText(text + "…").width > max) text = text.slice(0, -1); text += "…"; }
+    view.font = `700 ${size}px Rubik, sans-serif`; const text = cut(view, s.name, max);
     const w = view.measureText(text).width + size * 1.4, x = Math.max(w / 2 + 3, Math.min(W - w / 2 - 3, s.x)), h = size * 1.6, y = s.t - (nameLift(s.look) - 6) * s.s - s.hop - h;
     view.textAlign = "center"; view.fillStyle = focus !== null && s.id === focus ? "#ffc93c" : "#ffffff"; view.beginPath(); view.arc(x - w / 2 + h / 2, y + h / 2, h / 2, Math.PI / 2, Math.PI * 1.5); view.arc(x + w / 2 - h / 2, y + h / 2, h / 2, -Math.PI / 2, Math.PI / 2); view.fill(); view.fillStyle = "#0f0e0f"; view.fillText(text, x, y + size * 1.16);
   }
@@ -295,9 +296,9 @@ export function createScene(canvas) {
       if (w.heart) { on(view, null, () => drawHeart(w.x + Math.sin(t * 5 + w.sway) * 7, w.y - t * 52, 0.75 + t * 0.35, alpha)); continue; }
       const size = Math.max(17, (17 * H) / innerHeight);
       view.save(); view.globalAlpha = alpha; view.font = `700 ${size}px Rubik, sans-serif`; view.textAlign = "center";
-      const half = view.measureText(w.text).width / 2 + 11, h = size + 13, x = Math.max(half + 4, Math.min(W - half - 4, w.x)), y = w.y - 7 * ease(Math.min(1, t * 5)), a = x - half, b = y - h, r = 11;
+      const text = cut(view, w.text, W - 30), half = view.measureText(text).width / 2 + 11, h = size + 13, x = Math.max(half + 4, Math.min(W - half - 4, w.x)), y = w.y - 7 * ease(Math.min(1, t * 5)), a = x - half, b = y - h, r = 11;
       view.beginPath(); view.moveTo(a + r, b); view.arcTo(a + 2 * half, b, a + 2 * half, y, r); view.arcTo(a + 2 * half, y, a, y, r); view.lineTo(w.x + 7, y); view.lineTo(w.x, y + 9); view.lineTo(w.x - 6, y); view.arcTo(a, y, a, b, r); view.arcTo(a, b, a + r, b, r); view.closePath();
-      view.fillStyle = "#fffdf5"; view.strokeStyle = "#0f0e0f"; view.lineWidth = 2.6; view.lineJoin = "round"; view.stroke(); view.fill(); view.fillStyle = "#0f0e0f"; view.fillText(w.text, x, y - 11); view.restore();
+      view.fillStyle = "#fffdf5"; view.strokeStyle = "#0f0e0f"; view.lineWidth = 2.6; view.lineJoin = "round"; view.stroke(); view.fill(); view.fillStyle = "#0f0e0f"; view.fillText(text, x, y - 11); view.restore();
     }
   }
   /** Друг біля приймача: виринає з-за стікера поруч, двічі тисне лапкою на ручку, і мелодія змінюється саме тоді. Потім трохи гойдається в такт і йде. */

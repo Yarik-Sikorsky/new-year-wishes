@@ -1,4 +1,5 @@
 // Спільне фото: селфі, яке робить котик гравця, і вертикальний фотосет із трьох кадрів. Лише малює; сцена зі зйомкою в shoot.js.
+import { cut } from "./fit.js";
 import { INK, P, catSide, drawCat, drawFace, garland, nameLift, on } from "./paint.js";
 import { drawBack, drawFrameOf, drawGarlandOf, drawHatOf, drawLive, drawTreeOf, hangOf, paneOf } from "./rooms.js";
 import { drawSky } from "./view.js";
@@ -25,10 +26,12 @@ export function rows(n, w, top, bottom, most = 1.18, apart = 300, tight = 226) {
 function tag(g, name, look, p, size = 32) {
   const high = nameLift(look) * p.s * 0.92, lift = p.step ? Math.max(8 * p.s, Math.min(high, p.step - 158 * p.s - size * 1.2)) : high;
   g.font = font(size, 700); g.textAlign = "center"; g.textBaseline = "middle"; g.letterSpacing = "0px";
-  let text = name; const most = Math.max(70, p.gap * 0.98 - size * 0.8); while (text.length > 3 && g.measureText(text).width > most) text = text.replace(/…$/, "").slice(0, -1).trimEnd() + "…";
+  const text = cut(g, name, Math.max(70, p.gap * 0.98 - size * 0.8));
   const w = g.measureText(text).width + size * 0.8, h = size * 1.32, y = Math.max(h / 2 + 8, p.y - lift - h / 2);
-  g.beginPath(); const x0 = p.x - w / 2, r = h / 2; g.moveTo(x0 + r, y - r); g.arcTo(x0 + w, y - r, x0 + w, y + r, r); g.arcTo(x0 + w, y + r, x0, y + r, r); g.arcTo(x0, y + r, x0, y - r, r); g.arcTo(x0, y - r, x0 + w, y - r, r); g.closePath();
-  g.fillStyle = "#ffffff"; g.fill(); g.fillStyle = INK; g.fillText(text, p.x, y + size * 0.05);
+  const m = g.getTransform(), at = m.a * p.x + m.c * y + m.e, half = (m.a * w) / 2 + 4, end = g.canvas.width; // котик біля краю: ім'я трохи зсуваємо, щоб не обрізалося
+  const x = at > 0 && at < end && end > half * 2 ? p.x + (Math.max(half, Math.min(end - half, at)) - at) / m.a : p.x;
+  g.beginPath(); const x0 = x - w / 2, r = h / 2; g.moveTo(x0 + r, y - r); g.arcTo(x0 + w, y - r, x0 + w, y + r, r); g.arcTo(x0 + w, y + r, x0, y + r, r); g.arcTo(x0, y + r, x0, y - r, r); g.arcTo(x0, y - r, x0 + w, y - r, r); g.closePath();
+  g.fillStyle = "#ffffff"; g.fill(); g.fillStyle = INK; g.fillText(text, x, y + size * 0.05);
 }
 const SMILES = ["laugh", "wink", "love", "laugh", "purr", undefined, "wide"], GRIMACES = ["wide", "cool", "laugh", "hiss", "wink", "meow", "grump", "love"]; // хто як уміє
 /** Обличчя котика. set: 0 селфі, 1–3 кадри фотосету; поки не знімають, усі просто дивляться. */

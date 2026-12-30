@@ -51,9 +51,9 @@ async function remove() {
   for (const d of links) saved.push(await copy(d.ref));
   writeFileSync(file, JSON.stringify(saved, null, 1));
   console.log(`\nКопію збережено: ${file}\nБуде видалено столів: ${gone.length}, лишиться: ${all.length - gone.length}\nНомери: ${gone.map((r) => r.n).join(", ")}`);
-  const ask = createInterface({ input: process.stdin, output: process.stdout }), answer = await ask.question("Видалити назавжди? Напишіть «так» і натисніть Enter: ");
+  const ask = createInterface({ input: process.stdin, output: process.stdout }), answer = await ask.question("Видалити назавжди? Напишіть «так» або tak і натисніть Enter: ");
   ask.close();
-  if (answer.trim().toLowerCase() !== "так") return console.log("Нічого не видалено.");
+  if (!["так", "tak", "yes"].includes(answer.trim().toLowerCase())) return console.log("Нічого не видалено.");
   for (const r of gone) await db.recursiveDelete(db.collection("rooms").doc(r.id));
   for (const d of links) await d.ref.delete();
   console.log(`Готово. Видалено столів: ${gone.length}, посилань у «Моїх столах»: ${links.length}.`);

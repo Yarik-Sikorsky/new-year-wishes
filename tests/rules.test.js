@@ -281,3 +281,11 @@ test("лічильник: лише свій запис, список бачит�
     { err: Object.fromEntries(Array.from({ length: 11 }, (_, i) => ["e" + i, 1])) }, { thrown: 5 }, { open: { a: { b: 1 } } }]) await assertFails(add(bad)).catch((e) => { throw new Error(`База прийняла: ${JSON.stringify(bad).slice(0, 80)}`, { cause: e }); });
   for (const bad of [{ ...fresh, src: "Threads 1" }, { ...fresh, src: "threads-100" }, { ...fresh, first: at(-60) }, { src: "druh" }]) await assertFails(setDoc(doc(db("olia"), "stats/olia"), bad));
 });
+
+test("витрати на рекламу бачить і змінює лише власник", async () => {
+  const purse = (uid) => doc(db(uid), "finance/main"), money = { ads: { "reklama-1": { days: { "2026-12-30": 5 }, shows: null, clicks: 40 } }, jar: null, other: 2.5, rate: 42 };
+  await assertSucceeds(getDoc(purse(OWNER))); await assertSucceeds(setDoc(purse(OWNER), money)); await assertSucceeds(getDoc(purse(OWNER)));
+  await assertFails(getDoc(purse("olia"))); await assertFails(setDoc(purse("olia"), money)); await assertFails(deleteDoc(purse("olia")));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), "finance/main"))); await assertFails(getDocs(collection(db("olia"), "finance")));
+  await assertFails(setDoc(purse(OWNER), { ...money, note: "зайве" })); await assertFails(setDoc(doc(db(OWNER), "finance/other"), money));
+});

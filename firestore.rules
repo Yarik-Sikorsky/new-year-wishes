@@ -3,6 +3,9 @@ rules_version = '2';
 // а після нього не дає нічого змінити. Час перевіряє сервер, а не телефон.
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Власник гри: лише він бачить статистику й гроші
+    function owner() { return request.auth != null && request.auth.uid == 'KpayhAYmQOYHLzweTx4yOO9MeSn1'; }
+
     // «Мої столи» того, хто ввійшов через Google: власний список, більше його ніхто не бачить
     match /users/{uid}/tables/{roomId} {
       allow read, delete: if request.auth != null && uid == request.auth.uid;
@@ -13,10 +16,15 @@ service cloud.firestore {
         && request.resource.data.drawAt is int;
     }
 
+    // Витрати на рекламу, які власник вписує на сторінці статистики (site/js/finansy.js). Більше ніхто їх не бачить і не змінює
+    match /finance/main {
+      allow get: if owner();
+      allow create, update: if owner() && request.resource.data.keys().hasOnly(['ads', 'jar', 'other', 'rate']);
+    }
+
     // Лічильник гри (site/js/stats.js): один запис на гравця, лише кількості. Пише тільки він сам, усі записи бачить лише власник гри.
     // Час кроків ставить сервер, а записане раніше не стерти й не підмінити
     match /stats/{uid} {
-      function owner() { return request.auth != null && request.auth.uid == 'KpayhAYmQOYHLzweTx4yOO9MeSn1'; }
       function mine() { return request.auth != null && request.auth.uid == uid; }
       function d() { return request.resource.data; }
       function was() { return resource == null ? {} : resource.data; }

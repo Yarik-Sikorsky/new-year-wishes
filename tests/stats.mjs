@@ -67,11 +67,22 @@ try {
   const s = await phone(copied); await s.page.setViewport({ width: 360, height: 800 });
   await s.open("stat.html"); await s.has("Лише для власника"); await s.click("Увійти через Google"); await s.has("Немає доступу"); await s.look("denied");
   const owner = await s.page.$eval("code", (e) => e.textContent); assert.match(owner, /^[A-Za-z0-9]{10,}$/);
-  await useRules(rules.replace(OWNER, owner)); await s.page.reload(); await s.has("Живі столи"); await s.has("Друг покликав"); await s.has("threads-1");
-  const text = await s.page.evaluate(() => document.body.innerText); assert.match(text, /1 із 1/); assert.ok(!text.includes(id));
-  assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await s.page.screenshot({ path: "shots/stats-page.png", fullPage: true });
+  await useRules(rules.replace(OWNER, owner)); await s.page.reload(); await s.has("Столи від гостей"); await s.has("живих 1");
+  // Стертий із бази стіл пробний: ні він, ні його гравець у цифри не потрапляють
+  const T = "http://127.0.0.1:8181/v1/projects/demo-wishes/databases/(default)/documents", put = (path, fields) => fetch(`${T}/${path}`, { method: "PATCH", headers: { authorization: "Bearer owner", "content-type": "application/json" }, body: JSON.stringify({ fields }) }).then((r) => assert.ok(r.ok));
+  const before = await s.page.$eval(".total", (e) => e.innerText); await put("stats/proba", { src: { stringValue: "nevidomo" }, dev: { stringValue: "android-chrome" }, first: { timestampValue: new Date().toISOString() }, cat: { timestampValue: new Date().toISOString() }, own: { arrayValue: { values: [{ stringValue: "stertyiStil12345678" }] } } });
+  await s.click("Оновити"); await s.has("стертих із бази: 1"); assert.equal(await s.page.$eval(".total", (e) => e.innerText), before);
+  // Чотири розділи: на кожному свої цифри, ніде немає номера столу, нічого не ширше за екран
+  const go = async (name, text) => { await s.page.evaluate((n) => { location.hash = n; }, name); await s.has(text); const all = await s.page.evaluate(() => document.body.innerText); assert.ok(!all.includes(id)); assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name); await s.page.screenshot({ path: `shots/stats-${name}.png`, fullPage: true }); return all; };
+  await go("stan", "На що звернути увагу"); await go("dynamika", "О котрій приходять"); assert.match(await go("detali", "Звідки прийшли"), /Друг покликав[\s\S]*threads-1/);
+  // Витрати: зберігаються в базі, а зі старими правилами на цьому пристрої, і потім самі переходять у базу
+  const spend = async (sum) => { await s.page.$eval("#mark", (e) => { e.value = "threads-1"; }); await s.page.$eval("#spent", (e, v) => { e.value = v; }, sum); await s.page.$eval("#spent", (e) => e.form.requestSubmit()); };
+  const now = rules.replace(OWNER, owner); await useRules(now.replace(/ {4}match \/finance[\s\S]*?\n {4}}\n/, "")); await go("finansy", "Вписати витрати"); await spend("7,5"); await s.has("Поки лише на цьому пристрої"); await s.has("$7,50"); assert.equal((await admin("finance")).length, 0);
+  await useRules(now); await s.page.reload(); await s.has("Витрати перенесено в базу"); await s.has("$7,50"); assert.equal((await admin("finance")).length, 1);
+  await spend("багато"); await s.has("потрібні числа"); await spend("10"); await s.has("Збережено: threads-1"); await s.page.reload(); await s.has("$10,00");
+  assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await go("stan", "Для звіту");
   await s.click("Скопіювати звіт"); await s.page.waitForFunction(() => window.copied); const reportText = await s.page.evaluate(() => window.copied); assert.match(reportText, /Живі столи: 1 із 1/); assert.ok(!reportText.includes(id));
-  await s.click("Вчора"); await s.has("Ті, хто цього дня прийшов уперше"); await s.click("Оновити"); await s.has("Живі столи");
+  await go("detali", "Телефони й браузери"); await s.click("Вчора"); await s.has("Ті, хто цього дня прийшов уперше"); await s.click("Оновити"); await s.has("Чи росте гра сама");
   assert.deepEqual(errors, []);
   console.log("лічильник і сторінка статистики: усе пройшло");
 } finally { await stop(); }

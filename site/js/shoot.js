@@ -100,7 +100,7 @@ export function createShoot(box, { h, button, toast, pick, names, onSend = () =>
       toast("Фото збережено.");
     }
     const over = new Promise((r) => (done = r));
-    if (live) shoot(); else { box.dataset.step = "done"; develop(); }
+    if (live) shoot().catch((e) => { setTimeout(() => { throw e; }); if (alive()) close(); }); else { box.dataset.step = "done"; develop(); }
     return over;
   }
   return { open, close };

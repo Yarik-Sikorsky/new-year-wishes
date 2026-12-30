@@ -8,6 +8,7 @@
 :root{color-scheme:light;--u:1px;--kb:0px;--ink:#0f0e0f;--soft:#5c5c5c;--field:#f0f0f0;--yellow:#ffc93c;--coral:#ff6b57;--violet:#7a5cff;--green:#2fcf9a;--bg:var(--yellow);--on:var(--ink)}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{height:100%}
+html{background:none} /* жовте тло лише для завантаження: інакше визирає внизу, коли телефон ховає рядок адреси */
 body{margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font:500 16px/1.3 Rubik,Arial,sans-serif;transition:background-color .35s}
 [data-tone=tables]{--bg:#0f0e0f;--on:#fff}[data-tone=make]{--bg:var(--coral)}[data-tone=table],[data-tone=night]{--bg:var(--violet);--on:#fff}[data-tone=show]{--bg:var(--green)}
 #scene{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;position:fixed;inset:0;width:100%;height:100%}

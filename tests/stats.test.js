@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { deviceOf, errorKey, isReal, kyivDay, readSource, sourceOf } from "../site/js/stats.js";
+import { createStats, deviceOf, errorKey, isReal, kyivDay, readSource, sourceOf } from "../site/js/stats.js";
 import { asText, report, tableIds, withoutTrials } from "../site/js/report.js";
 import { byHour, kyivHour, midnight, pace, series } from "../site/js/dynamika.js";
 import { cleanMoney, dropAd, finance, forecast, readAmount, saveAd, verdict } from "../site/js/finansy.js";
@@ -79,3 +79,16 @@ test("гроші: ціни, друзі від реклами, порожні й 
   finance([{ src: "druh", own: ["X"], seats: { Y: 1 } }, { src: "druh", own: ["Y"], seats: { X: 1 } }], m);
 });
 test("приклад без бази рахується, як справжні записи", () => { const d = demoData(D), r = report(d.list, null, D), f = finance(d.list, d.money); assert.ok(r.cats > 30 && r.alive > 5 && f.total.alive > 0 && r.wishes > 50); });
+
+test("вхід через Google: рахує людей, старий запис після переходу не враховує", () => {
+  const l = [{ src: "nevidomo", first: Y, google: D }, { src: "druh", first: D, google: D, moved: true }, { src: "druh", first: D, google: "так" }]; assert.equal(report(l, null, D).google, 1); assert.equal(report(l, "2026-12-28", D).google, 0); assert.match(asText(report(l, null, D), "усе"), /Увійшли через Google: 1/);
+});
+test("старі правила відмовили у вході через Google: решта лічильника працює далі", async () => {
+  const kept = globalThis.location, sent = []; Object.defineProperty(globalThis, "location", { value: { hostname: "kotoshapka.com.ua" }, configurable: true, writable: true });
+  try {
+    const stats = createStats({ from: "threads-1", table: false, off: false }), room = { id: "A".repeat(20), drawAt: Date.UTC(2026, 11, 31, 22) }, pause = (ms) => new Promise((r) => setTimeout(r, ms));
+    stats.start({ demo: false, loadStats: async () => null, saveStats: async (x) => { if (x.stamp.includes("google")) { assert.deepEqual([x.stamp, x.set, x.union, x.maps, x.add], [["google"], {}, {}, {}, {}]); sent.push("google"); throw Object.assign(new Error(), { code: "permission-denied" }); } sent.push(x); } }, false);
+    stats.google(); await pause(1500); stats.wish(room); await pause(1500);
+    assert.equal(sent[1], "google"); assert.equal(sent.length, 3); assert.ok(sent[2].stamp.includes("wish"));
+  } finally { Object.defineProperty(globalThis, "location", { value: kept, configurable: true, writable: true }); }
+});

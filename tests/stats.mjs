@@ -48,7 +48,7 @@ try {
   assert.equal((await records()).length, 2);
 
   // 4. Гість перейшов до акаунта Google, яким уже грають: старий запис позначено
-  await a.tables(); await a.click("Увійти через Google"); await a.has("Столи збережено");
+  await a.tables(); await a.click("Увійти через Google"); await a.has("Столи збережено"); await until("вхід через Google", (l) => l.find((r) => r.uid === first.uid && r.google)); assert.equal((await records()).filter((r) => r.google).length, 1);
   const c = await phone(); await c.open(`#${id}`); await c.has("Зібрати котика"); await c.click("Зібрати котика"); await c.sit("Гість"); await until("запис гостя", (l) => l.length === 3 && l.every((r) => r.sat));
   await c.tables(); await c.click("Увійти через Google"); await c.has("З поверненням!"); await c.click("Перенести"); await c.has("Столи збережено");
   await until("позначка moved", (l) => l.filter((r) => r.moved === true).length === 1);
@@ -67,7 +67,7 @@ try {
   const s = await phone(copied); await s.page.setViewport({ width: 360, height: 800 });
   await s.open("stat.html"); await s.has("Лише для власника"); await s.click("Увійти через Google"); await s.has("Немає доступу"); await s.look("denied");
   const owner = await s.page.$eval("code", (e) => e.textContent); assert.match(owner, /^[A-Za-z0-9]{10,}$/);
-  await useRules(rules.replace(OWNER, owner)); await s.page.reload(); await s.has("Столи від гостей"); await s.has("живих 1");
+  await useRules(rules.replace(OWNER, owner)); await s.page.reload(); await s.has("Столи від гостей"); await s.has("живих 1"); await s.has("Увійшли через Google");
   // Стертий із бази стіл пробний: ні він, ні його гравець у цифри не потрапляють
   const T = "http://127.0.0.1:8181/v1/projects/demo-wishes/databases/(default)/documents", put = (path, fields) => fetch(`${T}/${path}`, { method: "PATCH", headers: { authorization: "Bearer owner", "content-type": "application/json" }, body: JSON.stringify({ fields }) }).then((r) => assert.ok(r.ok));
   const before = await s.page.$eval(".total", (e) => e.innerText); await put("stats/proba", { src: { stringValue: "nevidomo" }, dev: { stringValue: "android-chrome" }, first: { timestampValue: new Date().toISOString() }, cat: { timestampValue: new Date().toISOString() }, own: { arrayValue: { values: [{ stringValue: "stertyiStil12345678" }] } } });

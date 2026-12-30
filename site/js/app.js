@@ -631,7 +631,7 @@ try {
   try { if (!store.demo) storage = localStorage; } catch { /* браузер заборонив сховище */ }
   const quiet = (f) => (x) => { if (store.account()) f(x).catch(console.warn); }; // копія не вдалася: список на телефоні все одно є
   tables = createTables(storage, { save: quiet(store.saveTable), drop: quiet(store.dropTable) });
-  account = createAccount({ h, button, note, toast, exit, tone, store, tables, home: showHome, leaving: stats.moved });
+  account = createAccount({ h, button, note, toast, exit, tone, store, tables, home: showHome, leaving: stats.moved, joined: stats.google });
   addEventListener("hashchange", () => route().catch(crash));
   phoneBack(() => {
     const cat = document.querySelector("#treat.open .t-x");
@@ -646,5 +646,6 @@ try {
   const known = tables.list(store.now()).length > 0;
   await route();
   stats.start(store, known);
+  if (store.account()) stats.google();
   if (store.account()) account.sync().then((more) => { if (more && !location.hash && !$("note").querySelector("form")) showHome(); }).catch(console.warn);
 } catch (e) { crash(e); }

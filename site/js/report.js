@@ -67,7 +67,7 @@ export function report(list, day = null, now = Date.now()) {
     posts: [...posts].map(([name, l]) => ({ name, n: l.length, ...path(l) })).sort((a, b) => b.n - a.n),
     phones: [...phones].map(([name, l]) => ({ name, ...path(l), speed: middle(l) })).sort((a, b) => b.opened - a.opened),
     sizes: [["1 котик", 1, 1], ["2–3 котики", 2, 3], ["4–9 котиків", 4, 9], ["10 і більше", 10, 1e9]].map(([name, a, b]) => ({ name, n: seated.filter((t) => t.cats >= a && t.cats <= b).length })),
-    again: people.filter((p) => new Set(strings(p.days)).size > 1).length, everyone: people.length, invited: people.filter((p) => groupOf(p) === "druh" && did(p.cat)).length,
+    again: people.filter((p) => new Set(strings(p.days)).size > 1).length, everyone: people.length, google: people.filter((p) => on(p.google)).length, invited: people.filter((p) => groupOf(p) === "druh" && did(p.cat)).length,
     seated: seated.length, perTable: seated.length ? sum(seated.map((t) => t.cats)) / seated.length : null, wishesPerTable: seated.length ? sum(seated.map((t) => t.wishes)) / seated.length : null,
     alone: seated.length - alive.length, short: alive.filter((t) => t.wishes < t.cats).length,
     invite: people.filter((p) => on(p.invite)).length, share: people.filter((p) => on(p.share)).length, treat: people.filter((p) => on(p.treat)).length,
@@ -83,7 +83,7 @@ export function asText(r, title) {
   return [`Котошапка, статистика (${title})`, `Живі столи: ${r.alive} із ${r.tables} (за весь час)`, `Котики: ${r.cats}`, `Побажання: ${r.wishes}`, `Столи від гостей: ${r.grown} (за весь час)`, `Помилки: ${r.failures}, людей: ${r.hurt}`, "",
     "Шлях тих, хто прийшов уперше: " + r.steps.map((s) => `${s.name.toLowerCase()} ${s.n}`).join(", "), "Джерела: " + (r.sources.map((s) => `${s.name}: відкрили ${s.opened}, котика ${s.cats}, накрили стіл ${s.made}, кинули ${s.wished}`).join("; ") || "немає"), "За дописами: " + (r.posts.map((p) => `${p.name} відкрили ${p.n}, котика ${p.cats}`).join(", ") || "немає"), "",
     ...(r.seated ? [`Котиків за столом у середньому: ${dec(r.perTable)}`, `Побажань на стіл: ${dec(r.wishesPerTable)}`, `Один котик сам: ${r.alone}`, `Побажань менше, ніж котиків: ${r.short}`] : ["Столів, за якими хтось сидить, ще немає"]),
-    `Натиснули: запросити ${r.invite}, поділитися ${r.share}, пригостити ${r.treat}`, `Прийшли після 00:00: ${r.returned}`, `Гра відкривається за: ${r.speed === null ? "немає даних" : dec(r.speed / 1000) + " с"}`, `Шапку побачили в перші 5 хвилин: ${r.late ? `${r.onTime} із ${r.late}` : "немає даних"}`,
+    `Натиснули: запросити ${r.invite}, поділитися ${r.share}, пригостити ${r.treat}`, `Увійшли через Google: ${r.google}`, `Прийшли після 00:00: ${r.returned}`, `Гра відкривається за: ${r.speed === null ? "немає даних" : dec(r.speed / 1000) + " с"}`, `Шапку побачили в перші 5 хвилин: ${r.late ? `${r.onTime} із ${r.late}` : "немає даних"}`,
     ...r.errors.map((e) => `Помилка: ${e.name} (${e.where}, ${e.place}): ${e.n}, востаннє ${e.last || "невідомо"}`)].join("\n");
 }
 export { dec };

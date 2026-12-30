@@ -9,7 +9,7 @@ export function demoData(now = Date.now()) {
     if (rnd() < 0.18 && ago > 26) p.days.push(kyivDay(first + 24 * HOUR));
     if (rnd() < chance) {
       p.cat = Math.min(now, first + 90000); p.sat = Math.min(now, first + 150000);
-      const id = table?.id ?? `demo-table-${list.length}`, n = rnd() < 0.8 ? 1 + Math.floor(rnd() * 4) : 0; p.seats = { [id]: n };
+      const id = table?.id ?? `demo-table-${list.length}`, n = rnd() < 0.8 ? 1 + Math.floor(rnd() * 4) : 0; p.seats = { [id]: n }; if (list.length % 5 === 0) p.google = p.sat;
       if (n) { p.wish = Math.min(now, first + 300000); p.thrown = { [kyivDay(p.wish)]: n }; }
       if (!table) { p.own = [id]; if (rnd() < 0.6) { p.invite = p.sat; open.push({ id, ago, left: 1 + Math.floor(rnd() * 6) }); } } else if (rnd() < 0.15) p.own = [`demo-table-${list.length}`];
     }

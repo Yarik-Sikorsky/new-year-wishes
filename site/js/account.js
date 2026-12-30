@@ -11,7 +11,7 @@ export function problem(code) {
   return "Не вдалося ввійти. Перевірте інтернет і спробуйте ще раз.";
 }
 
-export function createAccount({ h, button, note, toast, exit, tone, store, tables, home, leaving = async () => {} }) {
+export function createAccount({ h, button, note, toast, exit, tone, store, tables, home, leaving = async () => {}, joined = () => {} }) {
   /** Зводить столи з телефона й з бази. Повертає, чи з'явилися нові. */
   async function sync() {
     const before = tables.list(store.now()).length;
@@ -27,7 +27,7 @@ export function createAccount({ h, button, note, toast, exit, tone, store, table
   const enter = busy(async () => {
     if (isInApp(navigator.userAgent)) return toast("Тут Google не дозволяє входити. Відкрийте гру в Chrome або Safari.");
     const pass = await store.login();
-    if (!pass) return finish();
+    if (!pass) { joined(); return finish(); }
     // Цим акаунтом уже грають на іншому пристрої, а тут людина була гостем
     const open = tables.list(store.now()).filter((t) => t.drawAt > store.now()).map((t) => t.id);
     const move = async () => { await leaving(); await store.moveTo(pass, open); location.reload(); };

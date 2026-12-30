@@ -34,7 +34,7 @@ service cloud.firestore {
       allow get: if mine() || owner();
       allow list: if owner();
       allow create, update: if mine()
-        && d().keys().hasOnly(['src', 'first', 'days', 'dev', 'ms', 'cat', 'sat', 'wish', 'invite', 'share', 'treat', 'own', 'seats', 'thrown', 'open', 'err', 'moved'])
+        && d().keys().hasOnly(['src', 'first', 'days', 'dev', 'ms', 'cat', 'sat', 'wish', 'invite', 'share', 'treat', 'own', 'seats', 'thrown', 'open', 'err', 'moved', 'google'])
         && d().keys().hasAll(['src', 'first', 'days', 'dev']) && d().keys().hasAll(was().keys())
         && d().src is string && d().src.matches('^[a-z]{2,12}(-[0-9]{1,2})?$') && (!('src' in was()) || d().src == was().src)
         && d().dev is string && d().dev.matches('^[a-z]{2,12}-[a-z]{2,12}$')
@@ -43,7 +43,7 @@ service cloud.firestore {
         && d().days is list && ids(d().days, 30)
         && (!('own' in d()) || (d().own is list && ids(d().own, 50)))
         && counts('seats', 50) && counts('open', 50) && counts('thrown', 30) && counts('err', 10)
-        && step('first') && step('cat') && step('sat') && step('wish') && step('invite') && step('share') && step('treat');
+        && step('first') && step('cat') && step('sat') && step('wish') && step('invite') && step('share') && step('treat') && step('google');
     }
 
     match /rooms/{roomId} {

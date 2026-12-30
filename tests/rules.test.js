@@ -264,7 +264,7 @@ test("лічильник: лише свій запис, список бачит�
   const add = (o, d = mine) => setDoc(d, o, { merge: true });
   await assertSucceeds(add({ cat: now(), sat: now(), own: arrayUnion("AbCdEfGhIjKlMnOpQrSt"), seats: { AbCdEfGhIjKlMnOpQrSt: 0 } }));
   await assertSucceeds(add({ wish: now(), seats: { AbCdEfGhIjKlMnOpQrSt: 1 }, thrown: { "2026-12-29": increment(1) }, err: { "2026-12-29_permission-denied_app-61": increment(1) } }));
-  await assertSucceeds(add({ thrown: { "2026-12-29": increment(1) }, days: arrayUnion("2026-12-30"), open: { AbCdEfGhIjKlMnOpQrSt: 3 }, invite: now(), share: now(), treat: now(), moved: true }));
+  await assertSucceeds(add({ thrown: { "2026-12-29": increment(1) }, days: arrayUnion("2026-12-30"), open: { AbCdEfGhIjKlMnOpQrSt: 3 }, invite: now(), share: now(), treat: now(), moved: true })); await assertSucceeds(add({ google: now() }));
   assert.equal((await getDoc(mine)).data().thrown["2026-12-29"], 2);
   // Чужого не прочитати, не змінити й не створити
   await assertFails(getDoc(doc(db("olia"), "stats/taras")));
@@ -276,7 +276,7 @@ test("лічильник: лише свій запис, список бачит�
   await assertFails(add({ ms: 1 }, doc(db(OWNER), "stats/taras")));
   // Стерти, підмінити джерело чи час не можна навіть собі
   await assertFails(deleteDoc(mine)); await assertFails(setDoc(mine, fresh));
-  for (const bad of [{ src: "druh" }, { first: now() }, { cat: now() }, { cat: at(-60) }, { cat: deleteField() }, { name: "Тарас" }, { dev: "я".repeat(9) }, { dev: "a".repeat(300) }, { ms: "2100" }, { ms: 9e9 }, { moved: false },
+  for (const bad of [{ src: "druh" }, { first: now() }, { cat: now() }, { cat: at(-60) }, { google: now() }, { google: true }, { cat: deleteField() }, { name: "Тарас" }, { dev: "я".repeat(9) }, { dev: "a".repeat(300) }, { ms: "2100" }, { ms: 9e9 }, { moved: false },
     { days: Array.from({ length: 31 }, (_, i) => `d${i}`) }, { days: ["<img src=x>"] }, { own: ["x".repeat(3001)] }, { own: "AbCd" }, { seats: { a: "багато" } }, { seats: { "<b>": 1 } }, { seats: Object.fromEntries(Array.from({ length: 51 }, (_, i) => ["r" + i, 1])) },
     { err: Object.fromEntries(Array.from({ length: 11 }, (_, i) => ["e" + i, 1])) }, { thrown: 5 }, { open: { a: { b: 1 } } }]) await assertFails(add(bad)).catch((e) => { throw new Error(`База прийняла: ${JSON.stringify(bad).slice(0, 80)}`, { cause: e }); });
   for (const bad of [{ ...fresh, src: "Threads 1" }, { ...fresh, src: "threads-100" }, { ...fresh, first: at(-60) }, { src: "druh" }]) await assertFails(setDoc(doc(db("olia"), "stats/olia"), bad));

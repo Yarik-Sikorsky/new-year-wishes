@@ -521,7 +521,7 @@ async function play(room, hands, steps, again) {
   const finish = async () => {
     if (!alive) return; alive = false; clearTimeout(timer); go();
     const group = groupOf(room, hands);
-    if (hands.length > 1 && !group.kept) { note(); lastRoom = room; await shooting.open(group); if (left) return; }
+    if (hands.length > 1 && !group.kept) { note(); lastRoom = room; try { await shooting.open(group); } catch (e) { console.error(e); stats.error(e); try { shooting.close(); } catch { /* вікна фото немає */ } } if (left) return; } // фото не вийшло: результати однаково відкриваються
     all();
   };
   tone("show");

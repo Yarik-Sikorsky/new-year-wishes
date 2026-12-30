@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Firestore } from "@google-cloud/firestore";
+import { Firestore, Timestamp } from "@google-cloud/firestore";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, copyFileSync, symlinkSync } from "node:fs";
 import { resolve, join } from "node:path";
@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 const db = new Firestore({ projectId: "demo-stoly" }), dir = mkdtempSync(join(tmpdir(), "stoly-"));
 copyFileSync("tools/stoly.mjs", join(dir, "stoly.mjs")); symlinkSync(resolve("node_modules"), join(dir, "node_modules"));
 const NY = Date.parse("2026-12-31T22:00:00Z");
-const room = async (id, ownerId, drawAt) => { const r = db.doc("rooms/" + id); await r.set({ title: "Стіл " + id, ownerId, drawAt });
+const room = async (id, ownerId, drawAt) => { const r = db.doc("rooms/" + id); await r.set({ title: "Стіл " + id, ownerId, drawAt: Timestamp.fromMillis(drawAt) });
   await r.collection("participants").doc(ownerId).set({ name: "Х" }); await r.collection("cards").doc(ownerId + "_0").set({ text: "секрет", authorId: ownerId }); await r.collection("radio").doc("now").set({ song: 1 });
   await db.doc(`users/${ownerId}/tables/${id}`).set({ title: id, drawAt }); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -19,7 +19,7 @@ test("список нічого не видаляє, видалення чіпа
   await db.doc("rooms/ghost/participants/x").set({ name: "?" }); await db.doc("stats/me").set({ src: "instagram" });
   const run = (args, input = "") => spawnSync("node", ["stoly.mjs", ...args], { cwd: dir, input, encoding: "utf8", env: { ...process.env, PROJECT: "demo-stoly", EDGE } });
   const seen = run([]); console.log(seen.stdout, seen.stderr);
-  assert.equal(seen.status, 0); assert.ok(!seen.stdout.includes("секрет"));
+  assert.equal(seen.status, 0); assert.ok(!seen.stdout.includes("секрет")); assert.ok(!seen.stdout.includes("ЧАС НЕ ПРОЧИТАНО")); assert.match(seen.stdout, /Стіл alien.*шапка 01\.01, 00:00/);
   const list = JSON.parse(readFileSync(join(dir, "stoly.json"), "utf8")), by = (id) => list.find((r) => r.id === id);
   assert.deepEqual(["ghost", "old", "rep", "mine", "alien"].map((i) => [i, by(i).reason, by(i).same]), [["ghost", "залишки без столу", false], ["old", "до 29.12", false], ["rep", "репетиція", false], ["mine", "", true], ["alien", "", false]]);
   assert.equal((await rooms()).length, 5);

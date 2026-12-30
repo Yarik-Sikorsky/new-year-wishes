@@ -17,15 +17,15 @@ const count = async (ref) => (await ref.count().get()).data().count;
 async function list() {
   const found = [];
   for (const ref of await db.collection("rooms").listDocuments()) {
-    const d = await ref.get(), r = d.data() ?? {}, made = d.createTime?.toMillis() ?? null;
-    const reason = !d.exists ? "залишки без столу" : made < EDGE ? "до 29.12" : !(r.drawAt >= NEW_YEAR[0] && r.drawAt <= NEW_YEAR[1]) ? "репетиція" : "";
+    const d = await ref.get(), raw = d.data() ?? {}, r = { ...raw, drawAt: raw.drawAt?.toMillis?.() ?? raw.drawAt }, made = d.createTime?.toMillis() ?? null;
+    const reason = !d.exists ? "залишки без столу" : made < EDGE ? "до 29.12" : !Number.isFinite(r.drawAt) ? "" : !(r.drawAt >= NEW_YEAR[0] && r.drawAt <= NEW_YEAR[1]) ? "репетиція" : "";
     found.push({ id: ref.id, title: r.title ?? "", owner: r.ownerId ?? null, made, drawAt: r.drawAt ?? null, people: await count(ref.collection("participants")), wishes: await count(ref.collection("cards")), reason });
   }
   found.sort((a, b) => (a.made ?? 0) - (b.made ?? 0));
   const testers = new Set(found.filter((r) => r.reason && r.owner).map((r) => r.owner));
   found.forEach((r, i) => { r.n = i + 1; r.same = !r.reason && testers.has(r.owner); });
   writeFileSync(LIST, JSON.stringify(found, null, 1));
-  const line = (r) => `${String(r.n).padStart(3)}. ${JSON.stringify(r.title).slice(0, 42)} | створено ${when(r.made)} | шапка ${when(r.drawAt)} | людей ${r.people} | побажань ${r.wishes}${r.reason ? ` | ${r.reason}` : r.same ? " | накрив той, хто робив і тести" : ""}`;
+  const line = (r) => `${String(r.n).padStart(3)}. ${JSON.stringify(r.title).slice(0, 42)} | створено ${when(r.made)} | шапка ${when(r.drawAt)} | людей ${r.people} | побажань ${r.wishes}${r.id && r.made && !Number.isFinite(r.drawAt) ? " | ЧАС НЕ ПРОЧИТАНО" : ""}${r.reason ? ` | ${r.reason}` : r.same ? " | накрив той, хто робив і тести" : ""}`;
   const test = found.filter((r) => r.reason), stay = found.filter((r) => !r.reason);
   console.log(`\nТЕСТ, пропоную видалити: ${test.length}`); test.forEach((r) => console.log(line(r)));
   console.log(`\nЛИШАЄТЬСЯ: ${stay.length}`); stay.forEach((r) => console.log(line(r)));

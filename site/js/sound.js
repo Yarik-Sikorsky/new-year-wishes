@@ -47,9 +47,9 @@ let puffed = 0;
 /** М'який «пух», коли збили шахеда у грі біля вікна. Музику не стишує. Кілька збитих одразу дають один «пух»: разом вони були б удвічі гучніші й лякали б. */
 export function puff() { const now = performance.now(); if (muted || now - puffed < 220) return; puffed = now; play("puff", { rate: 0.85 * near(0.2), loud: 0.9 }); }
 /** Реактивний шахед пролітає: рев наростає й стихає, не гучніший за «пух». Повертає, як його спинити. */
-export function roar() { let on = null, over = false; if (!muted) play("jet", { rate: near(0.1), alive: () => !muted && !over }).then((p) => (on = p)); return () => { over = true; try { on?.stop(0.35); } catch { /* уже скінчився */ } }; }
+export function roar() { let on = null, over = false; if (!muted) play("jet", { rate: near(0.1), loud: 0.9, alive: () => !muted && !over }).then((p) => (on = p)); return () => { over = true; try { on?.stop(0.35); } catch { /* уже скінчився */ } }; }
 /** Постріл у тій самій грі: тихий «пах», для ракет нижчий і гучніший. */
-export function shot(rate = 3, loud = 0.176) { if (!muted) play("puff", { rate: rate * near(0.2), loud }); }
+export function shot(rate = 3, loud = 0.194) { if (!muted) play("puff", { rate: rate * near(0.2), loud }); }
 /** Дрон гуде, поки летить. pitch(k): швидше летить, вище гуде; stop(): долетів. */
 export function buzz() { let on = null, over = false; if (!muted) play("drone", { loop: true, attack: 0.15, alive: () => !muted && !over }).then((p) => (on = p)); return { pitch(k) { on?.src.playbackRate.setTargetAtTime(k, ctx.currentTime, 0.08); }, stop() { over = true; try { on?.stop(0.2); } catch { /* уже замовк */ } } }; }
 export function applause() { if (!muted) play("applause", { rate: near(0.1) }); }

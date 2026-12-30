@@ -208,7 +208,7 @@ function showRoom(room) {
     const spot = last === null ? null : scene.countPlace(last); big.style.top = spot ? `calc(${spot[0]} * var(--u))` : ""; big.style.fontSize = spot ? `calc(${spot[1]} * var(--u))` : "";
     document.body.toggleAttribute("data-final", Boolean(spot) && last <= 10);
     if (last === null) dropWand(); else if (!wand && myCat.firstChild) { myCat.replaceChildren(buddy(cats.get(me), [1])); wand = holdWand(myCat, cats.get(me), () => (room.drawAt - store.now()) / 1000, matchMedia("(prefers-reduced-motion: reduce)").matches); }
-    $("clock").classList.toggle("word", last !== null);
+    $("clock").classList.toggle("word", last !== null); $("clock").classList.toggle("days", last === null && !!d); // з днями рядок довший: на вузькому телефоні менший, щоб не зайти під «Друзі»
     $("clock").textContent = last !== null ? "Остання хвилина!" : `${d ? days(d) + " " : ""}${p(Math.floor(s / 3600) % 24)}:${p(Math.floor(s / 60) % 60)}${d ? "" : ":" + p(s % 60)}`;
   };
 
@@ -424,16 +424,16 @@ function showRoom(room) {
     clearTimeout(busy); busy = null;
     if (away()) { missed.push(...line.filter((t) => t.kind !== "radio")); line = []; if (wanted) tune(wanted); return; }
     if (!mine() || room.drawAt - store.now() < 68000) return; // в останню хвилину всі сидять на місцях
-    const pets = missed.filter((t) => t.kind === "pet"), names = [...new Set((pets.length ? pets : missed).map((t) => t.from))].map((id) => people.find((p) => p.id === id)).filter(Boolean).map((p) => short(p.name));
+    const pets = missed.filter((t) => t.kind === "pet"), names = [...new Set((pets.length ? pets : missed).map((t) => t.from))].map((id) => people.find((p) => p.id === id)).filter(Boolean).map((p) => p.name);
     missed = [];
-    if (names.length) return showTouch(null, pets.length ? "pet" : "poke", `Вас ${pets.length ? "гладили" : "штурхали"}: ${names.length > 2 ? `${names[0]} і ще ${names.length - 1}` : names.join(", ")}`);
+    if (names.length) return showTouch(null, pets.length ? "pet" : "poke", { lead: pets.length ? "Вас гладили:" : "Вас штурхали:", names });
     const t = line[0], p = t && people.find((x) => x.id === t.from);
     if (!p) return t && (line.shift(), nextTouch());
     const radio = t.kind === "radio", born = scene.leaveSeat(p.id, radio && { text: `${short(p.name)} вмикає ${SONGS[t.song][1]}`, turn: () => tune(t) });
     if (!born) return (busy = setTimeout(nextTouch, 700)); // друга саме гладять або всі обіймаються: він прийде трохи згодом
     line.shift();
     if (radio) return (busy = setTimeout(nextTouch, 5600)); // він іде не до вас, а до приймача: усе малює сцена
-    showTouch(cats.get(p.id), t.kind, `${short(p.name)} ${t.kind === "pet" ? "гладить вас" : "штурхає вас"}`, born);
+    showTouch(cats.get(p.id), t.kind, [p.name, t.kind === "pet" ? "гладить вас" : "штурхає вас"], born);
   }
   const back = () => { if (!document.hidden) since = store.now(); };
   const gather = setInterval(() => { if (!busy && (missed.length || line.length)) nextTouch(); }, 1200);

@@ -17,6 +17,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run test:rules
+      - run: npm i --no-save @google-cloud/firestore@7 && npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-stoly "node --test tools/stoly.test.mjs"
       - run: npm run test:login
       - run: npm run test:stats
       - if: always()

@@ -154,7 +154,7 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(me()));
       }
 
-      // Хто зараз спить (відійшов): один запис на людину, лише з часом сервера (як у gaze).
+      // Присутність за столом (онлайн-heartbeat): є свіжий запис (< 2 хв) — людина тут; запису немає або застарів — котик спить.
       // Ставить і прибирає тільки вона сама, лише за столом і до розподілу; бачать усі за столом
       match /sleep/{uid} {
         allow read: if signedIn();
@@ -166,9 +166,13 @@ service cloud.firestore {
       }
 
       // Малюнок фломастером на сплячому котику: один запис на обличчя, лише hex-кольори та координати.
-      // Малювати можуть лише друзі за столом (не на собі) до розподілу, поки котик спить або вже розмальований;
+      // Малювати можуть лише друзі за столом (не на собі) до розподілу, поки котик спить (немає свіжого онлайн-запису) або вже розмальований;
       // вмитися (стерти) може сам власник обличчя або друг, поки котик спить
       match /doodles/{targetUid} {
+        function isSleeping() {
+          return !exists(/databases/$(database)/documents/rooms/$(roomId)/sleep/$(targetUid))
+            || get(/databases/$(database)/documents/rooms/$(roomId)/sleep/$(targetUid)).data.at < request.time - duration.value(2, 'm');
+        }
         allow read: if signedIn();
         allow create, update: if signedIn() && isOpen() && targetUid != me()
           && request.resource.data.keys().hasOnly(['by', 'data', 'at'])
@@ -181,11 +185,11 @@ service cloud.firestore {
           && (resource == null || request.time > resource.data.at + duration.value(2, 's'))
           && exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(me()))
           && exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(targetUid))
-          && (resource != null || exists(/databases/$(database)/documents/rooms/$(roomId)/sleep/$(targetUid)));
+          && (resource != null || isSleeping());
         allow delete: if signedIn() && (
           targetUid == me()
           || (isOpen() && exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(me()))
-              && exists(/databases/$(database)/documents/rooms/$(roomId)/sleep/$(targetUid)))
+              && isSleeping())
         );
       }
 

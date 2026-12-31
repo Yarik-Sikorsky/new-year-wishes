@@ -318,22 +318,38 @@ function showRoom(room) {
   cleanup.push(mountBite(h, myCat, guest, () => ({ look: cats.get(me), food: myFood(), busy: view !== "table" || Boolean(wand) }), wake));
   // Поки ви пишете, друзі бачать, що ваш котик пише; на вашому екрані він не змінюється (рішення власника 29.12). Текст нікуди не йде, лише «пише» або «кинув»
   const writing = createWriting(text, store, room.id, me, (ids) => scene.writers(ids), (id) => scene.threw(id));
-  let doodleMap = new Map(), prevSleep = new Set(), askEl = null, askTimer = 0, mirrorShown = false;
-  let sleeping = false, idleTimer = 0;
-  const IDLE_MS = 90000; // 1,5 хвилини без дій або згорнута вкладка — котик засинає
+  let doodleMap = new Map(), onlineMap = new Map(), prevSleep = new Set(), seenSleepOnce = false, askEl = null, askTimer = 0, mirrorShown = false;
+  let sleeping = true, idleTimer = 0, lastBeat = 0;
+  const IDLE_MS = 90000, BEAT_MS = 50000, ONLINE_TTL = 120000; // 1,5 хв без дій або згорнута вкладка — котик засинає; 2 хв без сигналу — спить
+  const beatOnline = (force = false) => {
+    if (sleeping || view !== "table" || !mine() || document.hidden || room.drawAt <= store.now()) return;
+    if (!force && Date.now() - lastBeat < BEAT_MS) return;
+    lastBeat = Date.now();
+    store.saveSleep(room.id, false).catch(console.warn);
+  };
   const setSleep = (yes) => {
     if (yes === sleeping) return;
-    if (yes && (view !== "table" || !mine() || room.drawAt <= store.now())) return;
+    if (!yes && (view !== "table" || !mine() || document.hidden || room.drawAt <= store.now())) return;
     sleeping = yes;
-    store.saveSleep(room.id, yes).catch(console.warn);
-    if (!yes) checkMirror();
+    if (yes) store.saveSleep(room.id, true).catch(console.warn);
+    else { beatOnline(true); checkMirror(); }
   };
   const wakeSelf = () => {
     clearTimeout(idleTimer);
     if (sleeping) setSleep(false);
+    else beatOnline(false);
     if (view === "table" && mine() && !document.hidden && room.drawAt > store.now()) {
       idleTimer = setTimeout(() => setSleep(true), IDLE_MS);
     }
+  };
+  const syncSleep = () => {
+    const now = store.now();
+    const next = new Set(people.filter((p) => p.id !== me && !(now - (onlineMap.get(p.id) ?? 0) < ONLINE_TTL)).map((p) => p.id));
+    if (seenSleepOnce && view === "table") {
+      for (const id of prevSleep) if (!next.has(id) && doodleMap.get(id)?.length) scene.giggle(id);
+    }
+    prevSleep = next;
+    scene.sleepers([...next]);
   };
   const onVis = () => (document.hidden ? (clearTimeout(idleTimer), setSleep(true)) : wakeSelf());
   const onHide = () => { clearTimeout(idleTimer); setSleep(true); };
@@ -341,18 +357,14 @@ function showRoom(room) {
   addEventListener("keydown", wakeSelf, { passive: true });
   document.addEventListener("visibilitychange", onVis);
   addEventListener("pagehide", onHide);
-  // Якщо раніше закрили вкладку сплячи — при поверненні одразу прокидаємось
-  store.saveSleep(room.id, false).catch(console.warn);
+  const sleepTick = setInterval(() => { beatOnline(false); syncSleep(); }, 5000);
   cleanup.push(
     () => writing.end(),
-    () => { clearTimeout(idleTimer); removeEventListener("pointerdown", wakeSelf); removeEventListener("keydown", wakeSelf); document.removeEventListener("visibilitychange", onVis); removeEventListener("pagehide", onHide); if (!document.hidden) store.saveSleep(room.id, false).catch(console.warn); },
-    store.watchSleep(room.id, (ids) => {
-      const next = new Set(ids.filter((x) => x !== me));
-      if (view === "table") {
-        for (const id of prevSleep) if (!next.has(id) && doodleMap.get(id)?.length) scene.giggle(id);
-      }
-      prevSleep = next;
-      scene.sleepers([...next]);
+    () => { clearTimeout(idleTimer); clearInterval(sleepTick); removeEventListener("pointerdown", wakeSelf); removeEventListener("keydown", wakeSelf); document.removeEventListener("visibilitychange", onVis); removeEventListener("pagehide", onHide); store.saveSleep(room.id, true).catch(console.warn); },
+    store.watchSleep(room.id, (map) => {
+      onlineMap = map;
+      syncSleep();
+      seenSleepOnce = true;
     })
   );
   const hideAsk = () => {
@@ -578,7 +590,7 @@ function showRoom(room) {
   edit(null);
   // Після розподілу підписки вже не потрібні, тож помилки в той момент ігноруємо.
   const fail = (e) => { if (store.now() < room.drawAt) explain(e); };
-  cleanup.push(store.watchParticipants(room.id, (v) => { people = v; update(); }, fail));
+  cleanup.push(store.watchParticipants(room.id, (v) => { people = v; update(); syncSleep(); wakeSelf(); }, fail));
   // Організатор щось змінив: кімната оновлюється в усіх. Поки він сам обирає, його вибір не чіпаємо
   cleanup.push(store.watchLook(room.id, (look) => { if (view === "room" || !look || look === room.look) return; room.look = look; wear((style = styleFrom(look)), true); }), () => dresser.close());
   cleanup.push(store.watchMyCards(room.id, (v) => { cards = v; counted = true; if (view) update(); }, fail));

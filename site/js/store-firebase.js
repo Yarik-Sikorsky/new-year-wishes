@@ -129,13 +129,25 @@ export async function createStore(config) {
         first = false; cb([...now].map(([id, w]) => ({ id, ...w })));
       }, console.warn);
     },
-    // Хто спить (відійшов): один запис на людину, лише час сервера (як у gaze)
-    saveSleep: (id, yes) => {
+    // Присутність за столом (онлайн-heartbeat): є свіжий запис (< 2 хв) — котик не спить; запису немає або застарів — котик спить
+    saveSleep: (id, asleep) => {
       const mine = fs.doc(db, "rooms", id, "sleep", me);
-      return yes ? fs.setDoc(mine, { at: fs.serverTimestamp() }) : fs.deleteDoc(mine);
+      return asleep ? fs.deleteDoc(mine) : fs.setDoc(mine, { at: fs.serverTimestamp() });
     },
-    watchSleep: (id, cb) => fs.onSnapshot(fs.collection(db, "rooms", id, "sleep"),
-      (s) => cb(s.docs.map((d) => d.id)), console.warn),
+    watchSleep(id, cb) {
+      const alive = new Map(); let first = true;
+      return fs.onSnapshot(fs.collection(db, "rooms", id, "sleep"), (s) => {
+        for (const c of s.docChanges()) {
+          if (c.type === "removed") alive.delete(c.doc.id);
+          else {
+            const at = c.doc.data()?.at?.toMillis() ?? Date.now();
+            alive.set(c.doc.id, !first && Math.abs(Date.now() - at) < 60000 ? Date.now() : at);
+          }
+        }
+        first = false;
+        cb(new Map(alive));
+      }, console.warn);
+    },
     // Малюнки на сплячих котиках: один запис на обличчя targetId, компактний рядок координат
     watchDoodles: (id, cb) => fs.onSnapshot(fs.collection(db, "rooms", id, "doodles"),
       (s) => cb(new Map(s.docs.map((d) => [d.id, decodeDoodle(d.data()?.data)]).filter(([, v]) => v.length))), console.warn),

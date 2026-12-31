@@ -256,12 +256,13 @@ test("сон: ставить і прибирає сама людина, бачи
 });
 
 const doodleDoc = (by, data = "#ff3b5c:0,0;10,-12|#140c1c:5,5", when = serverTimestamp()) => ({ by, data, at: when });
-test("малюнки: лише на сплячого друга, лише координати, вмитися може сам власник", async () => {
+test("малюнки: лише на сплячого друга (без свіжого онлайн), лише координати, вмитися може сам власник", async () => {
   const onOlia = doc(db("taras"), "rooms/open/doodles/olia");
-  // Поки Оля не спить — малювати не можна
-  await assertFails(setDoc(onOlia, doodleDoc("taras")));
-  // Оля заснула — Тарас малює
+  // Оля зараз онлайн — малювати не можна
   await assertSucceeds(setDoc(doc(db("olia"), "rooms/open/sleep/olia"), there()));
+  await assertFails(setDoc(onOlia, doodleDoc("taras")));
+  // Оля згорнула вкладку (прибрала онлайн) — Тарас малює
+  await assertSucceeds(deleteDoc(doc(db("olia"), "rooms/open/sleep/olia")));
   await assertSucceeds(setDoc(onOlia, doodleDoc("taras")));
   await assertSucceeds(getDocs(collection(db("host"), "rooms/open/doodles")));
   // Одразу вдруге не можна (ліміт 2 с)
@@ -277,10 +278,13 @@ test("малюнки: лише на сплячого друга, лише коо
   await assertFails(setDoc(doc(db("taras"), "rooms/open/doodles/taras"), doodleDoc("taras")));
   await assertFails(setDoc(doc(db("stranger"), "rooms/open/doodles/olia"), doodleDoc("stranger")));
   await assertFails(setDoc(doc(db("taras"), "rooms/done/doodles/olia"), doodleDoc("taras")));
-  // Оля прокинулась — Тарас уже не може стерти, а Оля може вмитися
-  await assertSucceeds(deleteDoc(doc(db("olia"), "rooms/open/sleep/olia")));
+  // Оля повернулася (свіжий онлайн) — Тарас уже не може стерти, а Оля може вмитися
+  await assertSucceeds(setDoc(doc(db("olia"), "rooms/open/sleep/olia"), there()));
   await assertFails(deleteDoc(onOlia));
   await assertSucceeds(deleteDoc(doc(db("olia"), "rooms/open/doodles/olia")));
+  // Якщо онлайн-запис Олі застарів (> 2 хв, наприклад, пропав інтернет) — знову спить і можна малювати
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "rooms/open/sleep/olia"), there(at(-3))));
+  await assertSucceeds(setDoc(onOlia, doodleDoc("taras")));
 });
 
 test("«Мої столи» після входу: лише власний список, без зайвих полів", async () => {

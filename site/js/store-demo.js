@@ -100,13 +100,16 @@ export function createStore() {
       timers.push(setTimeout(next, 5000));
       return () => { r.pen = null; timers.forEach(clearTimeout); };
     },
-    // Хто спить (відійшов): у демо одразу 3 друзі сплять різними стилями (рибка, булька, Zzz), а решта не сплять
+    // Присутність у демо: усі активні, крім 3 друзів (вони сплять різними стилями — рибка, булька, Zzz)
     async saveSleep() {},
     watchSleep(id, cb) {
       const r = get(id);
       const pick = () => {
         const who = [...r.people.keys()].filter((p) => p !== ME && !r.gaze?.has(p) && p !== r.pen);
-        cb(who.slice(-3));
+        const sleepy = new Set(who.slice(-3));
+        const now = Date.now(), online = new Map();
+        for (const p of r.people.keys()) if (!sleepy.has(p)) online.set(p, now);
+        cb(online);
       };
       pick();
       const t = setInterval(() => { if (!document.hidden) pick(); }, 6000);

@@ -154,6 +154,41 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(me()));
       }
 
+      // Хто зараз спить (відійшов): один запис на людину, лише з часом сервера (як у gaze).
+      // Ставить і прибирає тільки вона сама, лише за столом і до розподілу; бачать усі за столом
+      match /sleep/{uid} {
+        allow read: if signedIn();
+        allow create, update: if signedIn() && uid == me() && isOpen()
+          && request.resource.data.keys().hasOnly(['at'])
+          && request.resource.data.at == request.time
+          && exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(me()));
+        allow delete: if signedIn() && uid == me();
+      }
+
+      // Малюнок фломастером на сплячому котику: один запис на обличчя, лише hex-кольори та координати.
+      // Малювати можуть лише друзі за столом (не на собі) до розподілу, поки котик спить або вже розмальований;
+      // вмитися (стерти) може сам власник обличчя або друг, поки котик спить
+      match /doodles/{targetUid} {
+        allow read: if signedIn();
+        allow create, update: if signedIn() && isOpen() && targetUid != me()
+          && request.resource.data.keys().hasOnly(['by', 'data', 'at'])
+          && request.resource.data.by == me()
+          && request.resource.data.at == request.time
+          && request.resource.data.data is string
+          && request.resource.data.data.size() > 0
+          && request.resource.data.data.size() <= 12000
+          && request.resource.data.data.matches('^[0-9a-f#:,;|\\-]+$')
+          && (resource == null || request.time > resource.data.at + duration.value(2, 's'))
+          && exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(me()))
+          && exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(targetUid))
+          && (resource != null || exists(/databases/$(database)/documents/rooms/$(roomId)/sleep/$(targetUid)));
+        allow delete: if signedIn() && (
+          targetUid == me()
+          || (isOpen() && exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(me()))
+              && exists(/databases/$(database)/documents/rooms/$(roomId)/sleep/$(targetUid)))
+        );
+      }
+
       // Особливе побажання котика-розробника: до трьох на людину (записи «uid», «uid_2», «uid_3»), лише після розподілу й лише номер
       // зі списку (site/js/gifts.js). Свій текст від імені котика не вписати, змінити чи стерти не можна
       match /gifts/{giftId} {

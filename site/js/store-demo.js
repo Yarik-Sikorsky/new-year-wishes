@@ -1,4 +1,5 @@
 // Демо-сховище: ті самі функції, що й у store-firebase.js, але все в пам'яті.
+import { SAMPLE_DOODLE } from "./doodle.js";
 const ME = "me0";
 const friends = { olia1: { name: "Оля", cat: "0603040", food: 1 }, taras1: { name: "Тарас", cat: "1110331", food: 3 }, ira3: { name: "Іра", cat: "2022015", food: 2 }, max2: { name: "Макс", cat: "1211103", food: 4 }, sofia4: { name: "Софія", cat: "0430254", food: 6 }, den15: { name: "Денис", cat: "2505422", food: 7 } };
 const samples = [
@@ -52,6 +53,7 @@ export function createStore() {
         room: { id, title, drawAt, ownerId: ME }, watchers: new Set(),
         people: new Map(Object.entries(friends)),
         gifts: new Map([["taras1", [1]]]), // у демо Тарас уже пригостив котика
+        doodles: new Map(typeof location !== "undefined" && location.search.includes("doodled") ? [[ME, SAMPLE_DOODLE], ["sofia4", SAMPLE_DOODLE]] : []),
         cards: new Map(samples.map(([authorId, text, signature], i) => ["s" + i, { id: "s" + i, authorId, text, signature }])),
       });
       return id;
@@ -98,6 +100,22 @@ export function createStore() {
       timers.push(setTimeout(next, 5000));
       return () => { r.pen = null; timers.forEach(clearTimeout); };
     },
+    // Хто спить (відійшов): у демо одразу 3 друзі сплять різними стилями (рибка, булька, Zzz), а решта не сплять
+    async saveSleep() {},
+    watchSleep(id, cb) {
+      const r = get(id);
+      const pick = () => {
+        const who = [...r.people.keys()].filter((p) => p !== ME && !r.gaze?.has(p) && p !== r.pen);
+        cb(who.slice(-3));
+      };
+      pick();
+      const t = setInterval(() => { if (!document.hidden) pick(); }, 6000);
+      return () => clearInterval(t);
+    },
+    // Малюнки на сплячих котиках: у демо зберігаються в пам'яті
+    watchDoodles: (id, cb) => watch(id, (r) => new Map(r.doodles), cb),
+    async saveDoodle(id, targetId, strokes) { const r = get(id); if (strokes?.length) r.doodles.set(targetId, strokes); else r.doodles.delete(targetId); changed(r); },
+    async clearDoodle(id, targetId) { const r = get(id); r.doodles.delete(targetId); changed(r); },
     // Приймач: у демо друзі зрідка самі перемикають мелодію
     async saveSong() {},
     watchSong(id, cb) {

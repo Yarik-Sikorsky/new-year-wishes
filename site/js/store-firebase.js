@@ -1,6 +1,7 @@
 // Справжнє сховище: Firebase Authentication (гість або, за бажанням, Google) + Cloud Firestore.
 import { freeSlot } from "./fair.js";
 import { fromCode, toOldCode } from "./cats.js";
+import { decodeDoodle, encodeDoodle } from "./doodle.js";
 const SDK = "https://www.gstatic.com/firebasejs/13.5.1";
 
 export async function createStore(config) {
@@ -128,6 +129,22 @@ export async function createStore(config) {
         first = false; cb([...now].map(([id, w]) => ({ id, ...w })));
       }, console.warn);
     },
+    // Хто спить (відійшов): один запис на людину, лише час сервера (як у gaze)
+    saveSleep: (id, yes) => {
+      const mine = fs.doc(db, "rooms", id, "sleep", me);
+      return yes ? fs.setDoc(mine, { at: fs.serverTimestamp() }) : fs.deleteDoc(mine);
+    },
+    watchSleep: (id, cb) => fs.onSnapshot(fs.collection(db, "rooms", id, "sleep"),
+      (s) => cb(s.docs.map((d) => d.id)), console.warn),
+    // Малюнки на сплячих котиках: один запис на обличчя targetId, компактний рядок координат
+    watchDoodles: (id, cb) => fs.onSnapshot(fs.collection(db, "rooms", id, "doodles"),
+      (s) => cb(new Map(s.docs.map((d) => [d.id, decodeDoodle(d.data()?.data)]).filter(([, v]) => v.length))), console.warn),
+    saveDoodle(id, targetId, strokes) {
+      const ref = fs.doc(db, "rooms", id, "doodles", targetId);
+      const data = encodeDoodle(strokes);
+      return data ? fs.setDoc(ref, { by: me, data, at: fs.serverTimestamp() }) : fs.deleteDoc(ref);
+    },
+    clearDoodle: (id, targetId) => fs.deleteDoc(fs.doc(db, "rooms", id, "doodles", targetId)),
     // Приймач: один запис на стіл, хто й що ввімкнув. База приймає не частіше ніж раз на 5 секунд
     saveSong: (id, song) => fs.setDoc(fs.doc(db, "rooms", id, "radio", "now"), { by: me, song, at: fs.serverTimestamp() }),
     watchSong: (id, cb) => fs.onSnapshot(fs.doc(db, "rooms", id, "radio", "now"), (s) => { const t = s.data(); if (t?.at) cb({ from: t.by, song: t.song, at: t.at.toMillis() }); }, console.warn),

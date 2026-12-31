@@ -101,7 +101,7 @@ export function createChatUI(h, { onSend }) {
   const toggleBtn = h("button", { type: "button", id: "chat-toggle", hidden: true, ariaLabel: "Сказати вголос", title: "Сказати вголос" }, iconCanvas);
   const ownBubble = h("div", { id: "my-chat-bubble", hidden: true, role: "status" });
 
-  const input = h("input", { type: "text", className: "chat-input", maxLength: MAX_CHAT, placeholder: "Виголоси свої думки…", autocomplete: "off" });
+  const input = h("textarea", { className: "chat-input", rows: 2, maxLength: MAX_CHAT, placeholder: "Виголоси свої думки…", autocomplete: "off" });
   const counter = h("span", { className: "chat-cnt", textContent: `0/${MAX_CHAT}` });
   const sendBtn = h("button", { type: "submit", className: "chat-send", ariaLabel: "Сказати", textContent: "➤" });
   const chips = h("div", { className: "chat-chips" }, ...QUICK_PHRASES.map((t) =>
@@ -117,6 +117,7 @@ export function createChatUI(h, { onSend }) {
   );
 
   input.oninput = () => { counter.textContent = `${input.value.length}/${MAX_CHAT}`; };
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); panel.requestSubmit(); } });
   panel.onsubmit = (e) => {
     e.preventDefault();
     const text = input.value.trim().slice(0, MAX_CHAT);

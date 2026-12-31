@@ -157,6 +157,19 @@ export async function createStore(config) {
       return data ? fs.setDoc(ref, { by: me, data, at: fs.serverTimestamp() }) : fs.deleteDoc(ref);
     },
     clearDoodle: (id, targetId) => fs.deleteDoc(fs.doc(db, "rooms", id, "doodles", targetId)),
+    // Спілкування за столом: один запис say/{me} на котика, не частіше ніж раз на 3 секунди
+    saveChat: (id, text) => fs.setDoc(fs.doc(db, "rooms", id, "say", me), { text: String(text || "").trim().slice(0, 80), at: fs.serverTimestamp() }),
+    watchChat(id, cb) {
+      const seen = new Map();
+      return fs.onSnapshot(fs.collection(db, "rooms", id, "say"), (snap) => {
+        for (const d of snap.docs) {
+          const data = d.data(), at = data?.at?.toMillis?.() ?? 0;
+          if (!data?.text || !at || seen.get(d.id) === at) continue;
+          seen.set(d.id, at);
+          if (Date.now() - at < 10000) cb({ id: d.id, text: data.text, at });
+        }
+      }, console.warn);
+    },
     // Приймач: один запис на стіл, хто й що ввімкнув. База приймає не частіше ніж раз на 5 секунд
     saveSong: (id, song) => fs.setDoc(fs.doc(db, "rooms", id, "radio", "now"), { by: me, song, at: fs.serverTimestamp() }),
     watchSong: (id, cb) => fs.onSnapshot(fs.doc(db, "rooms", id, "radio", "now"), (s) => { const t = s.data(); if (t?.at) cb({ from: t.by, song: t.song, at: t.at.toMillis() }); }, console.warn),

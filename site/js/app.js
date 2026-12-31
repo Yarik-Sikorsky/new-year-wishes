@@ -9,6 +9,7 @@ import { isFood } from "./food.js";
 import { createSnack, mountBite } from "./snack.js";
 import { createWriting } from "./pyshe.js";
 import { ICON_MARKER, createDoodle } from "./doodle.js";
+import { createChatUI } from "./chat.js";
 import { createDresser } from "./dresser.js";
 import { createGaze } from "./gaze.js";
 import { styleCode, styleFrom } from "./rooms.js";
@@ -288,10 +289,11 @@ function showRoom(room) {
   $("paint").onclick = () => show("room");
   wear(style);
   const myCat = h("button", { type: "button", id: "mycat", ariaLabel: "Мій котик: змінити", onclick: () => show("maker") });
+  let chatUI = null;
   function show(next) {
     const was = view, p = mine();
     view = next;
-    if (next === "table") { checkMirror(); wakeSelf(); } else { hideAsk(); doodleUI.close(); }
+    if (next === "table") { checkMirror(); wakeSelf(); } else { hideAsk(); doodleUI.close(); chatUI?.close(); }
     exit(next === "gaze" ? () => gaze.stop() || leaveWindow() : next === "room" ? leaveRoom : next === "snack" ? () => show("maker") : next === "maker" && p ? () => show("table") : next === "maker" && room.ownerId !== me ? () => show("intro") : next === "intro" && !tables.list(store.now()).length ? null : toTables);
     tone({ intro: "home", maker: "make", snack: "make", table: "table", room: "table", gaze: "table", full: "table" }[next], next !== "intro");
     document.body.toggleAttribute("data-street", next === "gaze");
@@ -441,7 +443,27 @@ function showRoom(room) {
     cleanup.push(() => clearTimeout(t));
   };
   text.addEventListener("focus", hideAsk);
-  cleanup.push(hideAsk, () => text.removeEventListener("focus", hideAsk), () => doodleUI.destroy(), () => scene.onSleepTap(() => {}), store.watchDoodles(room.id, (map) => {
+  chatUI = createChatUI(h, {
+    onSend(msg) {
+      wake();
+      store.saveChat(room.id, msg).catch((e) => { console.warn(e); toast("Не вдалося відправити повідомлення."); });
+    },
+  });
+  const placeChat = () => chatUI.place(myCat);
+  addEventListener("resize", placeChat);
+  visualViewport?.addEventListener("resize", placeChat);
+  cleanup.push(
+    hideAsk,
+    () => text.removeEventListener("focus", hideAsk),
+    () => doodleUI.destroy(),
+    () => { removeEventListener("resize", placeChat); visualViewport?.removeEventListener("resize", placeChat); chatUI.destroy(); },
+    () => scene.onSleepTap(() => {}),
+    store.watchChat(room.id, ({ id, text: msg }) => {
+      if (view !== "table" || !msg) return;
+      if (id === me) chatUI.showOwn(msg);
+      else scene.sayChat(id, msg);
+    }),
+    store.watchDoodles(room.id, (map) => {
     const prev = doodleMap;
     doodleMap = map;
     scene.doodles(map);
@@ -529,6 +551,8 @@ function showRoom(room) {
     if (!view || (view === "table" && !isIn)) return show(isIn ? "table" : room.ownerId === me ? "maker" : "intro");
     const atTable = view === "table";
     if (isIn) { dropWand(); myCat.replaceChildren(buddy(cats.get(me))); }
+    chatUI.setVisible(atTable && isIn && room.drawAt - store.now() >= 68000);
+    if (atTable && isIn) requestAnimationFrame(placeChat);
     const friends = people.filter((p) => p.id !== me).length;
     nav(...(view === "gaze" ? [button("До столу", leaveWindow)] : view === "room" ? [button("Готово", leaveRoom)] : atTable && friends ? [button(`Друзі: ${friends}`, showPeople)] : []));
     $("alone").hidden = !atTable || friends > 0;

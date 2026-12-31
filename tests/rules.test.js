@@ -243,6 +243,46 @@ test("пише побажання: базу не засипати, стерти 
   await assertFails(deleteDoc(doc(db("host"), "rooms/open/writing/taras")));
 });
 
+/* ---------- Сон і малюнки на сплячих котиках ---------- */
+test("сон: ставить і прибирає сама людина, бачить увесь стіл", async () => {
+  const mine = doc(db("taras"), "rooms/open/sleep/taras");
+  await assertSucceeds(setDoc(mine, there()));
+  await assertSucceeds(getDocs(collection(db("olia"), "rooms/open/sleep")));
+  await assertSucceeds(deleteDoc(mine));
+  await assertFails(setDoc(doc(db("taras"), "rooms/open/sleep/olia"), there()));
+  await assertFails(setDoc(doc(db("stranger"), "rooms/open/sleep/stranger"), there()));
+  await assertFails(setDoc(doc(db("taras"), "rooms/done/sleep/taras"), there()));
+  await assertFails(setDoc(mine, { at: serverTimestamp(), text: "спам" }));
+});
+
+const doodleDoc = (by, data = "#ff3b5c:0,0;10,-12|#140c1c:5,5", when = serverTimestamp()) => ({ by, data, at: when });
+test("малюнки: лише на сплячого друга, лише координати, вмитися може сам власник", async () => {
+  const onOlia = doc(db("taras"), "rooms/open/doodles/olia");
+  // Поки Оля не спить — малювати не можна
+  await assertFails(setDoc(onOlia, doodleDoc("taras")));
+  // Оля заснула — Тарас малює
+  await assertSucceeds(setDoc(doc(db("olia"), "rooms/open/sleep/olia"), there()));
+  await assertSucceeds(setDoc(onOlia, doodleDoc("taras")));
+  await assertSucceeds(getDocs(collection(db("host"), "rooms/open/doodles")));
+  // Одразу вдруге не можна (ліміт 2 с)
+  await assertFails(setDoc(doc(db("host"), "rooms/open/doodles/olia"), doodleDoc("host")));
+  // Після паузи інший друг може змінити малюнок
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "rooms/open/doodles/olia"), doodleDoc("taras", "#140c1c:0,0", at(-1))));
+  await assertSucceeds(setDoc(doc(db("host"), "rooms/open/doodles/olia"), doodleDoc("host")));
+  // Атаки: текст/HTML, завеликий рядок, на себе, сторонній, чуже ім'я, після 00:00
+  for (const bad of [doodleDoc("taras", "Привіт"), doodleDoc("taras", "<script>"), doodleDoc("taras", ""), doodleDoc("taras", "#140c1c:" + "1,2;".repeat(3100)), doodleDoc("host"), { ...doodleDoc("taras"), extra: 1 }, doodleDoc("taras", "#140c1c:0,0", at(-1))]) {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "rooms/open/doodles/olia"), doodleDoc("taras", "#140c1c:0,0", at(-1))));
+    await assertFails(setDoc(onOlia, bad));
+  }
+  await assertFails(setDoc(doc(db("taras"), "rooms/open/doodles/taras"), doodleDoc("taras")));
+  await assertFails(setDoc(doc(db("stranger"), "rooms/open/doodles/olia"), doodleDoc("stranger")));
+  await assertFails(setDoc(doc(db("taras"), "rooms/done/doodles/olia"), doodleDoc("taras")));
+  // Оля прокинулась — Тарас уже не може стерти, а Оля може вмитися
+  await assertSucceeds(deleteDoc(doc(db("olia"), "rooms/open/sleep/olia")));
+  await assertFails(deleteDoc(onOlia));
+  await assertSucceeds(deleteDoc(doc(db("olia"), "rooms/open/doodles/olia")));
+});
+
 test("«Мої столи» після входу: лише власний список, без зайвих полів", async () => {
   const mine = doc(db("taras"), "users/taras/tables/open"), t = { title: "Свято", drawAt: 1798754400000 };
   await assertSucceeds(setDoc(mine, t));

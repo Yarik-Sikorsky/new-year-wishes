@@ -152,7 +152,7 @@ export function createChatUI(h, { onSend }) {
   return {
     setVisible(yes) {
       visible = Boolean(yes);
-      if (!visible) open = false;
+      if (!visible) { open = false; ownBubble.hidden = true; }
       sync();
     },
     close() { if (open) { open = false; sync(); } },

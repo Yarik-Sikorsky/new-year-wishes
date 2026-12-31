@@ -73,9 +73,9 @@ let opener;
 function panel(title, ...children) {
   if ($("panel").hidden) $("toast").textContent = "";
   if ($("panel").hidden) opener = document.activeElement;
-  $("ptitle").textContent = title; $("pbody").replaceChildren(...children); $("panel").hidden = false; $("panel").scrollTop = 0; $("ptitle").focus();
+  $("ptitle").textContent = title; $("pbody").replaceChildren(...children); $("panel").hidden = false; document.body.setAttribute("data-panel", ""); $("panel").scrollTop = 0; $("ptitle").focus();
 }
-function closePanel() { $("panel").hidden = true; if (opener?.isConnected) opener.focus(); }
+function closePanel() { $("panel").hidden = true; document.body.removeAttribute("data-panel"); if (opener?.isConnected) opener.focus(); }
 $("pclose").onclick = closePanel;
 $("title").onclick = () => { if (document.body.dataset.tone !== "make" && !("mini" in document.body.dataset)) location.hash = ""; }; // назад до «Моїх столів»
 addEventListener("keydown", (e) => { if (e.key === "Escape") closePanel(); });
@@ -198,7 +198,7 @@ function showRoom(room) {
     const p = (n) => String(n).padStart(2, "0"), d = Math.floor(s / 86400);
     // Остання хвилина: великі цифри над столом, останні десять секунд найбільші
     const last = view === "table" && s <= 60 ? s : null, big = $("big");
-    if (s <= 68) offer.hidden = true;
+    if (s <= 68) { offer.hidden = true; chatUI?.setVisible(false); }
     if (view === "gaze" && s <= 66) return leaveWindow();
     if (view === "room" && s <= 66) return leaveRoom(); // в останню хвилину всі за столом
     $("paint").hidden = !canDress();
@@ -293,7 +293,7 @@ function showRoom(room) {
   function show(next) {
     const was = view, p = mine();
     view = next;
-    if (next === "table") { checkMirror(); wakeSelf(); } else { hideAsk(); doodleUI.close(); chatUI?.close(); }
+    if (next === "table") { checkMirror(); wakeSelf(); } else { hideAsk(); doodleUI.close(); chatUI?.setVisible(false); }
     exit(next === "gaze" ? () => gaze.stop() || leaveWindow() : next === "room" ? leaveRoom : next === "snack" ? () => show("maker") : next === "maker" && p ? () => show("table") : next === "maker" && room.ownerId !== me ? () => show("intro") : next === "intro" && !tables.list(store.now()).length ? null : toTables);
     tone({ intro: "home", maker: "make", snack: "make", table: "table", room: "table", gaze: "table", full: "table" }[next], next !== "intro");
     document.body.toggleAttribute("data-street", next === "gaze");

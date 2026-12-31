@@ -289,9 +289,9 @@ body[data-ask] #note{opacity:0;pointer-events:none}
 body[data-chat] #note{visibility:hidden;pointer-events:none}
 body[data-chat] #mycat{visibility:visible;pointer-events:auto;z-index:26}
 body[data-ask] #chat-toggle,body[data-ask] #chat-panel,body[data-final] #chat-toggle,body[data-final] #chat-panel{display:none}
-#chat-panel{position:fixed;left:16px;right:16px;bottom:calc(16px + var(--kb));max-width:440px;margin:0 auto;z-index:25;background:#fff;color:var(--ink);border:2.6px solid var(--ink);border-radius:28px;padding:16px 14px 14px;box-shadow:0 12px 30px #0f0e0f33;display:grid;align-content:space-between;gap:10px;animation:pop .22s cubic-bezier(.3,1.4,.5,1)}
-.chat-chips{display:flex;flex-wrap:wrap;gap:5px;justify-content:center}
-.chat-chips button{flex:0 0 auto;min-height:0;border:2px solid var(--ink);border-radius:99px;background:#fff3c4;color:var(--ink);font:700 11.5px Rubik,Arial,sans-serif;padding:5px 9px;white-space:nowrap}
+#chat-panel{position:fixed;left:16px;right:16px;bottom:calc(16px + var(--kb));max-width:440px;margin:0 auto;z-index:25;background:#fff;color:var(--ink);border:2.6px solid var(--ink);border-radius:28px;padding:14px 14px 12px;box-shadow:0 12px 30px #0f0e0f33;display:grid;align-content:center;gap:10px;animation:pop .22s cubic-bezier(.3,1.4,.5,1)}
+.chat-chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.chat-chips button{flex:0 0 auto;min-height:0;border:2px solid var(--ink);border-radius:99px;background:#fff3c4;color:var(--ink);font:700 13px Rubik,Arial,sans-serif;padding:7px 12px;white-space:nowrap}
 .chat-row{display:flex;gap:8px;align-items:stretch}
 .chat-input{flex:1;min-width:0;min-height:46px!important;padding:10px 14px!important;font-size:16px!important;border-radius:16px!important}
 .chat-send{width:48px;flex:0 0 48px;min-height:46px;padding:0;border:2.5px solid var(--ink);border-radius:16px;background:var(--yellow);color:var(--ink);font:900 19px Rubik,Arial,sans-serif;display:grid;place-items:center}

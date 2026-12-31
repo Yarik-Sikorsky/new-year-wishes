@@ -2,7 +2,7 @@
 import { INK, catSide, drawCat, drawFace, drawPaw } from "./paint.js";
 import { fromCode, lookOf } from "./cats.js";
 
-export const LOOK = lookOf(fromCode("kcaaabb")), CROWN = { ...LOOK, hat: 5 }; // CROWN: танцює в короні
+export const LOOK = lookOf(fromCode("kcaaamb")), CROWN = { ...LOOK, hat: 5 }; // темна рись у касці; CROWN: танцює в короні
 const COAT = "#56685a", JEANS = "#3f78c9", CORAL = "#ff6b57", CHIN = 188; // CHIN: нижче голову закінчує підборіддя
 const S = (g, d, f, l, c = INK) => { const p = new Path2D(d); if (f) { g.fillStyle = f; g.fill(p); } if (l) { g.lineWidth = l; g.lineCap = g.lineJoin = "round"; g.strokeStyle = c; g.stroke(p); } };
 
@@ -38,6 +38,13 @@ export function figure(g, look, turn, low, face) {
   S(g, "M150,212 V268", null, 9); S(g, "M150,214 V266", null, 3.5, "#dfe5da"); S(g, "M114,248 h20 M166,248 h20", null, 5);
   const w = catSide(LOOK.size, 134) * 0.74, chin = `M${150 - w},184 C${156 - w},204 100,216 150,216 C200,216 ${144 + w},204 ${150 + w},184`;
   S(g, chin, LOOK.col); S(g, chin, null, 5.8);
-  g.save(); g.beginPath(); g.rect(-20, -60, 340, CHIN + 60); g.clip(); g.translate(150, 88); g.scale(0.74, 0.74); drawCat(look); g.restore();
+  g.save(); g.beginPath(); g.rect(-20, -90, 340, CHIN + 90); g.clip(); g.translate(150, 88); g.scale(0.74, 0.74); drawCat(look);
+  // Піксельні чохли на вуха прямо в касці
+  if (look.hat === 12) for (const e of [-1, 1]) {
+    S(g, `M${e * 40},-56 L${e * 80},-96 Q${e * 92},-104 ${e * 96},-88 L${e * 92},-38 Q${e * 68},-54 ${e * 40},-56 Z`, "#6e7d53", 7.5);
+    S(g, `M${e * 56},-58 L${e * 80},-82 L${e * 83},-54 Z`, "#4e5c3b");
+    S(g, `M${e * 66},-68 h12 v10 h-12 Z`, "#9aa37a");
+  }
+  g.restore();
   g.save(); g.translate(150 + turn, 88 + low); g.scale(0.74, 0.74); face(); g.restore();
 }

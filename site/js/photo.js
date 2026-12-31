@@ -13,7 +13,7 @@ const font = (n, w = 900) => `${w} ${n}px Rubik, Arial, sans-serif`, TAU = Math.
 /** Де хто стоїть: ряди ззаду наперед, у задніх не менше котиків, ніж у передніх. Рядів стільки, щоб котики вийшли найбільшими. top і bottom: між ними маківки першого й останнього ряду. */
 export function rows(n, w, top, bottom, most = 1.18, apart = 300, tight = 226) {
   let best = null;
-  for (let count = 1; count <= Math.min(4, n); count++) { const s = Math.min(most, w / (Math.ceil(n / count) * tight + 50), (bottom - top) / (100 + 245 * (count - 1))); if (!best || s > best.s * 1.04) best = { count, s }; }
+  for (let count = 1; count <= Math.min(8, n); count++) { const s = Math.min(most, w / (Math.ceil(n / count) * tight + 50), (bottom - top) / (100 + 245 * (count - 1))); if (!best || s > best.s * 1.04) best = { count, s }; }
   const { count, s } = best, list = Array.from({ length: count }, (_, i) => Math.floor(n / count) + (i < n % count ? 1 : 0)), step = Math.min(300 * s, (bottom - top - 100 * s) / Math.max(1, count - 1)), out = [];
   list.forEach((k, r) => {
     const gap = Math.min(apart * s, (w - 250 * s) / Math.max(1, k - 1)), shift = k === list[r - 1] ? Math.max(0, Math.min(gap * 0.3, w / 2 - ((k - 1) / 2) * gap - 95 * s)) * (r % 2 ? 1 : -1) : 0;
@@ -81,7 +81,19 @@ function caption(g, d, y, w, col, n = 66) {
   g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = col;
   do g.font = font(n), n -= 2; while (g.measureText(d.title).width > w && n > 30); g.letterSpacing = "-2px"; g.fillText(d.title, W / 2, y); g.letterSpacing = "0px";
 }
-const foot = (g) => { g.fillStyle = INK; g.fillRect(0, 1190, W, 160); brand(g, 400, 1272, "#ffc93c", "#ffffff"); };
+/** Назва столу великими святковими літерами: з підсвіткою в небі (селфі) або з тінню внизу (фотосет). */
+function banner(g, text, x, y, maxW, maxSize, glow) {
+  g.save(); g.textAlign = "center"; g.textBaseline = "alphabetic"; g.letterSpacing = "-1px"; g.lineJoin = "round";
+  let size = maxSize;
+  do { g.font = font(size); size -= 4; } while (g.measureText(text).width > maxW && size > 48);
+  size += 4; const w = g.measureText(text).width;
+  if (glow) { g.strokeStyle = "rgba(255,170,60,.35)"; g.lineWidth = size * 0.16; g.strokeText(text, x, y); }
+  g.strokeStyle = INK; g.lineWidth = size * 0.09;
+  if (!glow) { g.strokeText(text, x + size * 0.045, y + size * 0.03); g.fillStyle = "#e09a00"; g.fillText(text, x + size * 0.045, y + size * 0.03); }
+  g.strokeText(text, x, y); g.fillStyle = "#ffd84a"; g.fillText(text, x, y);
+  g.restore(); return { size, w };
+}
+const foot = (g, d) => { g.fillStyle = INK; g.fillRect(0, 1164, W, 186); if (d?.year) { g.textAlign = "center"; g.textBaseline = "alphabetic"; g.font = font(52, 900); g.fillStyle = "#ffffff"; g.fillText(String(d.year), W / 2, 1226); } brand(g, 400, 1296, "#ffc93c", "#cccccc"); };
 const frame = (g, x, y, w, h, draw) => { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); draw(); g.restore(); g.strokeStyle = INK; g.lineWidth = 8; g.lineJoin = "round"; g.strokeRect(x, y, w, h); };
 
 /** Великі цифри року. Стоять на підлозі перед усіма або світяться в небі. */
@@ -116,11 +128,11 @@ export function drawScene(g, d, t, [w, h] = [W, HIGH], { low = 0, high = 0 } = {
   const tall = h > w * 1.25, short = tall && h < 1720, broad = Math.min(w, 1700), left = (w - broad) / 2;
   const near = { x: tall ? w * 0.46 : w / 2 + 330, y: tall ? h - (short ? 590 : 680) : h - 450, s: tall ? (short ? 1.9 : 2.15) : 1.95, step: 0, gap: 420 };
   // на телефоні двоє друзів стоять обабіч, решта рядами над головою того, хто знімає; на широкому екрані всі ліворуч
-  const pair = tall && few > 2 ? 2 : 0, back = few - pair, sky = 430 + high, base = tall ? near.y - (!pair ? 340 : back > 6 ? 400 : short ? 440 : 545) : 620, up = Math.min(sky, base - 170);
-  const a = rows(Math.max(1, back), tall ? broad - 150 : near.x - 450, Math.max(back > 12 ? up - 38 : up, base - 760), base - (!tall && few < 5 ? 45 : 0), few < 3 ? 1.1 : tall ? 0.95 : 0.92, 300), most = few > 12 ? sky - 30 : sky + 20, last = Math.max(most + (few > 6 ? 330 : 190), h - 450 - low * (tall ? 0.8 : 0.3)); // на низькому екрані ряди не злипаються
+  const huge = few > 25, pair = tall && few > 2 ? 2 : 0, back = few - pair, sky = 430 + high, base = tall ? near.y - (!pair ? 340 : huge ? 70 : back > 6 ? 400 : short ? 440 : 545) : 620, up = huge ? sky - 135 : Math.min(sky, base - 170);
+  const a = rows(Math.max(1, back), tall ? (huge ? broad - 60 : broad - 150) : near.x - 450, huge ? up : Math.max(back > 12 ? up - 38 : up, base - 760), base - (!tall && few < 5 ? 45 : 0), few < 3 ? 1.1 : tall ? 0.95 : 0.92, huge ? 220 : 300, huge ? 168 : 226), most = few > 12 ? sky - 30 : sky + 20, last = Math.max(most + (few > 6 ? 330 : 190), h - 450 - low * (tall ? 0.8 : 0.3)); // на низькому екрані ряди не злипаються
   const b = rows(all.length, broad - 190, Math.max(most, last - 780), few < 5 ? last - 50 : last, tall ? 1.15 : 1, 330);
   a.forEach((p) => {
-    p.x += left + (tall ? 75 : 115 - left); if (!tall) return;
+    p.x += left + (tall ? (huge ? 30 : 75) : 115 - left); if (!tall) return;
     const off = (p.x - w / 2) / (w / 2); p.y += off * off * 45; p.lean = off * 0.16;
   });
   if (pair) { const s = Math.max(0.8, Math.min(0.96, a[0].s * 1.12)); for (const k of [-1, 1]) a.push({ i: 0, x: w / 2 + k * (w / 2 - 185), y: near.y - (short ? 225 : 250), s, gap: 300, step: back > 6 ? 200 * s : 0, edge: k, lean: k * 0.1 }); }
@@ -129,7 +141,7 @@ export function drawScene(g, d, t, [w, h] = [W, HIGH], { low = 0, high = 0 } = {
   g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip();
   g.translate(w / 2, h / 2); g.rotate(0.05 * (1 - walk)); g.scale(1.1, 1.1); g.translate(-w / 2, -h / 2); // камеру тримають криво, як завжди
   ground(g, d, w, h);
-  digits(g, d.year, w / 2, 268 + high, 210, 168, true);
+  banner(g, d.title || String(d.year), w / 2, 250 + high, w - 230, 134, true);
   const lit = [], tags = [], small = few > 12 ? 25 : 31; let arm = null;
   on(g, null, () => {
   all.forEach((q, i) => {
@@ -140,7 +152,7 @@ export function drawScene(g, d, t, [w, h] = [W, HIGH], { low = 0, high = 0 } = {
     lit.push(wand(g, q.look, p, side(p), t, n, rise)); if (rise > 0.98) tags.push([q, p]);
   });
   sparks(g, lit, t, 95);
-  if (d.names) tags.forEach(([q, p]) => tag(g, q.name, q.look, p, small));
+  if (d.names && few <= 25) tags.forEach(([q, p]) => tag(g, q.name, q.look, p, small));
   if (walk < 1) { // котик гравця: великий, бо тримає телефон; потім розвертається, підстрибом іде до своїх і стає обличчям
     const q = all[me], rise = t.rise ? t.rise(0) : 1, p = place(near, b[me], walk), going = walk > 0.02;
     if (going) p.y -= Math.abs(Math.sin(walk * Math.PI * 4)) * 34 * (1.2 - walk);
@@ -165,19 +177,19 @@ function shot(g, d, i) {
   const t = { calm: true, sec: i * 1.3 }, set = d.poses?.[i] ?? i + 1, lean = [-0.03, 0.028, -0.01][i], zoom = [1.05, 1.12, 1.06][i];
   g.save(); g.translate(FW / 2, FH / 2); g.rotate(lean); g.scale(zoom, zoom); g.translate(-FW / 2, -FH / 2);
   g.drawImage(keep(d, "wall", () => roomPicture(d.style, FW, FH, 560)), 0, 0, FW, FH);
-  const many = d.people.length > 8; crowd(g, d, FW, many ? 98 : 132, FH - (many ? 112 : 212), set, t, 0.93, i ? 0 : many ? 22 : 29); // імена лише на першому кадрі
+  const many = d.people.length > 8, huge = d.people.length > 25; crowd(g, d, FW, huge ? 54 : many ? 98 : 132, FH - (huge ? 56 : many ? 112 : 212), set, t, 0.93, i || huge ? 0 : many ? 22 : 29); // імена лише на першому кадрі (до 25 котиків)
   g.restore();
 }
 export function frameOf(d, i) { const c = sheet(FW, FH); on(c.getContext("2d"), 7, (g) => shot(g, d, i)); return c; }
 const DRAW = [
-  (g, d) => { const high = 1760; drawScene(g, d, { calm: true, sec: 0, set: 0 }, [W, high], { high: 60 }); g.save(); g.translate(0, high - HIGH); foot(g); g.restore(); },
-  // Фотосет: три кадри один під одним, внизу рік, назва столу й гри
+  (g, d) => { const high = 1760; drawScene(g, d, { calm: true, sec: 0, set: 0 }, [W, high], { high: 60 }); g.save(); g.translate(0, high - HIGH); foot(g, d); g.restore(); },
+  // Фотосет: три кадри один під одним, внизу назва столу, рік і гра
   (g, d) => {
     g.fillStyle = "#fffdf7"; g.fillRect(0, 0, W, 1920);
     for (let i = 0; i < 3; i++) frame(g, 40, 40 + i * (FH + 20), FW, FH, () => shot(g, d, i));
-    digits(g, d.year, W / 2, 1772, 176, 146);
-    g.save(); g.translate(W / 2 - 1.5 * 146 - 8, 1632); g.rotate(-0.13); g.scale(0.95, 0.95); drawHatOf(g, d.style[3], 0, 0, 0); g.restore();
-    caption(g, d, 1840, W - 120, INK, 46); sign(g, W / 2, 1888, 30, "#5b5762");
+    const b = banner(g, d.title || String(d.year), W / 2, 1756, W - 140, 132, false);
+    g.save(); g.translate(W / 2 - b.w / 2 + 12, 1756 - b.size * 0.78); g.rotate(-0.13); g.scale(0.85, 0.85); drawHatOf(g, d.style[3], 0, 0, 0); g.restore();
+    g.textAlign = "center"; g.textBaseline = "alphabetic"; g.font = font(50, 900); g.fillStyle = INK; g.fillText(String(d.year), W / 2, 1832); sign(g, W / 2, 1888, 30, "#5b5762");
   },
 ];
 const sheet = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };

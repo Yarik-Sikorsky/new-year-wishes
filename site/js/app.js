@@ -410,7 +410,12 @@ function showRoom(room) {
     if (view !== "table") return;
     hideAsk();
     const mkPen = () => { const s = h("span", { className: "d-ico", ariaHidden: "true" }); s.innerHTML = ICON_MARKER; return s; };
-    const goPaint = () => { hideAsk(); doodleUI.openPaint(cat, doodleMap.get(cat.id) ?? []); };
+    const goPaint = (e) => {
+      e?.stopPropagation?.();
+      hideAsk();
+      try { doodleUI.openPaint(cat, doodleMap.get(cat.id) ?? []); }
+      catch (err) { console.error(err); toast("Не вдалося відкрити малювання."); }
+    };
     // Погоджена нижня біла картка в стилі #note (візуально ховає жовтий стікер, але не ламає фокус поля)
     document.body.setAttribute("data-ask", "");
     askEl = h("div", { className: "paint-ask ask-note" },
@@ -419,10 +424,10 @@ function showRoom(room) {
         h("div", {}, h("b", { textContent: `${cat.name} спить` }), h("small", { textContent: "Поки спить — можна розмалювати" }))
       ),
       h("button", { type: "button", className: "main", onclick: goPaint }, mkPen(), h("span", { textContent: "Розмалювати" })),
-      h("button", { type: "button", className: "link", textContent: "Не чіпати, хай спить", onclick: hideAsk })
+      h("button", { type: "button", className: "link", textContent: "Не чіпати, хай спить", onclick: (e) => { e?.stopPropagation?.(); hideAsk(); } })
     );
     document.body.appendChild(askEl);
-    askTimer = setTimeout(hideAsk, 7000);
+    askTimer = setTimeout(hideAsk, 12000);
   });
   const checkMirror = () => {
     if (mirrorShown || view !== "table" || !doodleMap.get(me)?.length) return;
@@ -763,6 +768,10 @@ try {
   account = createAccount({ h, button, note, toast, exit, tone, store, tables, home: showHome, leaving: stats.moved, joined: stats.google });
   addEventListener("hashchange", () => route().catch(crash));
   phoneBack(() => {
+    const doodleBack = document.querySelector(".doodle-layer:not([hidden]) .d-left, .doodle-layer:not([hidden]) .d-right");
+    if (doodleBack) return () => doodleBack.click();
+    const askClose = document.querySelector(".paint-ask .link");
+    if (askClose) return () => askClose.click();
     const cat = document.querySelector("#treat.open .t-x");
     if (cat) return () => cat.click();
     if (!$("share").hidden) return sharing.close;

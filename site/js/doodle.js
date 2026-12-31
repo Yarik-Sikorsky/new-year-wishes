@@ -206,14 +206,16 @@ function renderArtPhoto(cat, strokes, snapSec = 1.2, calm = false) {
 export function createDoodle(h, { onSave, onWash, toast = () => {} }) {
   const root = h("div", { className: "doodle-layer", hidden: true });
   document.body.appendChild(root);
-  let raf = 0;
-  const close = () => { cancelAnimationFrame(raf); raf = 0; root.hidden = true; root.replaceChildren(); };
+  let raf = 0, snapTimer = 0;
+  const ensureMounted = () => { if (!root.isConnected) document.body.appendChild(root); };
+  const close = () => { cancelAnimationFrame(raf); raf = 0; clearTimeout(snapTimer); snapTimer = 0; root.hidden = true; root.replaceChildren(); };
   const onKey = (e) => { if (e.key === "Escape" && !root.hidden) { e.stopImmediatePropagation(); close(); } };
   addEventListener("keydown", onKey, true);
 
   function openPaint(cat, existing = []) {
     close();
-    let strokes = existing.map((s) => ({ c: s.c, w: s.w, p: s.p.map(([x, y]) => [x, y]) }));
+    ensureMounted();
+    let strokes = Array.isArray(existing) ? existing.filter((s) => s && Array.isArray(s.p) && s.p.length).map((s) => ({ c: s.c, w: s.w || 10, p: s.p.map(([x, y]) => [x, y]) })) : [];
     let chosen = MID_PEN, scroll = MID_PEN, erasing = false, cur = null, pick = null;
 
     const canvas = h("canvas", { className: "doodle-canvas-full" });
@@ -316,15 +318,15 @@ export function createDoodle(h, { onSave, onWash, toast = () => {} }) {
       type: "button",
       className: "main",
       textContent: "Готово",
-      onclick: () => { onSave(cat.id, strokes); close(); }
+      onclick: (e) => { e?.stopPropagation?.(); onSave(cat.id, strokes); close(); }
     });
 
-    const back = h("button", { type: "button", className: "d-circle d-left", ariaLabel: "Назад", onclick: close }, svg(ICON_BACK));
+    const back = h("button", { type: "button", className: "d-circle d-left", ariaLabel: "Назад", onclick: (e) => { e?.stopPropagation?.(); close(); } }, svg(ICON_BACK));
     const camBtn = h("button", {
       type: "button",
       className: "d-cam-btn",
       ariaLabel: "Сфотографувати",
-      onclick: () => openCamera(cat, strokes)
+      onclick: (e) => { e?.stopPropagation?.(); openCamera(cat, strokes); }
     }, svg(ICON_CAM));
 
     const syncTools = () => {
@@ -391,7 +393,8 @@ export function createDoodle(h, { onSave, onWash, toast = () => {} }) {
 
   /** Живий видошукач (як у спільному фото): котик продовжує спати, гравець сам ловить момент і тисне затвор. */
   function openCamera(cat, strokes) {
-    cancelAnimationFrame(raf); raf = 0;
+    cancelAnimationFrame(raf); raf = 0; clearTimeout(snapTimer); snapTimer = 0;
+    ensureMounted();
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const VW = 410, VH = 360;
     const canvas = h("canvas", { className: "d-cam-canvas" });
@@ -401,8 +404,8 @@ export function createDoodle(h, { onSave, onWash, toast = () => {} }) {
     const finder = h("div", { className: "finder" }, h("i"), h("i"), h("i"), h("i"));
     const frame = h("div", { className: "d-cam-frame" }, canvas, finder, flash);
 
-    let frozen = null, snapTimer = 0;
-    const backToPaint = () => { clearTimeout(snapTimer); openPaint(cat, strokes); };
+    let frozen = null;
+    const backToPaint = (e) => { e?.stopPropagation?.(); clearTimeout(snapTimer); snapTimer = 0; openPaint(cat, strokes); };
     const back = h("button", { type: "button", className: "d-circle d-left", ariaLabel: "Назад до малювання", onclick: backToPaint }, svg(ICON_BACK));
 
     const shutter = h("button", {
@@ -449,7 +452,8 @@ export function createDoodle(h, { onSave, onWash, toast = () => {} }) {
 
   /** Прев'ю фото розмальованого котика з кнопкою «Надіслати» й текстом «А я все-таки художник :)». */
   function openShot(cat, strokes, snapSec = 1.2) {
-    cancelAnimationFrame(raf); raf = 0;
+    cancelAnimationFrame(raf); raf = 0; clearTimeout(snapTimer); snapTimer = 0;
+    ensureMounted();
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const photoCanvas = renderArtPhoto(cat, strokes, snapSec, calm);
     const img = h("img", { className: "d-shot-img", alt: "А я все-таки художник :)", src: photoCanvas.toDataURL("image/jpeg", 0.92) });
@@ -490,6 +494,7 @@ export function createDoodle(h, { onSave, onWash, toast = () => {} }) {
 
   function openMirror(cat, strokes) {
     close();
+    ensureMounted();
     const canvas = h("canvas", { className: "doodle-mirror-canvas" });
     const CW = 300, CH = 344, MX = CW / 2, MY = CH / 2, RX = 114, RY = 146;
     canvas.width = CW * 2; canvas.height = CH * 2;

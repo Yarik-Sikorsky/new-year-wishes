@@ -91,7 +91,7 @@ const stove = (x, y, w, h) => { box(g, x + w * 0.3, 58, w * 0.22, y - 56, lin(g,
       else { bunk(222, "#6f7d48"); post(m - bw - 34, 196, 9); put(g, 42, 143, 1, () => { g.transform(1, 0.3, 0, 1, 0, 0); gun(0, 0, 0.9, 0); }); stove(-16, 262, 62, 110); } },
     frame(g, W, o) { const m = W / 2, big = o.wide, d = big ? 24 : 15, x = o.x, y = o.y, X = x + o.w, Y = o.bottom; for (const [p, c] of [[`M${x - d},${y - d * 0.7} H${X + d} L${X},${y} H${x}Z`, "#5a3218"], [`M${x - d},${Y + d} H${X + d} L${X},${Y} H${x}Z`, "#d09552"], [`M${x - d},${y - d * 0.7} L${x},${y} V${Y} L${x - d},${Y + d}Z`, "#8a5428"], [`M${X + d},${y - d * 0.7} L${X},${y} V${Y} L${X + d},${Y + d}Z`, "#a86c38"]]) path(g, p, c, 2.6); path(g, `M${x - d},${Y + d} H${X + d}`, null, 5); path(g, `M${x - d},${Y + d} H${X + d}`, null, 2, "#f0c080"); if (!big) { drawing(g, m - 38, 226, 0.66, -0.06, 0); drawing(g, m + 6, 224, 0.66, 0.05, 1); } const lx = big ? m + 190 : m + 88, ly = big ? 120 : 112; put(g, lx, ly, big ? 1.15 : 0.66, () => { path(g, "M0,-46 V-10", null, 2.6); path(g, "M-10,6 H10 L13,16 H-13Z M-15,56 H15 L12,48 H-12Z", "#6a7050"); path(g, "M-10,16 Q-17,32 -10,48 H10 Q17,32 10,16Z", lin(g, 0, 16, 0, 48, "#fff0b0", "#ffb84a"), 2.2); }); glow(g, lx, ly + 34, big ? 230 : 130, "#ff9a3c", 0.7); },
     mood: mood("#84707c", "#80665e", [30, 300, 200, "#ffc890", 390, 390, 420], [60, 150, 170, "#ffe8c4", -430, 170, 380], [294, 146, 220, "#ffe6b8", 190, 160, 460]) },
-  /* 5. Хата: розмальована піч, рушник, дідух */
+  /* 5. Хата: розмальована піч, рушник, калина */
   5: { pane: P(168, 280, 100, 238, 254, { cols: 2 }),
     earth: "#b8c8f8",
     view(g, o) { fill(g, o.x, o.y, o.w, o.h, lin(g, 0, o.y, 0, o.bottom, "#0c1644", "#2c458f", "#8a8ad0")); stars(g, o.x, o.y, o.w, o.h * 0.6, 44); crescent(g, o.x + o.w * 0.76, o.y + 30, 11, "#13205a"); path(g, `M${o.x},${o.bottom} V${o.bottom - 38} Q${o.x + o.w * 0.3},${o.bottom - 66} ${o.x + o.w * 0.56},${o.bottom - 38} T${o.x + o.w},${o.bottom - 52} V${o.bottom}Z`, "#b8c8f8", 0); for (const [x, y, s] of [[0.2, 34, 0.9], [0.52, 24, 0.7], [0.84, 36, 0.8]]) { put(g, o.x + o.w * x, o.bottom - y + 13, s, () => { path(g, "M-17,0 V-15 H17 V0Z", "#fff6e8", 1.6); path(g, "M-24,-13 Q-14,-34 0,-36 Q14,-34 24,-13Z", "#c9a05c", 1.6); fill(g, -9, -11, 7, 7, "#ffc04a"); fill(g, 3, -11, 7, 7, "#ffc04a"); path(g, "M8,-32 v-9 h6 v11", "#8a5a3c", 1.4); path(g, "M11,-43 q-5,-7 1,-12 q5,-6 0,-12", null, 3, "#ffffff66"); }); } },
@@ -216,4 +216,40 @@ const stove = (x, y, w, h) => { box(g, x + w * 0.3, 58, w * 0.22, y - 56, lin(g,
       const tx = big ? m + 150 : o.x + o.w + 20; if (big) put(g, tx, 160, 1.2, () => { box(g, -14, -42, 28, 84, "#fff6dc", 2.6, 10); O(g, 0, 26, 8, 8, "#d8432f", 2, L); path(g, "M0,26 V-26", null, 5, "#d8432f"); word(g, "100°", 0, 60, 15, "#fff6dc"); }); put(g, o.x + 24, o.bottom + 5, 0.62, () => { path(g, "M-24,-30 H24 L19,0 H-19Z", "#c98a4a"); path(g, "M-23,-20 H23 M-20,-7 H20", null, 4, "#8a949e"); path(g, "M8,-28 L30,-52", null, 7); path(g, "M8,-28 L30,-52", null, 3.6, "#e0a868"); }); lamp(g, o.x + o.w - 22, o.bottom + 5, 0.58, "#ffb04a"); glow(g, o.x + o.w - 22, o.bottom - 22, big ? 150 : 92, "#ff9a3c", 0.75); },
     front(g, o, sec, W) { for (let i = 0; i < 7; i++) { const t = (sec * 0.09 + hash(i)) % 1, x = hash(i * 3) * W + Math.sin(sec * 0.6 + i) * 16, y = 330 - t * 240; g.globalAlpha = 0.24 * Math.sin(Math.PI * t); for (const [a, b, r] of [[0, 0, 30], [26, 8, 23], [-26, 9, 22], [8, -17, 22]]) O(g, x + a, y + b, r, r, "#fff"); } g.globalAlpha = 1; },
     mood: mood("#7a6484", "#80666c", [40, 260, 300, "#ffd0a0", -450, 380, 520], [220, 180, 220, "#ffe4b8", 40, 200, 420]) },
+  /* 21. Лофт: цегляна стіна, бетонна балка, чорне вікно в клітинку, лампи Едісона */
+  21: { pane: P(192, 360, 96, 256, 272, { cols: 3 }),
+    view(g, o) { drawLand(g, o, 15); },
+    wall(g, W, o) { const m = W / 2, big = o.wide; fill(g, 0, 0, W, 844, lin(g, 0, 58, 0, 560, "#9e4832", "#7d3524", "#401a12"));
+      for (let r = 0; r < 22; r++) for (let x = (r % 2) * -24; x < W; x += 48) { const h = hash(r * 13 + x * 0.17); box(g, x, 58 + r * 22, 48, 22, h > 0.72 ? "#b4553b" : h < 0.25 ? "#873a27" : "#9c4630", 1.5); }
+      beam(g, W, "#4b4f58", "#2d3038"); const sx = big ? m - 520 : -4, sy = big ? 236 : 220, sw = big ? 250 : 94;
+      path(g, `M${sx + 14},${sy + 8} V${sy + 24} H${sx + sw - 14} V${sy + 8}`, null, 6, "#23262e"); box(g, sx, sy, sw, 9, "#a86a3a", 2.4, 2);
+      plant(g, sx + (big ? 46 : 26), sy - 1, big ? 1.15 : 0.78, 2, "#3a3d46", "#3f9a5b"); books(g, sx + (big ? 86 : 48), sy, big ? 140 : 42, big ? 44 : 34, 19, PAL);
+      const nx = big ? m - 390 : 46, ny = big ? 350 : 296, ns = big ? 1.15 : 0.62; box(g, nx - 40 * ns, ny - 38 * ns, 80 * ns, 76 * ns, "#23181a", 2.6, 4); neon(g, CATLINE, nx, ny + 4 * ns, ns * 0.9, "#ffb84a");
+      if (big) { const rx = m + 250; path(g, `M${rx},130 V480 M${rx + 180},130 V480`, null, 6, "#23262e"); for (const [y, sd] of [[210, 21], [290, 27], [370, 33]]) { box(g, rx - 6, y, 192, 9, "#a86a3a", 2.4, 2); books(g, rx + 4, y, 120, 44, sd, PAL); } plant(g, rx + 150, 209, 1.05, 0, "#3a3d46", "#3f9a5b"); } },
+    frame(g, W, o) { const m = W / 2, big = o.wide; pane(g, o, "#23262e", "#525866", 3, [0.34, 0.68]); sill(g, o, "#7a4a2a");
+      bulb(g, big ? m - 260 : 32, 134, 76, big ? 190 : 120, "#ffb04a"); bulb(g, big ? m - 210 : 68, 162, 104, big ? 170 : 110, "#ffa03c");
+      put(g, o.x + 28, o.bottom + 5, 0.74, () => { path(g, "M-11,0 V-19 H11 V0Z M11,-15 q10,1 0,11", "#2a2d36", 2.2); path(g, "M-3,-23 q-4,-6 0,-11 M4,-23 q-4,-6 0,-11", null, 2.2, "#ffffffaa"); });
+      plant(g, o.x + o.w - 28, o.bottom + 3, 0.62, 1, "#d97a4a", "#3f8f5b"); },
+    mood: mood("#6f587a", "#7a5e64", [50, 150, 290, "#ffe4b0", -240, 160, 480], [46, 296, 170, "#ffdc9c", -390, 350, 360]) },
+  /* 22. Modern Expo: офіс заводу, вивіска над вікном, стелаж і дошка */
+  22: { high: true, pane: low(SIGNED(188, 420, 244, 258)),
+    earth: "#c9d8f4",
+    view(g, o) { fill(g, o.x, o.y, o.w, o.h, lin(g, 0, o.y, 0, o.bottom, "#0c183c", "#233c78", "#5a74a8")); stars(g, o.x, o.y, o.w, o.h * 0.45, 36); fill(g, o.x, o.bottom - 24, o.w, 26, "#c9d8f4");
+      const lx = o.x + 8, lw = o.w * 0.42, lh = 52; box(g, lx, o.bottom - 20 - lh, lw, lh, "#344666", 1.8); path(g, `M${lx},${o.bottom - 20 - lh} l${lw * 0.33},-12 v12 l${lw * 0.33},-12 v12 l${lw * 0.34},-12 v12Z`, "#24324d", 1.6);
+      for (let i = 0; i < 4; i++) fill(g, lx + 8 + i * (lw / 4.4), o.bottom - 20 - lh + 12, lw * 0.14, 14, "#ffd56b");
+      const rx = o.x + o.w * 0.54, rw = o.w * 0.42, rh = 44; box(g, rx + rw * 0.72, o.bottom - 20 - rh - 28, 10, 28, "#455878", 1.6); path(g, `M${rx + rw * 0.77},${o.bottom - 20 - rh - 30} q-6,-8 4,-14 q8,-6 2,-12`, null, 3.5, "#ffffff66");
+      box(g, rx, o.bottom - 20 - rh, rw, rh, "#3d5174", 1.8); fill(g, rx, o.bottom - 20 - rh, rw, 5, "#eaf4ff");
+      for (let i = 0; i < 3; i++) fill(g, rx + 8 + i * (rw / 3.4), o.bottom - 20 - rh + 12, rw * 0.2, 16, "#ffe08a");
+      const fx = o.x + o.w * 0.49; path(g, `M${fx},${o.bottom - 18} V${o.bottom - 52} h8`, null, 2.2, "#1c2438"); glow(g, fx + 6, o.bottom - 50, 28, "#ffe08a", 0.8); },
+    wall(g, W, o) { const m = W / 2, big = o.wide; fill(g, 0, 0, W, 844, lin(g, 0, 58, 0, 560, "#eef3f8", "#d4dfeb", "#9aa8ba"));
+      for (let x = m % 68 - 68; x < W; x += 68) path(g, `M${x},58 V600`, null, 1.5, "#bcc8d6"); beam(g, W, "#1f304d", "#121d30"); box(g, -5, 272, W + 10, 12, "#1f6fe0", 2.2);
+      const rack = (rx, rw, top) => { path(g, `M${rx + 4},${top} V440 M${rx + rw - 4},${top} V440`, null, 5, "#3a4658"); for (let r = 0; r < 3; r++) { const y = top + 46 + r * 54; box(g, rx, y, rw, 7, "#6d7a8c", 2); box(g, rx + 8, y - 34, rw * 0.44, 34, "#dba868", 2, 2); box(g, rx + rw * 0.54, y - 28, rw * 0.38, 28, "#4a8fe0", 2, 2); if (r === 1) { for (const q of [0.14, 0.3]) { O(g, rx + 8 + rw * q, y - 16, 4.5, 5.5, "#ffe060", 1.5, L); O(g, rx + 8 + rw * q, y - 16, 1.5, 4.5, L); } } } };
+      rack(big ? m - 560 : -4, big ? 170 : 72, big ? 130 : 190); if (big) rack(m + 270, 170, 150);
+      const bx = big ? m - 360 : 8, by = big ? 140 : 104, bw = big ? 140 : 72, bh = big ? 96 : 64; box(g, bx, by, bw, bh, "#fff", 2.4, 3);
+      fill(g, bx + 10, by + bh - 26, 10, 18, "#4a8fe0"); fill(g, bx + 24, by + bh - 36, 10, 28, "#2fd0a0"); fill(g, bx + 38, by + bh - 46, 10, 38, "#ff8a3c");
+      path(g, `M${bx + 12},${by + bh - 30} L${bx + 29},${by + bh - 40} L${bx + 44},${by + bh - 52}`, null, 2.4, "#d8322c"); box(g, bx + bw - 20, by + 10, 13, 13, GOLD, 1.4, 1); },
+    frame(g, W, o) { const big = o.wide; pane(g, o, "#d8e2ec", "#8a98a8", 2, []); sill(g, o, "#2b4268"); fascia(g, o, "MODERN EXPO", big ? 23 : 19, "#16294a", "#fff", "#3fa9f5");
+      put(g, o.x + 26, o.bottom + 5, 0.72, () => { path(g, "M-10,0 V-18 H10 V0Z M10,-14 q9,1 0,10", "#fff", 2); fill(g, -8, -11, 16, 5, "#1f6fe0"); path(g, "M-3,-22 q-4,-6 0,-11 M4,-22 q-4,-6 0,-11", null, 2, "#ffffffaa"); });
+      lamp(g, o.x + o.w - 24, o.bottom + 5, big ? 0.9 : 0.62, "#ffe08a", "#2b4268"); glow(g, o.x + o.w - 24, o.bottom - 22, big ? 170 : 95, "#ffd060", 0.65); },
+    mood: mood("#7886b0", "#7c8296", [52, 136, 260, "#f4f8ff", -320, 160, 480], [260, 210, 200, "#fff2d4", 240, 220, 400]) },
 };

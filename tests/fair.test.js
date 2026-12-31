@@ -30,7 +30,8 @@ test("правила бази приймають рівно стільки но�
   const re = new RegExp(`^me${readFileSync("firestore.rules", "utf8").match(/me\(\) \+ '([^']+)'/)[1]}$`);
   for (let i = 0; i < 40; i++) assert.equal(re.test(`me_${i}`), i < MAX_CARDS, `номер ${i}`);
 });
-test("двадцять перший не сяде, але той, хто вже за столом, і організатор мають місце", () => {
+test("сімдесят перший не сяде, але той, хто вже за столом, і організатор мають місце", () => {
+  assert.equal(MAX_CATS, 70);
   const cats = Array.from({ length: MAX_CATS }, (_, i) => ({ id: "p" + i, name: "К" + i }));
   assert.equal(isFull(cats, "new", "p0"), true);
   assert.equal(isFull(cats.slice(1), "new", "p1"), false);

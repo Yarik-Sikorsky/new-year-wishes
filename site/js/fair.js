@@ -4,7 +4,7 @@
 export const MAX_CARDS = 20;
 
 /** Скільки котиків вміщує стіл разом з організатором. Перевіряє лише гра, у правилах бази цього немає. */
-export const MAX_CATS = 20;
+export const MAX_CATS = 70;
 /** Чи зайнято всі місця для того, хто ще не сів. Організаторові місце є завжди. */
 export const isFull = (people, me, ownerId) => me !== ownerId && people.length >= MAX_CATS && !people.some((p) => p.id === me);
 
